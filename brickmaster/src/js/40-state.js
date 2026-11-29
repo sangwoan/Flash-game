@@ -8,17 +8,23 @@ let pillars = [], blooms = [], bgFlashes = [];
 const ITEMS = { orb: 1, lzh: 1, lzv: 1 };
 const isItem = br => ITEMS[br.type] === 1;
 
+// Damage multiplier a run starts with: workshop 기본 화력, the 220-star reward, crystals and the specialisation.
+// Permanent damage (workshop, stars, crystals); endless scales its bricks by this, so the ranking
+// stays about play, while the specialisation trade-off still counts there.
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.2, cLv('cPower'));
+const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
   const m = SAVE.meta;
   S = {
     phase: 'aim', turn: 1, hp: 1, maxHp: 1,
     level: 0, xp: 0, xpNeed: BAL.xpNeed(0), pendingLevels: m.start,
-    balls: BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
+    balls: Math.max(3, BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0) + ({ multi: 3, snipe: -2, blast: -1 }[SAVE.spec] || 0)), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
     aim: { x: 0, y: -1 }, aimOk: false, aiming: false,
     bricks: [], movers: [], toFire: 0, fireTimer: 0, turnTime: 0, timeScale: 1, blasts: [],
-    dmg: dmgMult(m.power) * (starPerk(5) ? 1.3 : 1), unit: dmgMult(m.power) * (starPerk(5) ? 1.3 : 1), crit: 0, pierce: 0,
-    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
+    dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
+    blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, 1 + 0.06 * masteryLv(k)])),
+    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0) + 0.05 * cLv('cXp'), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,

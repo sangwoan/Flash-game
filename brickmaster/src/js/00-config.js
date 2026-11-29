@@ -59,7 +59,11 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.min(1, 0.35 + 0.13 * g),
+  // hpRamp (v2.5): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.1 at 5-5, x1.6 at 10-5, x3 at 15-5, x7 at 20-5). Before it a random-aim bot cleared almost
+  // every level first try up to 27-1; now stages 17-20 are a wall that 전생 helps break.
+  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
+  hpRamp: 1.02,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.

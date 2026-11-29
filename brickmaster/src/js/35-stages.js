@@ -39,7 +39,7 @@ function levelInfo(g) {
 // Brick HP is scaled by the player's workshop damage multiplier, so 기본 화력 doesn't trivialise it
 // (and the weekly ranking stays fair); gold pays like the furthest classic level reached.
 const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
-const endlessInfo = () => ({ ...ENDLESS, hpMul: dmgMult(SAVE.meta.power), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
+const endlessInfo = () => ({ ...ENDLESS, hpMul: progressDmgMult(), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 

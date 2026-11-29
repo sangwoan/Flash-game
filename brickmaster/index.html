@@ -248,6 +248,29 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .srow i{font-style:normal;font-size:calc(var(--s)*12px);color:var(--dim)}
 .srow.got{border-color:rgba(255,210,63,.6);box-shadow:0 0 calc(var(--s)*12px) rgba(255,210,63,.2)}
 .srow.got i{color:#ffd23f}
+.card .mst{font-size:calc(var(--s)*11px);color:#ffd23f}
+.specs{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*7px)}
+.spec{display:grid;gap:calc(var(--s)*3px);text-align:left;cursor:pointer;padding:calc(var(--s)*9px) calc(var(--s)*10px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16)}
+.spec b{font-size:calc(var(--s)*16px)}
+.spec span{font-size:calc(var(--s)*11.5px);color:var(--dim);line-height:1.3}
+.spec.on{border-color:var(--gold);box-shadow:0 0 calc(var(--s)*12px) rgba(255,210,63,.35)}
+.spec.on b{color:var(--gold)}
+.spec:disabled{opacity:.45;cursor:default}
+.mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
+.mrow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:calc(var(--s)*6px);padding:calc(var(--s)*7px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
+.mrow b{font-size:calc(var(--s)*14px)}
+.mrow i{grid-row:2;font-style:normal;color:#ffd23f;font-size:calc(var(--s)*12px);letter-spacing:.05em}
+.mrow span{grid-row:1/3;align-self:center;font-size:calc(var(--s)*11px);color:var(--dim)}
+.crystalRow .buy{background:#8fe3ff}
+.prestigeBtn{width:100%;margin-top:calc(var(--s)*4px)}
+#skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
+.skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
+.skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
+.skin b{font-size:calc(var(--s)*13px)}
+.skin span{font-size:calc(var(--s)*10px);color:var(--dim)}
+.skin.on{border-color:var(--gold)}
+.skin:disabled{opacity:.4;cursor:default}
+#settings{justify-content:flex-start;padding-top:calc(var(--s)*40px)}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
@@ -354,6 +377,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
+    <p class="shopHead">공 스킨</p>
+    <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button">닫기</button>
   </div>
@@ -464,7 +489,11 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.min(1, 0.35 + 0.13 * g),
+  // hpRamp (v2.5): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.1 at 5-5, x1.6 at 10-5, x3 at 15-5, x7 at 20-5). Before it a random-aim bot cleared almost
+  // every level first try up to 27-1; now stages 17-20 are a wall that 전생 helps break.
+  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
+  hpRamp: 1.02,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -561,25 +590,27 @@ function buzz(ms) {
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
 const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
+// 철구 damage: x1 at level 1 (piercing everything is the strength), then +1.2 a level.
+const ironMul = n => Math.round((1.2 * n - 0.2) * 10) / 10;
 const UPG = {
-  multi:  { tag: 'BALL+4', name: '공 추가',   max: 99, col: '#3ee6ff', w: 3,   desc: () => '발사하는 공 +4개', apply() { S.balls += 4; } },
-  power:  { tag: 'DMG+',   name: '공격력',    max: 99, col: '#ff6b6b', w: 3,   desc: () => `모든 공격 피해 +${fmtDmg(S.unit * 0.7)} (현재 ${fmtDmg(S.dmg)})`, apply() { S.dmg += S.unit * 0.7; } },
-  crit:   { tag: 'CRIT',   name: '치명타',    max: 4,  col: '#ffd23f', w: 2,   desc: n => `${15 * n}% 확률로 3배 피해`, apply() { S.crit = 0.15 * S.lv.crit; } },
-  fire:   { tag: 'FIRE',   name: '화염탄',    max: 5,  col: '#ff8a3d', w: 2,   desc: n => `벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5})`, apply() {} },
+  multi:  { tag: 'BALL+4', name: '공 추가',   max: 99, col: '#3ee6ff', w: 3,   desc: () => `발사하는 공 +${Math.round(4 * S.mf.multi)}개`, apply() { S.balls += Math.round(4 * S.mf.multi); } },
+  power:  { tag: 'DMG+',   name: '공격력',    max: 99, col: '#ff6b6b', w: 3,   desc: () => `모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
+  crit:   { tag: 'CRIT',   name: '치명타',    max: 4,  col: '#ffd23f', w: 2,   desc: n => `${15 * n}% 확률로 3배 피해`, apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   name: '화염탄',    max: 5,  col: '#ff8a3d', w: 2,   desc: n => `벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, apply() {} },
   chain:  { tag: 'ZAP',    name: '연쇄 번개', max: 5,  col: '#a5e9ff', w: 2,   desc: n => `${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, apply() {} },
-  pierce: { tag: 'PIERCE', name: '관통',      max: 4,  col: '#b98cff', w: 1.5, desc: n => `${12 * n}% 확률로 벽돌을 뚫고 지나감`, apply() { S.pierce = 0.12 * S.lv.pierce; } },
+  pierce: { tag: 'PIERCE', name: '관통',      max: 4,  col: '#b98cff', w: 1.5, desc: n => `${10 * n}% 확률로 벽돌을 뚫고 지나감`, apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  name: '분열',      max: 4,  col: '#ff9be0', w: 2,   desc: n => `공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐`, apply() {} },
-  rush:   { tag: 'RUSH',   name: '폭주',      max: 4,  col: '#ff6a3d', w: 2,   desc: n => `벽돌을 맞힐 때마다 그 공의 피해 +${25 * n}%, 속도도 빨라짐`, apply() {} },
-  iron:   { tag: 'IRON',   name: '철구',      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => `매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${n + 1}배 피해`, apply() {} },
+  rush:   { tag: 'RUSH',   name: '폭주',      max: 4,  col: '#ff6a3d', w: 2,   desc: n => `벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, apply() {} },
+  iron:   { tag: 'IRON',   name: '철구',      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => `매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, apply() {} },
   encore: { tag: 'ENCORE', name: '앙코르',    max: 3,  col: '#ffe14d', w: 1.6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, apply() {} },
-  bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${25 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
+  bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
   acid:   { tag: 'ACID',   name: '부식',      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => `맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, apply() {} },
-  xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1,   desc: n => `경험치 획득 +${40 * n}%`, apply() {} },
+  xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1.2, desc: n => `바로 능력 하나 더 고르기 + 경험치 획득 +${30 * n}%`, apply() { S.pendingLevels++; } },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
   meteor: { tag: 'METEOR', name: '운석',      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => `발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, apply() {} },
-  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${25 * n}%`, apply() {} },
-  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${3 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
+  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, apply() {} },
+  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
   void:   { tag: 'VOID',   name: '블랙홀',    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, apply() {} },
 };
 // Base cards are always in the pool; unlockable ones once bought.
@@ -635,9 +666,46 @@ const STAR_REWARDS = [
   { at: 110, text: '경험치 +15%' },
   { at: 160, text: '골드 +20%' },
   { at: 220, text: '공격력 ×1.3' },
-  { at: 300, text: '황금 공 궤적' },
+  { at: 300, text: '황금 공 스킨' },
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
+
+// Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
+// Each mastery level (5 at most) makes that card's effect 6% stronger.
+const MASTERY_AT = [4, 12, 30, 60, 100];
+const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; return MASTERY_AT.filter(a => p >= a).length; };
+
+// Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
+const SPECS = {
+  balance: { name: '균형', need: 0,  desc: '특화 없음' },
+  multi:   { name: '다탄', need: 10, desc: '시작 공 +3, 공격력 -15%' },
+  snipe:   { name: '한 방', need: 10, desc: '시작 공 -2, 공격력 +35%, 치명타 +5%' },
+  blast:   { name: '폭발', need: 35, desc: '폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1' },
+};
+
+// Prestige (전생): from 10-5, reset 기본 화력 and gold for 별빛 결정, which buy permanent multipliers.
+// One crystal per 2 levels of 기본 화력 above the best level ever prestiged at (no farming the same
+// levels again). Other workshop lines stay, so the climb back is a handful of runs.
+const PRESTIGE_NEED = 50;
+const crystalsFor = () => Math.max(0, Math.floor((SAVE.meta.power || 0) / 2) - Math.floor((SAVE.prestigeP || 0) / 2));
+const nextCrystalAt = () => Math.floor((SAVE.prestigeP || 0) / 2) * 2 + 2;
+const CRYSTAL = {
+  cPower: { name: '결정의 힘',   max: Infinity, cost: l => l + 1,       desc: l => `공격력 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
+  cGold:  { name: '결정의 부',   max: 10,       cost: l => l + 1,       desc: l => `골드 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
+  cXp:    { name: '결정의 지혜', max: 5,        cost: l => 2 * (l + 1), desc: l => `경험치 +5% (지금 +${5 * l}%)` },
+};
+const cLv = k => (SAVE.cMeta && SAVE.cMeta[k]) || 0;
+
+// Ball skins (cosmetic), unlocked by progress.
+const SKINS = [
+  { id: 'neon',    name: '네온',   col: null,      open: () => true,                     req: '' },
+  { id: 'ember',   name: '불씨',   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      req: '5-5 클리어' },
+  { id: 'toxic',   name: '독',     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      req: '10-5 클리어' },
+  { id: 'violet',  name: '보라 별', col: '#c08bff', open: () => SAVE.unlocked >= 75,      req: '15-5 클리어' },
+  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => (SAVE.prestiges || 0) > 0, req: '전생 1회' },
+  { id: 'rainbow', name: '무지개', col: 'rainbow', open: () => totalStars() >= 150,      req: '별 150개' },
+  { id: 'gold',    name: '황금',   col: '#ffd23f', open: () => totalStars() >= 300,      req: '별 300개' },
+];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
@@ -1071,7 +1139,7 @@ function inkFor(col) {
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', crystals: 0, prestiges: 0, prestigeP: 0, cMeta: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -1096,12 +1164,17 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
+  for (const [k, d] of [['mastery', {}], ['cMeta', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
+  if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
+  SAVE.crystals = Math.max(0, Math.floor(+SAVE.crystals) || 0); SAVE.prestiges = Math.max(0, Math.floor(+SAVE.prestiges) || 0);
+  SAVE.prestigeP = Math.max(0, Math.floor(+SAVE.prestigeP) || 0);
+  if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   muted = SAVE.settings.sound === false;
 }
 // Settings: wipe all progress (gold, upgrades, stars, stages). Sound/vibration and past ranking
 // payouts are kept, so last week's prize is not paid twice.
 function resetProgress() {
-  SAVE = Object.assign(freshSave(), { settings: SAVE.settings, champSeasons: SAVE.champSeasons });
+  SAVE = Object.assign(freshSave(), { settings: SAVE.settings, champSeasons: SAVE.champSeasons, skin: SAVE.skin });
   for (const k of Object.keys(META)) SAVE.meta[k] = 0;
   writeSave();
 }
@@ -1154,7 +1227,7 @@ function levelInfo(g) {
 // Brick HP is scaled by the player's workshop damage multiplier, so 기본 화력 doesn't trivialise it
 // (and the weekly ranking stays fair); gold pays like the furthest classic level reached.
 const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
-const endlessInfo = () => ({ ...ENDLESS, hpMul: dmgMult(SAVE.meta.power), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
+const endlessInfo = () => ({ ...ENDLESS, hpMul: progressDmgMult(), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 
@@ -1198,17 +1271,23 @@ let pillars = [], blooms = [], bgFlashes = [];
 const ITEMS = { orb: 1, lzh: 1, lzv: 1 };
 const isItem = br => ITEMS[br.type] === 1;
 
+// Damage multiplier a run starts with: workshop 기본 화력, the 220-star reward, crystals and the specialisation.
+// Permanent damage (workshop, stars, crystals); endless scales its bricks by this, so the ranking
+// stays about play, while the specialisation trade-off still counts there.
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.2, cLv('cPower'));
+const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
   const m = SAVE.meta;
   S = {
     phase: 'aim', turn: 1, hp: 1, maxHp: 1,
     level: 0, xp: 0, xpNeed: BAL.xpNeed(0), pendingLevels: m.start,
-    balls: BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
+    balls: Math.max(3, BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0) + ({ multi: 3, snipe: -2, blast: -1 }[SAVE.spec] || 0)), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
     aim: { x: 0, y: -1 }, aimOk: false, aiming: false,
     bricks: [], movers: [], toFire: 0, fireTimer: 0, turnTime: 0, timeScale: 1, blasts: [],
-    dmg: dmgMult(m.power) * (starPerk(5) ? 1.3 : 1), unit: dmgMult(m.power) * (starPerk(5) ? 1.3 : 1), crit: 0, pierce: 0,
-    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
+    dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
+    blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, 1 + 0.06 * masteryLv(k)])),
+    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0) + 0.05 * cLv('cXp'), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
@@ -1316,7 +1395,7 @@ function bossEntrance(rank) {
 // Damage, kills, explosions, lasers, XP and gold.
 
 function gainXp(n) {
-  S.xp += n * (S.xpBase + 0.4 * S.lv.xp);
+  S.xp += n * (S.xpBase + 0.3 * S.lv.xp * S.mf.xp);
   while (S.xp >= S.xpNeed) {
     S.xp -= S.xpNeed; S.level++; S.pendingLevels++; S.xpFlash = 1;
     S.xpNeed = BAL.xpNeed(S.level);
@@ -1342,7 +1421,7 @@ const COMBO_MILES = [8, 15, 25, 40, 60];
 
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br)) return;
-  if (br.frostUntil >= S.turn) d *= 1 + 0.25 * S.lv.frost;                         // frozen by 서리
+  if (br.frostUntil >= S.turn) d *= 1 + 0.35 * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
@@ -1484,7 +1563,7 @@ function kill(br) {
   else { gainXp(BAL.xpBrick + bonus); addGold(BAL.goldPerKill); }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * 1.15, dmg: S.dmg * (1.5 + S.lv.fire), kind: 'fire', t: 0.07 });
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -1516,7 +1595,7 @@ function processBlasts(dt) {
       if (dx * dx + dy * dy <= (b.rad * 0.55) ** 2) {
         const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;
         br.kdx = ux / ul; br.kdy = uy / ul;
-        dealDamage(br, b.dmg, false);
+        dealDamage(br, b.dmg * S.blastMul, false); // 폭발 특화 boosts every explosion
       }
     }
   }
@@ -1533,7 +1612,7 @@ function zap(from) {
     for (let i = 1; i < 6; i++) pts.push([px + (tx - px) * i / 6 + (rnd() - 0.5) * 16, py + (ty - py) * i / 6 + (rnd() - 0.5) * 16]);
     pts.push([tx, ty]);
     bolts.push({ pts, life: 0.16, max: 0.16 });
-    dealDamage(b, S.dmg * 1.5, false);
+    dealDamage(b, S.dmg * 1.5 * S.mf.chain, false);
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -1544,7 +1623,7 @@ function meteors() {
   const pool = S.bricks.filter(b => !b.dead && !isItem(b));
   for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
     const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4, kind: 'meteor', t: 0.12 + i * 0.09 });
+    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.12 + i * 0.09 });
     bolts.push({ pts: [[x - 70, TOP], [x - 35, (TOP + y) / 2], [x, y]], life: 0.25 + i * 0.09, max: 0.25 + i * 0.09, col: UPG.meteor.col });
   }
 }
@@ -1558,7 +1637,7 @@ function voidBlast() {
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void), kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   bigWords.push({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
@@ -1567,7 +1646,7 @@ function acidTick() {
   let any = false;
   for (const br of S.bricks) {
     if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.3;
+    const d = br.acid * S.dmg * 0.3 * S.mf.acid;
     texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
     burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
     br.acid = Math.floor(br.acid / 2);
@@ -1600,9 +1679,10 @@ function hitBrick(br, b) {
     const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.2, v = 260 + rnd() * 220;
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
-  if (b.iron) d *= S.lv.iron + 1;
+  if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron;
+  if (b.splitKid) d *= S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
-    d *= 1 + b.rush * 0.25 * S.lv.rush;
+    d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
     b.rush = Math.min(20, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
@@ -1620,7 +1700,7 @@ function hitBrick(br, b) {
       const a = Math.atan2(b.vy, b.vx) + (k % 2 ? 1 : -1) * 0.32 * Math.ceil(k / 2);
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
-      S.movers.push(mkBall(b.x, b.y, vx, vy, true));
+      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; S.movers.push(kid);
     }
   }
 }
@@ -1701,8 +1781,8 @@ function moveBall(b, dt) {
     if (b.y < TOP + b.r) { b.y = TOP + b.r; b.vy = Math.abs(b.vy); sfx.wall(); }
     collide(b, 1, py);
     if (b.ghost.size) for (const g of b.ghost) if (g.dead || !overlaps(b, g)) b.ghost.delete(g);
-    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < 0.25 * S.lv.bounce) {
-      // bounce pad: 25% a level to send the ball back up, at most once a level per ball
+    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < (0.2 + 0.15 * S.lv.bounce) * S.mf.bounce) {
+      // bounce pad: 35/50/65% to send the ball back up, at most once a level per ball
       b.fb++; b.y = LY - 0.5; b.vy = -Math.abs(b.vy);
       rings.push({ x: b.x, y: LY, r: 26, life: 0.22, max: 0.22, col: UPG.bounce.col }); sfx.wall();
     } else if (b.vy > 0 && b.y >= LY) {
@@ -1754,7 +1834,7 @@ function fire() {
   S.kick = 1; rings.push({ x: S.launchX, y: LY, r: 40, life: 0.25, max: 0.25, col: TH.accent });
   S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1;
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
-  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0;
+  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
@@ -1762,7 +1842,7 @@ function fire() {
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
 function encore() {
-  S.toFire = S.balls; S.fireTimer = 0;
+  S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
   bigWords.push({ s: 'ENCORE!', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
@@ -1870,8 +1950,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
+    const ml = masteryLv(k);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
-      + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`;
+      + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
+      + (ml ? `<span class="mst">숙련 ${'★'.repeat(ml)} · 효과 +${6 * ml}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -1942,7 +2024,7 @@ function showResults(cleared = false) {
   } else if (cleared) {
     // stars: how close the bricks got to the red line (shield use caps it at 2)
     stars = S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
-    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars();
+    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => sk.open()).length;
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
     const before = SAVE.unlocked;
@@ -1955,10 +2037,21 @@ function showResults(cleared = false) {
     for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(`새 능력 카드 해금: ${UPG[k].name} (작업실)`);
     for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
+    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
+    if (before < PRESTIGE_NEED && SAVE.unlocked >= PRESTIGE_NEED) notes.push('전생 해금 (작업실)');
+    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
     note = notes.join(' · ');
   }
+  // mastery: every card held this run earns its level in points (+2 each on a clear)
+  const mNotes = [];
+  for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
+    const was = masteryLv(k);
+    SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
+    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} 숙련 ${'★'.repeat(masteryLv(k))}`);
+  }
+  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold);
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * Math.pow(1.2, cLv('cGold')));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -1994,9 +2087,22 @@ function openShop(from) {
   shopReturn = from; from.hidden = true;
   renderShop(); shopEl.hidden = false;
 }
+function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}` + (SAVE.crystals || SAVE.prestiges ? ` · 결정 ${SAVE.crystals}개` : '');
   const list = $('metaList'); list.innerHTML = '';
+  // specialisation: one playstyle, switched for free between runs
+  list.appendChild(shopHead('특화'));
+  const specs = document.createElement('div'); specs.className = 'specs';
+  for (const [k, sp] of Object.entries(SPECS)) {
+    const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
+    b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : levelInfo(sp.need - 1).id + ' 클리어 시 열림'}</span>`;
+    b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
+    specs.appendChild(b);
+  }
+  list.appendChild(specs);
+  list.appendChild(shopHead('영구 강화'));
   const needText = need => `${levelInfo(need - 1).id} 클리어 시 열림`;
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
@@ -2017,7 +2123,7 @@ function renderShop() {
     row.appendChild(btn); list.appendChild(row);
   }
   // new cards: open at a stage milestone, then bought once to join the level-up pool
-  const head = document.createElement('p'); head.className = 'shopHead'; head.textContent = '새 능력 카드'; list.appendChild(head);
+  list.appendChild(shopHead('새 능력 카드'));
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
     const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
@@ -2029,6 +2135,47 @@ function renderShop() {
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
   }
+  renderShopExtras(list);
+}
+// Mastery list and prestige, at the end of the workshop.
+function renderShopExtras(list) {
+  list.appendChild(shopHead('숙련도'));
+  const ms = document.createElement('div'); ms.className = 'mastery';
+  for (const k of Object.keys(UPG)) {
+    if (!cardOpen(k)) continue;
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml];
+    const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i><span>${next ? `${p}/${next}` : 'MAX'}</span>`;
+    ms.appendChild(el);
+  }
+  list.appendChild(ms);
+  list.appendChild(shopHead('전생'));
+  if (SAVE.unlocked < PRESTIGE_NEED) {
+    const row = document.createElement('div'); row.className = 'meta lockedRow';
+    row.innerHTML = `<div><div class="mn">전생</div><div class="md">기본 화력을 처음으로 되돌리고 별빛 결정을 받아 영구 강화를 삽니다</div></div><button class="buy" type="button" disabled>${levelInfo(PRESTIGE_NEED - 1).id} 클리어 시 열림</button>`;
+    list.appendChild(row); return;
+  }
+  for (const [k, c] of Object.entries(CRYSTAL)) {
+    const l = cLv(k), maxed = l >= c.max, cost = c.cost(l);
+    const row = document.createElement('div'); row.className = 'meta crystalRow';
+    row.innerHTML = `<div><div class="mn">${c.name}</div><div class="md">${c.desc(l)}</div></div>`;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
+    btn.textContent = maxed ? 'MAX' : `결정 ${cost}`; btn.disabled = maxed || SAVE.crystals < cost;
+    btn.onclick = () => { if (maxed || SAVE.crystals < cost) return; SAVE.crystals -= cost; SAVE.cMeta[k] = l + 1; writeSave(); sfx.clear(); renderShop(); };
+    row.appendChild(btn); list.appendChild(row);
+  }
+  const gain = crystalsFor(), pb = document.createElement('button');
+  pb.type = 'button'; pb.className = 'btn ko danger prestigeBtn'; pb.disabled = gain < 1;
+  pb.textContent = gain < 1 ? `전생: 기본 화력 Lv ${nextCrystalAt()}부터 결정을 받아요` : `전생하기 · 결정 +${gain}`;
+  pb.onclick = askPrestige; list.appendChild(pb);
+}
+function askPrestige() {
+  const gain = crystalsFor(); if (gain < 1) return;
+  askConfirm(`전생할까요? 결정 +${gain}`, '기본 화력과 보유 골드가 0으로 돌아갑니다. 다른 작업실 강화, 스테이지, 별, 카드, 숙련도, 결정 강화는 그대로입니다. 진행이 막혔을 때 추천해요.', () => {
+    SAVE.crystals += gain; SAVE.prestiges = (SAVE.prestiges || 0) + 1; SAVE.gold = 0;
+    SAVE.prestigeP = Math.max(SAVE.prestigeP || 0, SAVE.meta.power); SAVE.meta.power = 0;
+    writeSave(); sfx.clear(); buzz(80); renderShop();
+  });
 }
 function buyCard(k) {
   const u = UPG[k];
@@ -2181,7 +2328,18 @@ function toggleOption(k) {
   if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); sfx.pick(); } else buzz(40);
   writeSave(); renderOptions();
 }
-function openSettings() { renderOptions(); $('settings').hidden = false; }
+function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+function renderSkins() {
+  const box = $('skinList'); box.innerHTML = '';
+  for (const sk of SKINS) {
+    const open = sk.open(), b = document.createElement('button');
+    b.type = 'button'; b.className = 'skin' + (SAVE.skin === sk.id ? ' on' : ''); b.disabled = !open;
+    b.style.setProperty('--sc', sk.col === 'rainbow' ? 'conic-gradient(#ff3b3b,#ffd400,#7dff4d,#3ee6ff,#b44dff,#ff3b3b)' : sk.col || '#ffffff');
+    b.innerHTML = `<i></i><b>${sk.name}</b>${open ? '' : `<span>${sk.req}</span>`}`;
+    b.onclick = () => { SAVE.skin = sk.id; writeSave(); sfx.pick(); renderSkins(); };
+    box.appendChild(b);
+  }
+}
 function askReset() {
   askConfirm('진행을 초기화할까요?', '골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', () => { resetProgress(); goHome(); });
 }
@@ -2265,8 +2423,8 @@ function updateWorld(dt) {
         const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
         if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
         S.movers.push(b);
-        // 거울 공: the first 3n balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < 3 * S.lv.twin) S.movers.push(mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true));
+        // 거울 공: the first 4n balls of a volley each bring a mirrored twin (it doesn't come back)
+        if (S.lv.twin && S.balls - S.toFire < 4 * S.lv.twin) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
@@ -2384,7 +2542,12 @@ function brickColor(br) {
   if (sp) return Array.isArray(sp) ? sp[0] : sp;
   return TH.ramp(br.hp / (brickHp(S.turn) * 2.2));
 }
-function ballColor() { return starPerk(6) ? '#ffd23f' : S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core; } // 300★: golden balls
+// Ball colour: the chosen skin, else the default neon tinted by fire / chain.
+function ballColor() {
+  const sk = SKINS.find(s => s.id === SAVE.skin);
+  if (sk && sk.col && sk.open()) return sk.col === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 110) % RAINBOW.length] : sk.col;
+  return S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core;
+}
 
 // ---------- bricks ----------
 // Brick outline for the current zone: round (dawn), pill (deep blue), chamfered (inferno),

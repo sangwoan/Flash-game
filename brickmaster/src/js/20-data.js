@@ -1,25 +1,27 @@
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
 const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
+// 철구 damage: x1 at level 1 (piercing everything is the strength), then +1.2 a level.
+const ironMul = n => Math.round((1.2 * n - 0.2) * 10) / 10;
 const UPG = {
-  multi:  { tag: 'BALL+4', name: '공 추가',   max: 99, col: '#3ee6ff', w: 3,   desc: () => '발사하는 공 +4개', apply() { S.balls += 4; } },
-  power:  { tag: 'DMG+',   name: '공격력',    max: 99, col: '#ff6b6b', w: 3,   desc: () => `모든 공격 피해 +${fmtDmg(S.unit * 0.7)} (현재 ${fmtDmg(S.dmg)})`, apply() { S.dmg += S.unit * 0.7; } },
-  crit:   { tag: 'CRIT',   name: '치명타',    max: 4,  col: '#ffd23f', w: 2,   desc: n => `${15 * n}% 확률로 3배 피해`, apply() { S.crit = 0.15 * S.lv.crit; } },
-  fire:   { tag: 'FIRE',   name: '화염탄',    max: 5,  col: '#ff8a3d', w: 2,   desc: n => `벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5})`, apply() {} },
+  multi:  { tag: 'BALL+4', name: '공 추가',   max: 99, col: '#3ee6ff', w: 3,   desc: () => `발사하는 공 +${Math.round(4 * S.mf.multi)}개`, apply() { S.balls += Math.round(4 * S.mf.multi); } },
+  power:  { tag: 'DMG+',   name: '공격력',    max: 99, col: '#ff6b6b', w: 3,   desc: () => `모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
+  crit:   { tag: 'CRIT',   name: '치명타',    max: 4,  col: '#ffd23f', w: 2,   desc: n => `${15 * n}% 확률로 3배 피해`, apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   name: '화염탄',    max: 5,  col: '#ff8a3d', w: 2,   desc: n => `벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, apply() {} },
   chain:  { tag: 'ZAP',    name: '연쇄 번개', max: 5,  col: '#a5e9ff', w: 2,   desc: n => `${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, apply() {} },
-  pierce: { tag: 'PIERCE', name: '관통',      max: 4,  col: '#b98cff', w: 1.5, desc: n => `${12 * n}% 확률로 벽돌을 뚫고 지나감`, apply() { S.pierce = 0.12 * S.lv.pierce; } },
+  pierce: { tag: 'PIERCE', name: '관통',      max: 4,  col: '#b98cff', w: 1.5, desc: n => `${10 * n}% 확률로 벽돌을 뚫고 지나감`, apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  name: '분열',      max: 4,  col: '#ff9be0', w: 2,   desc: n => `공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐`, apply() {} },
-  rush:   { tag: 'RUSH',   name: '폭주',      max: 4,  col: '#ff6a3d', w: 2,   desc: n => `벽돌을 맞힐 때마다 그 공의 피해 +${25 * n}%, 속도도 빨라짐`, apply() {} },
-  iron:   { tag: 'IRON',   name: '철구',      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => `매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${n + 1}배 피해`, apply() {} },
+  rush:   { tag: 'RUSH',   name: '폭주',      max: 4,  col: '#ff6a3d', w: 2,   desc: n => `벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, apply() {} },
+  iron:   { tag: 'IRON',   name: '철구',      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => `매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, apply() {} },
   encore: { tag: 'ENCORE', name: '앙코르',    max: 3,  col: '#ffe14d', w: 1.6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, apply() {} },
-  bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${25 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
+  bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
   acid:   { tag: 'ACID',   name: '부식',      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => `맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, apply() {} },
-  xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1,   desc: n => `경험치 획득 +${40 * n}%`, apply() {} },
+  xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1.2, desc: n => `바로 능력 하나 더 고르기 + 경험치 획득 +${30 * n}%`, apply() { S.pendingLevels++; } },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
   meteor: { tag: 'METEOR', name: '운석',      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => `발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, apply() {} },
-  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${25 * n}%`, apply() {} },
-  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${3 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
+  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, apply() {} },
+  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
   void:   { tag: 'VOID',   name: '블랙홀',    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, apply() {} },
 };
 // Base cards are always in the pool; unlockable ones once bought.
@@ -75,9 +77,46 @@ const STAR_REWARDS = [
   { at: 110, text: '경험치 +15%' },
   { at: 160, text: '골드 +20%' },
   { at: 220, text: '공격력 ×1.3' },
-  { at: 300, text: '황금 공 궤적' },
+  { at: 300, text: '황금 공 스킨' },
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
+
+// Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
+// Each mastery level (5 at most) makes that card's effect 6% stronger.
+const MASTERY_AT = [4, 12, 30, 60, 100];
+const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; return MASTERY_AT.filter(a => p >= a).length; };
+
+// Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
+const SPECS = {
+  balance: { name: '균형', need: 0,  desc: '특화 없음' },
+  multi:   { name: '다탄', need: 10, desc: '시작 공 +3, 공격력 -15%' },
+  snipe:   { name: '한 방', need: 10, desc: '시작 공 -2, 공격력 +35%, 치명타 +5%' },
+  blast:   { name: '폭발', need: 35, desc: '폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1' },
+};
+
+// Prestige (전생): from 10-5, reset 기본 화력 and gold for 별빛 결정, which buy permanent multipliers.
+// One crystal per 2 levels of 기본 화력 above the best level ever prestiged at (no farming the same
+// levels again). Other workshop lines stay, so the climb back is a handful of runs.
+const PRESTIGE_NEED = 50;
+const crystalsFor = () => Math.max(0, Math.floor((SAVE.meta.power || 0) / 2) - Math.floor((SAVE.prestigeP || 0) / 2));
+const nextCrystalAt = () => Math.floor((SAVE.prestigeP || 0) / 2) * 2 + 2;
+const CRYSTAL = {
+  cPower: { name: '결정의 힘',   max: Infinity, cost: l => l + 1,       desc: l => `공격력 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
+  cGold:  { name: '결정의 부',   max: 10,       cost: l => l + 1,       desc: l => `골드 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
+  cXp:    { name: '결정의 지혜', max: 5,        cost: l => 2 * (l + 1), desc: l => `경험치 +5% (지금 +${5 * l}%)` },
+};
+const cLv = k => (SAVE.cMeta && SAVE.cMeta[k]) || 0;
+
+// Ball skins (cosmetic), unlocked by progress.
+const SKINS = [
+  { id: 'neon',    name: '네온',   col: null,      open: () => true,                     req: '' },
+  { id: 'ember',   name: '불씨',   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      req: '5-5 클리어' },
+  { id: 'toxic',   name: '독',     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      req: '10-5 클리어' },
+  { id: 'violet',  name: '보라 별', col: '#c08bff', open: () => SAVE.unlocked >= 75,      req: '15-5 클리어' },
+  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => (SAVE.prestiges || 0) > 0, req: '전생 1회' },
+  { id: 'rainbow', name: '무지개', col: 'rainbow', open: () => totalStars() >= 150,      req: '별 150개' },
+  { id: 'gold',    name: '황금',   col: '#ffd23f', open: () => totalStars() >= 300,      req: '별 300개' },
+];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }

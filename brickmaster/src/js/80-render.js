@@ -47,7 +47,12 @@ function brickColor(br) {
   if (sp) return Array.isArray(sp) ? sp[0] : sp;
   return TH.ramp(br.hp / (brickHp(S.turn) * 2.2));
 }
-function ballColor() { return starPerk(6) ? '#ffd23f' : S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core; } // 300★: golden balls
+// Ball colour: the chosen skin, else the default neon tinted by fire / chain.
+function ballColor() {
+  const sk = SKINS.find(s => s.id === SAVE.skin);
+  if (sk && sk.col && sk.open()) return sk.col === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 110) % RAINBOW.length] : sk.col;
+  return S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core;
+}
 
 // ---------- bricks ----------
 // Brick outline for the current zone: round (dawn), pill (deep blue), chamfered (inferno),

@@ -248,6 +248,29 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .srow i{font-style:normal;font-size:calc(var(--s)*12px);color:var(--dim)}
 .srow.got{border-color:rgba(255,210,63,.6);box-shadow:0 0 calc(var(--s)*12px) rgba(255,210,63,.2)}
 .srow.got i{color:#ffd23f}
+.card .mst{font-size:calc(var(--s)*11px);color:#ffd23f}
+.specs{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*7px)}
+.spec{display:grid;gap:calc(var(--s)*3px);text-align:left;cursor:pointer;padding:calc(var(--s)*9px) calc(var(--s)*10px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16)}
+.spec b{font-size:calc(var(--s)*16px)}
+.spec span{font-size:calc(var(--s)*11.5px);color:var(--dim);line-height:1.3}
+.spec.on{border-color:var(--gold);box-shadow:0 0 calc(var(--s)*12px) rgba(255,210,63,.35)}
+.spec.on b{color:var(--gold)}
+.spec:disabled{opacity:.45;cursor:default}
+.mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
+.mrow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:calc(var(--s)*6px);padding:calc(var(--s)*7px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
+.mrow b{font-size:calc(var(--s)*14px)}
+.mrow i{grid-row:2;font-style:normal;color:#ffd23f;font-size:calc(var(--s)*12px);letter-spacing:.05em}
+.mrow span{grid-row:1/3;align-self:center;font-size:calc(var(--s)*11px);color:var(--dim)}
+.crystalRow .buy{background:#8fe3ff}
+.prestigeBtn{width:100%;margin-top:calc(var(--s)*4px)}
+#skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
+.skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
+.skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
+.skin b{font-size:calc(var(--s)*13px)}
+.skin span{font-size:calc(var(--s)*10px);color:var(--dim)}
+.skin.on{border-color:var(--gold)}
+.skin:disabled{opacity:.4;cursor:default}
+#settings{justify-content:flex-start;padding-top:calc(var(--s)*40px)}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
@@ -354,6 +377,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
+    <p class="shopHead">공 스킨</p>
+    <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button">닫기</button>
   </div>

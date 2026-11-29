@@ -5,7 +5,7 @@ function fire() {
   S.kick = 1; rings.push({ x: S.launchX, y: LY, r: 40, life: 0.25, max: 0.25, col: TH.accent });
   S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1;
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
-  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0;
+  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
@@ -13,7 +13,7 @@ function fire() {
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
 function encore() {
-  S.toFire = S.balls; S.fireTimer = 0;
+  S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
   bigWords.push({ s: 'ENCORE!', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
@@ -121,8 +121,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
+    const ml = masteryLv(k);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
-      + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`;
+      + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
+      + (ml ? `<span class="mst">숙련 ${'★'.repeat(ml)} · 효과 +${6 * ml}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -193,7 +195,7 @@ function showResults(cleared = false) {
   } else if (cleared) {
     // stars: how close the bricks got to the red line (shield use caps it at 2)
     stars = S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
-    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars();
+    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => sk.open()).length;
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
     const before = SAVE.unlocked;
@@ -206,10 +208,21 @@ function showResults(cleared = false) {
     for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(`새 능력 카드 해금: ${UPG[k].name} (작업실)`);
     for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
+    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
+    if (before < PRESTIGE_NEED && SAVE.unlocked >= PRESTIGE_NEED) notes.push('전생 해금 (작업실)');
+    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
     note = notes.join(' · ');
   }
+  // mastery: every card held this run earns its level in points (+2 each on a clear)
+  const mNotes = [];
+  for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
+    const was = masteryLv(k);
+    SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
+    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} 숙련 ${'★'.repeat(masteryLv(k))}`);
+  }
+  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold);
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * Math.pow(1.2, cLv('cGold')));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -245,9 +258,22 @@ function openShop(from) {
   shopReturn = from; from.hidden = true;
   renderShop(); shopEl.hidden = false;
 }
+function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}` + (SAVE.crystals || SAVE.prestiges ? ` · 결정 ${SAVE.crystals}개` : '');
   const list = $('metaList'); list.innerHTML = '';
+  // specialisation: one playstyle, switched for free between runs
+  list.appendChild(shopHead('특화'));
+  const specs = document.createElement('div'); specs.className = 'specs';
+  for (const [k, sp] of Object.entries(SPECS)) {
+    const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
+    b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : levelInfo(sp.need - 1).id + ' 클리어 시 열림'}</span>`;
+    b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
+    specs.appendChild(b);
+  }
+  list.appendChild(specs);
+  list.appendChild(shopHead('영구 강화'));
   const needText = need => `${levelInfo(need - 1).id} 클리어 시 열림`;
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
@@ -268,7 +294,7 @@ function renderShop() {
     row.appendChild(btn); list.appendChild(row);
   }
   // new cards: open at a stage milestone, then bought once to join the level-up pool
-  const head = document.createElement('p'); head.className = 'shopHead'; head.textContent = '새 능력 카드'; list.appendChild(head);
+  list.appendChild(shopHead('새 능력 카드'));
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
     const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
@@ -280,6 +306,47 @@ function renderShop() {
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
   }
+  renderShopExtras(list);
+}
+// Mastery list and prestige, at the end of the workshop.
+function renderShopExtras(list) {
+  list.appendChild(shopHead('숙련도'));
+  const ms = document.createElement('div'); ms.className = 'mastery';
+  for (const k of Object.keys(UPG)) {
+    if (!cardOpen(k)) continue;
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml];
+    const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i><span>${next ? `${p}/${next}` : 'MAX'}</span>`;
+    ms.appendChild(el);
+  }
+  list.appendChild(ms);
+  list.appendChild(shopHead('전생'));
+  if (SAVE.unlocked < PRESTIGE_NEED) {
+    const row = document.createElement('div'); row.className = 'meta lockedRow';
+    row.innerHTML = `<div><div class="mn">전생</div><div class="md">기본 화력을 처음으로 되돌리고 별빛 결정을 받아 영구 강화를 삽니다</div></div><button class="buy" type="button" disabled>${levelInfo(PRESTIGE_NEED - 1).id} 클리어 시 열림</button>`;
+    list.appendChild(row); return;
+  }
+  for (const [k, c] of Object.entries(CRYSTAL)) {
+    const l = cLv(k), maxed = l >= c.max, cost = c.cost(l);
+    const row = document.createElement('div'); row.className = 'meta crystalRow';
+    row.innerHTML = `<div><div class="mn">${c.name}</div><div class="md">${c.desc(l)}</div></div>`;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
+    btn.textContent = maxed ? 'MAX' : `결정 ${cost}`; btn.disabled = maxed || SAVE.crystals < cost;
+    btn.onclick = () => { if (maxed || SAVE.crystals < cost) return; SAVE.crystals -= cost; SAVE.cMeta[k] = l + 1; writeSave(); sfx.clear(); renderShop(); };
+    row.appendChild(btn); list.appendChild(row);
+  }
+  const gain = crystalsFor(), pb = document.createElement('button');
+  pb.type = 'button'; pb.className = 'btn ko danger prestigeBtn'; pb.disabled = gain < 1;
+  pb.textContent = gain < 1 ? `전생: 기본 화력 Lv ${nextCrystalAt()}부터 결정을 받아요` : `전생하기 · 결정 +${gain}`;
+  pb.onclick = askPrestige; list.appendChild(pb);
+}
+function askPrestige() {
+  const gain = crystalsFor(); if (gain < 1) return;
+  askConfirm(`전생할까요? 결정 +${gain}`, '기본 화력과 보유 골드가 0으로 돌아갑니다. 다른 작업실 강화, 스테이지, 별, 카드, 숙련도, 결정 강화는 그대로입니다. 진행이 막혔을 때 추천해요.', () => {
+    SAVE.crystals += gain; SAVE.prestiges = (SAVE.prestiges || 0) + 1; SAVE.gold = 0;
+    SAVE.prestigeP = Math.max(SAVE.prestigeP || 0, SAVE.meta.power); SAVE.meta.power = 0;
+    writeSave(); sfx.clear(); buzz(80); renderShop();
+  });
 }
 function buyCard(k) {
   const u = UPG[k];
@@ -432,7 +499,18 @@ function toggleOption(k) {
   if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); sfx.pick(); } else buzz(40);
   writeSave(); renderOptions();
 }
-function openSettings() { renderOptions(); $('settings').hidden = false; }
+function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+function renderSkins() {
+  const box = $('skinList'); box.innerHTML = '';
+  for (const sk of SKINS) {
+    const open = sk.open(), b = document.createElement('button');
+    b.type = 'button'; b.className = 'skin' + (SAVE.skin === sk.id ? ' on' : ''); b.disabled = !open;
+    b.style.setProperty('--sc', sk.col === 'rainbow' ? 'conic-gradient(#ff3b3b,#ffd400,#7dff4d,#3ee6ff,#b44dff,#ff3b3b)' : sk.col || '#ffffff');
+    b.innerHTML = `<i></i><b>${sk.name}</b>${open ? '' : `<span>${sk.req}</span>`}`;
+    b.onclick = () => { SAVE.skin = sk.id; writeSave(); sfx.pick(); renderSkins(); };
+    box.appendChild(b);
+  }
+}
 function askReset() {
   askConfirm('진행을 초기화할까요?', '골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', () => { resetProgress(); goHome(); });
 }
@@ -516,8 +594,8 @@ function updateWorld(dt) {
         const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
         if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
         S.movers.push(b);
-        // 거울 공: the first 3n balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < 3 * S.lv.twin) S.movers.push(mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true));
+        // 거울 공: the first 4n balls of a volley each bring a mirrored twin (it doesn't come back)
+        if (S.lv.twin && S.balls - S.toFire < 4 * S.lv.twin) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }

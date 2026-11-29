@@ -1,7 +1,7 @@
 // Damage, kills, explosions, lasers, XP and gold.
 
 function gainXp(n) {
-  S.xp += n * (S.xpBase + 0.4 * S.lv.xp);
+  S.xp += n * (S.xpBase + 0.3 * S.lv.xp * S.mf.xp);
   while (S.xp >= S.xpNeed) {
     S.xp -= S.xpNeed; S.level++; S.pendingLevels++; S.xpFlash = 1;
     S.xpNeed = BAL.xpNeed(S.level);
@@ -27,7 +27,7 @@ const COMBO_MILES = [8, 15, 25, 40, 60];
 
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br)) return;
-  if (br.frostUntil >= S.turn) d *= 1 + 0.25 * S.lv.frost;                         // frozen by 서리
+  if (br.frostUntil >= S.turn) d *= 1 + 0.35 * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
@@ -169,7 +169,7 @@ function kill(br) {
   else { gainXp(BAL.xpBrick + bonus); addGold(BAL.goldPerKill); }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * 1.15, dmg: S.dmg * (1.5 + S.lv.fire), kind: 'fire', t: 0.07 });
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -201,7 +201,7 @@ function processBlasts(dt) {
       if (dx * dx + dy * dy <= (b.rad * 0.55) ** 2) {
         const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;
         br.kdx = ux / ul; br.kdy = uy / ul;
-        dealDamage(br, b.dmg, false);
+        dealDamage(br, b.dmg * S.blastMul, false); // 폭발 특화 boosts every explosion
       }
     }
   }
@@ -218,7 +218,7 @@ function zap(from) {
     for (let i = 1; i < 6; i++) pts.push([px + (tx - px) * i / 6 + (rnd() - 0.5) * 16, py + (ty - py) * i / 6 + (rnd() - 0.5) * 16]);
     pts.push([tx, ty]);
     bolts.push({ pts, life: 0.16, max: 0.16 });
-    dealDamage(b, S.dmg * 1.5, false);
+    dealDamage(b, S.dmg * 1.5 * S.mf.chain, false);
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -229,7 +229,7 @@ function meteors() {
   const pool = S.bricks.filter(b => !b.dead && !isItem(b));
   for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
     const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4, kind: 'meteor', t: 0.12 + i * 0.09 });
+    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.12 + i * 0.09 });
     bolts.push({ pts: [[x - 70, TOP], [x - 35, (TOP + y) / 2], [x, y]], life: 0.25 + i * 0.09, max: 0.25 + i * 0.09, col: UPG.meteor.col });
   }
 }
@@ -243,7 +243,7 @@ function voidBlast() {
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void), kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   bigWords.push({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
@@ -252,7 +252,7 @@ function acidTick() {
   let any = false;
   for (const br of S.bricks) {
     if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.3;
+    const d = br.acid * S.dmg * 0.3 * S.mf.acid;
     texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
     burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
     br.acid = Math.floor(br.acid / 2);
@@ -285,9 +285,10 @@ function hitBrick(br, b) {
     const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.2, v = 260 + rnd() * 220;
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
-  if (b.iron) d *= S.lv.iron + 1;
+  if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron;
+  if (b.splitKid) d *= S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
-    d *= 1 + b.rush * 0.25 * S.lv.rush;
+    d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
     b.rush = Math.min(20, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
@@ -305,7 +306,7 @@ function hitBrick(br, b) {
       const a = Math.atan2(b.vy, b.vx) + (k % 2 ? 1 : -1) * 0.32 * Math.ceil(k / 2);
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
-      S.movers.push(mkBall(b.x, b.y, vx, vy, true));
+      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; S.movers.push(kid);
     }
   }
 }
