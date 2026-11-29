@@ -1,7 +1,7 @@
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', crystals: 0, prestiges: 0, prestigeP: 0, cMeta: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -26,10 +26,12 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
-  for (const [k, d] of [['mastery', {}], ['cMeta', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
+  for (const [k, d] of [['mastery', {}], ['enh', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
   if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
-  SAVE.crystals = Math.max(0, Math.floor(+SAVE.crystals) || 0); SAVE.prestiges = Math.max(0, Math.floor(+SAVE.prestiges) || 0);
-  SAVE.prestigeP = Math.max(0, Math.floor(+SAVE.prestigeP) || 0);
+  for (const k of Object.keys(SAVE.enh)) SAVE.enh[k] = clamp(Math.floor(+SAVE.enh[k]) || 0, 0, ENH_MAX);
+  // v2.5 had a prestige that reset 기본 화력; it was removed in v2.6, so the level it took comes back
+  if (+SAVE.prestigeP > SAVE.meta.power) SAVE.meta.power = Math.floor(+SAVE.prestigeP);
+  for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   muted = SAVE.settings.sound === false;
 }

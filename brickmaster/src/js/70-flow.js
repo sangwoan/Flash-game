@@ -121,10 +121,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 ${'★'.repeat(ml)}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
-      + (ml ? `<span class="mst">숙련 ${'★'.repeat(ml)} · 효과 +${6 * ml}%</span>` : '');
+      + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -209,7 +209,7 @@ function showResults(cleared = false) {
     for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
     for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
-    if (before < PRESTIGE_NEED && SAVE.unlocked >= PRESTIGE_NEED) notes.push('전생 해금 (작업실)');
+    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push('카드 강화 해금 (작업실)');
     if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
     note = notes.join(' · ');
   }
@@ -222,7 +222,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * Math.pow(1.2, cLv('cGold')));
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -260,7 +260,7 @@ function openShop(from) {
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}` + (SAVE.crystals || SAVE.prestiges ? ` · 결정 ${SAVE.crystals}개` : '');
+  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
   const list = $('metaList'); list.innerHTML = '';
   // specialisation: one playstyle, switched for free between runs
   list.appendChild(shopHead('특화'));
@@ -308,45 +308,36 @@ function renderShop() {
   }
   renderShopExtras(list);
 }
-// Mastery list and prestige, at the end of the workshop.
+// Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
-  list.appendChild(shopHead('숙련도'));
+  list.appendChild(shopHead('카드 강화 · 숙련도'));
+  const open = SAVE.unlocked >= ENH_NEED;
+  if (!open) {
+    const row = document.createElement('div'); row.className = 'meta lockedRow';
+    row.innerHTML = `<div><div class="mn">카드 강화</div><div class="md">카드마다 효과 +10%씩, 5단계까지 골드로 강화</div></div><button class="buy" type="button" disabled>${levelInfo(ENH_NEED - 1).id} 클리어 시 열림</button>`;
+    list.appendChild(row);
+  }
   const ms = document.createElement('div'); ms.className = 'mastery';
   for (const k of Object.keys(UPG)) {
     if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml];
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml], l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i><span>${next ? `${p}/${next}` : 'MAX'}</span>`;
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i>`
+      + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
+      + `<small>${next ? `숙련 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+    if (open) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
+      btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
+      btn.onclick = () => buyEnh(k); el.appendChild(btn);
+    }
     ms.appendChild(el);
   }
   list.appendChild(ms);
-  list.appendChild(shopHead('전생'));
-  if (SAVE.unlocked < PRESTIGE_NEED) {
-    const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">전생</div><div class="md">기본 화력을 처음으로 되돌리고 별빛 결정을 받아 영구 강화를 삽니다</div></div><button class="buy" type="button" disabled>${levelInfo(PRESTIGE_NEED - 1).id} 클리어 시 열림</button>`;
-    list.appendChild(row); return;
-  }
-  for (const [k, c] of Object.entries(CRYSTAL)) {
-    const l = cLv(k), maxed = l >= c.max, cost = c.cost(l);
-    const row = document.createElement('div'); row.className = 'meta crystalRow';
-    row.innerHTML = `<div><div class="mn">${c.name}</div><div class="md">${c.desc(l)}</div></div>`;
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = maxed ? 'MAX' : `결정 ${cost}`; btn.disabled = maxed || SAVE.crystals < cost;
-    btn.onclick = () => { if (maxed || SAVE.crystals < cost) return; SAVE.crystals -= cost; SAVE.cMeta[k] = l + 1; writeSave(); sfx.clear(); renderShop(); };
-    row.appendChild(btn); list.appendChild(row);
-  }
-  const gain = crystalsFor(), pb = document.createElement('button');
-  pb.type = 'button'; pb.className = 'btn ko danger prestigeBtn'; pb.disabled = gain < 1;
-  pb.textContent = gain < 1 ? `전생: 기본 화력 Lv ${nextCrystalAt()}부터 결정을 받아요` : `전생하기 · 결정 +${gain}`;
-  pb.onclick = askPrestige; list.appendChild(pb);
 }
-function askPrestige() {
-  const gain = crystalsFor(); if (gain < 1) return;
-  askConfirm(`전생할까요? 결정 +${gain}`, '기본 화력과 보유 골드가 0으로 돌아갑니다. 다른 작업실 강화, 스테이지, 별, 카드, 숙련도, 결정 강화는 그대로입니다. 진행이 막혔을 때 추천해요.', () => {
-    SAVE.crystals += gain; SAVE.prestiges = (SAVE.prestiges || 0) + 1; SAVE.gold = 0;
-    SAVE.prestigeP = Math.max(SAVE.prestigeP || 0, SAVE.meta.power); SAVE.meta.power = 0;
-    writeSave(); sfx.clear(); buzz(80); renderShop();
-  });
+function buyEnh(k) {
+  const l = enhLv(k), cost = enhCost(k, l);
+  if (SAVE.unlocked < ENH_NEED || !cardOpen(k) || l >= ENH_MAX || SAVE.gold < cost) return;
+  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); renderShop();
 }
 function buyCard(k) {
   const u = UPG[k];

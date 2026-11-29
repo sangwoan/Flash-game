@@ -257,12 +257,15 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .spec.on b{color:var(--gold)}
 .spec:disabled{opacity:.45;cursor:default}
 .mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
-.mrow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:calc(var(--s)*6px);padding:calc(var(--s)*7px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
+.mrow{display:grid;grid-template-columns:1fr auto;row-gap:calc(var(--s)*4px);column-gap:calc(var(--s)*6px);align-items:center;padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
 .mrow b{font-size:calc(var(--s)*14px)}
-.mrow i{grid-row:2;font-style:normal;color:#ffd23f;font-size:calc(var(--s)*12px);letter-spacing:.05em}
-.mrow span{grid-row:1/3;align-self:center;font-size:calc(var(--s)*11px);color:var(--dim)}
-.crystalRow .buy{background:#8fe3ff}
-.prestigeBtn{width:100%;margin-top:calc(var(--s)*4px)}
+.mrow i{font-style:normal;color:#ffd23f;font-size:calc(var(--s)*11px);letter-spacing:.03em}
+.mrow .ep{display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep u{width:calc(var(--s)*10px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
+.mrow .ep u.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
+.mrow small{font-size:calc(var(--s)*10.5px);color:var(--dim);text-align:right}
+.mrow em{grid-column:1/3;font-style:normal;font-size:calc(var(--s)*11.5px);color:var(--c)}
+.mrow .buy{grid-column:1/3;min-width:0;width:100%;padding:calc(var(--s)*6px)}
 #skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
 .skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
 .skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}

@@ -257,12 +257,15 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .spec.on b{color:var(--gold)}
 .spec:disabled{opacity:.45;cursor:default}
 .mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
-.mrow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:calc(var(--s)*6px);padding:calc(var(--s)*7px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
+.mrow{display:grid;grid-template-columns:1fr auto;row-gap:calc(var(--s)*4px);column-gap:calc(var(--s)*6px);align-items:center;padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
 .mrow b{font-size:calc(var(--s)*14px)}
-.mrow i{grid-row:2;font-style:normal;color:#ffd23f;font-size:calc(var(--s)*12px);letter-spacing:.05em}
-.mrow span{grid-row:1/3;align-self:center;font-size:calc(var(--s)*11px);color:var(--dim)}
-.crystalRow .buy{background:#8fe3ff}
-.prestigeBtn{width:100%;margin-top:calc(var(--s)*4px)}
+.mrow i{font-style:normal;color:#ffd23f;font-size:calc(var(--s)*11px);letter-spacing:.03em}
+.mrow .ep{display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep u{width:calc(var(--s)*10px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
+.mrow .ep u.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
+.mrow small{font-size:calc(var(--s)*10.5px);color:var(--dim);text-align:right}
+.mrow em{grid-column:1/3;font-style:normal;font-size:calc(var(--s)*11.5px);color:var(--c)}
+.mrow .buy{grid-column:1/3;min-width:0;width:100%;padding:calc(var(--s)*6px)}
 #skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
 .skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
 .skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
@@ -489,11 +492,11 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  // hpRamp (v2.5): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
-  // (x1.1 at 5-5, x1.6 at 10-5, x3 at 15-5, x7 at 20-5). Before it a random-aim bot cleared almost
-  // every level first try up to 27-1; now stages 17-20 are a wall that 전생 helps break.
+  // hpRamp (v2.5, v2.6): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
+  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and 147 runs to 20-5.
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.02,
+  hpRamp: 1.025,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -655,7 +658,9 @@ const META = {
   // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
   reroll:   { name: '다시 뽑기',   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => `판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)` },
   bossGold: { name: '보스 사냥꾼', max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => `보스 골드 +30% (지금 +${30 * l}%)` },
+  amp:      { name: '증폭기',     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => `모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})` },
   wide:     { name: '넓은 선택',   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => `레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}` },
+  goldAmp:  { name: '황금 손',    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => `받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})` },
   bossDmg:  { name: '보스 저격',   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => `보스에게 주는 피해 +15% (지금 +${15 * l}%)` },
 };
 // Rewards for total stars (300 in the main campaign). They apply on their own once reached.
@@ -683,18 +688,12 @@ const SPECS = {
   blast:   { name: '폭발', need: 35, desc: '폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1' },
 };
 
-// Prestige (전생): from 10-5, reset 기본 화력 and gold for 별빛 결정, which buy permanent multipliers.
-// One crystal per 2 levels of 기본 화력 above the best level ever prestiged at (no farming the same
-// levels again). Other workshop lines stay, so the climb back is a handful of runs.
-const PRESTIGE_NEED = 50;
-const crystalsFor = () => Math.max(0, Math.floor((SAVE.meta.power || 0) / 2) - Math.floor((SAVE.prestigeP || 0) / 2));
-const nextCrystalAt = () => Math.floor((SAVE.prestigeP || 0) / 2) * 2 + 2;
-const CRYSTAL = {
-  cPower: { name: '결정의 힘',   max: Infinity, cost: l => l + 1,       desc: l => `공격력 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
-  cGold:  { name: '결정의 부',   max: 10,       cost: l => l + 1,       desc: l => `골드 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
-  cXp:    { name: '결정의 지혜', max: 5,        cost: l => 2 * (l + 1), desc: l => `경험치 +5% (지금 +${5 * l}%)` },
-};
-const cLv = k => (SAVE.cMeta && SAVE.cMeta[k]) || 0;
+// Card enhancement (카드 강화): from 3-5, gold buys up to 5 levels per card, each +10% to that card's
+// effect on top of mastery. Price x5 a level; new cards start from half their purchase price.
+const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
+const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
+const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
+const cardMul = k => 1 + 0.06 * masteryLv(k) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -702,7 +701,7 @@ const SKINS = [
   { id: 'ember',   name: '불씨',   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      req: '5-5 클리어' },
   { id: 'toxic',   name: '독',     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      req: '10-5 클리어' },
   { id: 'violet',  name: '보라 별', col: '#c08bff', open: () => SAVE.unlocked >= 75,      req: '15-5 클리어' },
-  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => (SAVE.prestiges || 0) > 0, req: '전생 1회' },
+  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      req: '20-5 클리어' },
   { id: 'rainbow', name: '무지개', col: 'rainbow', open: () => totalStars() >= 150,      req: '별 150개' },
   { id: 'gold',    name: '황금',   col: '#ffd23f', open: () => totalStars() >= 300,      req: '별 300개' },
 ];
@@ -1139,7 +1138,7 @@ function inkFor(col) {
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', crystals: 0, prestiges: 0, prestigeP: 0, cMeta: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -1164,10 +1163,12 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
-  for (const [k, d] of [['mastery', {}], ['cMeta', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
+  for (const [k, d] of [['mastery', {}], ['enh', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
   if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
-  SAVE.crystals = Math.max(0, Math.floor(+SAVE.crystals) || 0); SAVE.prestiges = Math.max(0, Math.floor(+SAVE.prestiges) || 0);
-  SAVE.prestigeP = Math.max(0, Math.floor(+SAVE.prestigeP) || 0);
+  for (const k of Object.keys(SAVE.enh)) SAVE.enh[k] = clamp(Math.floor(+SAVE.enh[k]) || 0, 0, ENH_MAX);
+  // v2.5 had a prestige that reset 기본 화력; it was removed in v2.6, so the level it took comes back
+  if (+SAVE.prestigeP > SAVE.meta.power) SAVE.meta.power = Math.floor(+SAVE.prestigeP);
+  for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   muted = SAVE.settings.sound === false;
 }
@@ -1271,10 +1272,10 @@ let pillars = [], blooms = [], bgFlashes = [];
 const ITEMS = { orb: 1, lzh: 1, lzv: 1 };
 const isItem = br => ITEMS[br.type] === 1;
 
-// Damage multiplier a run starts with: workshop 기본 화력, the 220-star reward, crystals and the specialisation.
-// Permanent damage (workshop, stars, crystals); endless scales its bricks by this, so the ranking
+// Damage multiplier a run starts with: workshop 기본 화력 and 증폭기, the 220-star reward and the specialisation.
+// Permanent damage (workshop, stars); endless scales its bricks by this, so the ranking
 // stays about play, while the specialisation trade-off still counts there.
-const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.2, cLv('cPower'));
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
 const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
@@ -1286,8 +1287,8 @@ function newRun() {
     aim: { x: 0, y: -1 }, aimOk: false, aiming: false,
     bricks: [], movers: [], toFire: 0, fireTimer: 0, turnTime: 0, timeScale: 1, blasts: [],
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
-    blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, 1 + 0.06 * masteryLv(k)])),
-    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0) + 0.05 * cLv('cXp'), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
+    blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
+    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
@@ -1950,10 +1951,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 ${'★'.repeat(ml)}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
-      + (ml ? `<span class="mst">숙련 ${'★'.repeat(ml)} · 효과 +${6 * ml}%</span>` : '');
+      + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -2038,7 +2039,7 @@ function showResults(cleared = false) {
     for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
     for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
-    if (before < PRESTIGE_NEED && SAVE.unlocked >= PRESTIGE_NEED) notes.push('전생 해금 (작업실)');
+    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push('카드 강화 해금 (작업실)');
     if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
     note = notes.join(' · ');
   }
@@ -2051,7 +2052,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * Math.pow(1.2, cLv('cGold')));
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -2089,7 +2090,7 @@ function openShop(from) {
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}` + (SAVE.crystals || SAVE.prestiges ? ` · 결정 ${SAVE.crystals}개` : '');
+  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
   const list = $('metaList'); list.innerHTML = '';
   // specialisation: one playstyle, switched for free between runs
   list.appendChild(shopHead('특화'));
@@ -2137,45 +2138,36 @@ function renderShop() {
   }
   renderShopExtras(list);
 }
-// Mastery list and prestige, at the end of the workshop.
+// Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
-  list.appendChild(shopHead('숙련도'));
+  list.appendChild(shopHead('카드 강화 · 숙련도'));
+  const open = SAVE.unlocked >= ENH_NEED;
+  if (!open) {
+    const row = document.createElement('div'); row.className = 'meta lockedRow';
+    row.innerHTML = `<div><div class="mn">카드 강화</div><div class="md">카드마다 효과 +10%씩, 5단계까지 골드로 강화</div></div><button class="buy" type="button" disabled>${levelInfo(ENH_NEED - 1).id} 클리어 시 열림</button>`;
+    list.appendChild(row);
+  }
   const ms = document.createElement('div'); ms.className = 'mastery';
   for (const k of Object.keys(UPG)) {
     if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml];
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml], l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i><span>${next ? `${p}/${next}` : 'MAX'}</span>`;
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i>`
+      + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
+      + `<small>${next ? `숙련 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+    if (open) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
+      btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
+      btn.onclick = () => buyEnh(k); el.appendChild(btn);
+    }
     ms.appendChild(el);
   }
   list.appendChild(ms);
-  list.appendChild(shopHead('전생'));
-  if (SAVE.unlocked < PRESTIGE_NEED) {
-    const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">전생</div><div class="md">기본 화력을 처음으로 되돌리고 별빛 결정을 받아 영구 강화를 삽니다</div></div><button class="buy" type="button" disabled>${levelInfo(PRESTIGE_NEED - 1).id} 클리어 시 열림</button>`;
-    list.appendChild(row); return;
-  }
-  for (const [k, c] of Object.entries(CRYSTAL)) {
-    const l = cLv(k), maxed = l >= c.max, cost = c.cost(l);
-    const row = document.createElement('div'); row.className = 'meta crystalRow';
-    row.innerHTML = `<div><div class="mn">${c.name}</div><div class="md">${c.desc(l)}</div></div>`;
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = maxed ? 'MAX' : `결정 ${cost}`; btn.disabled = maxed || SAVE.crystals < cost;
-    btn.onclick = () => { if (maxed || SAVE.crystals < cost) return; SAVE.crystals -= cost; SAVE.cMeta[k] = l + 1; writeSave(); sfx.clear(); renderShop(); };
-    row.appendChild(btn); list.appendChild(row);
-  }
-  const gain = crystalsFor(), pb = document.createElement('button');
-  pb.type = 'button'; pb.className = 'btn ko danger prestigeBtn'; pb.disabled = gain < 1;
-  pb.textContent = gain < 1 ? `전생: 기본 화력 Lv ${nextCrystalAt()}부터 결정을 받아요` : `전생하기 · 결정 +${gain}`;
-  pb.onclick = askPrestige; list.appendChild(pb);
 }
-function askPrestige() {
-  const gain = crystalsFor(); if (gain < 1) return;
-  askConfirm(`전생할까요? 결정 +${gain}`, '기본 화력과 보유 골드가 0으로 돌아갑니다. 다른 작업실 강화, 스테이지, 별, 카드, 숙련도, 결정 강화는 그대로입니다. 진행이 막혔을 때 추천해요.', () => {
-    SAVE.crystals += gain; SAVE.prestiges = (SAVE.prestiges || 0) + 1; SAVE.gold = 0;
-    SAVE.prestigeP = Math.max(SAVE.prestigeP || 0, SAVE.meta.power); SAVE.meta.power = 0;
-    writeSave(); sfx.clear(); buzz(80); renderShop();
-  });
+function buyEnh(k) {
+  const l = enhLv(k), cost = enhCost(k, l);
+  if (SAVE.unlocked < ENH_NEED || !cardOpen(k) || l >= ENH_MAX || SAVE.gold < cost) return;
+  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); renderShop();
 }
 function buyCard(k) {
   const u = UPG[k];
@@ -3625,7 +3617,7 @@ window.__bm = {
   UPG,
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
-  levelInfo, landOf, LANDS, META, metaCost, clearBonus,
+  levelInfo, landOf, LANDS, META, metaCost, clearBonus, enhCost, ENH_MAX, ENH_NEED,
   // render landscape s (with its animated parts) to an image, for galleries
   landShot(s, w = 210, now = 4000) {
     const c = document.createElement('canvas'); c.width = w * 2; c.height = Math.round(w * H / W) * 2;

@@ -66,7 +66,9 @@ const META = {
   // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
   reroll:   { name: '다시 뽑기',   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => `판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)` },
   bossGold: { name: '보스 사냥꾼', max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => `보스 골드 +30% (지금 +${30 * l}%)` },
+  amp:      { name: '증폭기',     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => `모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})` },
   wide:     { name: '넓은 선택',   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => `레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}` },
+  goldAmp:  { name: '황금 손',    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => `받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})` },
   bossDmg:  { name: '보스 저격',   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => `보스에게 주는 피해 +15% (지금 +${15 * l}%)` },
 };
 // Rewards for total stars (300 in the main campaign). They apply on their own once reached.
@@ -94,18 +96,12 @@ const SPECS = {
   blast:   { name: '폭발', need: 35, desc: '폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1' },
 };
 
-// Prestige (전생): from 10-5, reset 기본 화력 and gold for 별빛 결정, which buy permanent multipliers.
-// One crystal per 2 levels of 기본 화력 above the best level ever prestiged at (no farming the same
-// levels again). Other workshop lines stay, so the climb back is a handful of runs.
-const PRESTIGE_NEED = 50;
-const crystalsFor = () => Math.max(0, Math.floor((SAVE.meta.power || 0) / 2) - Math.floor((SAVE.prestigeP || 0) / 2));
-const nextCrystalAt = () => Math.floor((SAVE.prestigeP || 0) / 2) * 2 + 2;
-const CRYSTAL = {
-  cPower: { name: '결정의 힘',   max: Infinity, cost: l => l + 1,       desc: l => `공격력 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
-  cGold:  { name: '결정의 부',   max: 10,       cost: l => l + 1,       desc: l => `골드 ×1.2씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.2, l))})` },
-  cXp:    { name: '결정의 지혜', max: 5,        cost: l => 2 * (l + 1), desc: l => `경험치 +5% (지금 +${5 * l}%)` },
-};
-const cLv = k => (SAVE.cMeta && SAVE.cMeta[k]) || 0;
+// Card enhancement (카드 강화): from 3-5, gold buys up to 5 levels per card, each +10% to that card's
+// effect on top of mastery. Price x5 a level; new cards start from half their purchase price.
+const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
+const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
+const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
+const cardMul = k => 1 + 0.06 * masteryLv(k) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -113,7 +109,7 @@ const SKINS = [
   { id: 'ember',   name: '불씨',   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      req: '5-5 클리어' },
   { id: 'toxic',   name: '독',     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      req: '10-5 클리어' },
   { id: 'violet',  name: '보라 별', col: '#c08bff', open: () => SAVE.unlocked >= 75,      req: '15-5 클리어' },
-  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => (SAVE.prestiges || 0) > 0, req: '전생 1회' },
+  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      req: '20-5 클리어' },
   { id: 'rainbow', name: '무지개', col: 'rainbow', open: () => totalStars() >= 150,      req: '별 150개' },
   { id: 'gold',    name: '황금',   col: '#ffd23f', open: () => totalStars() >= 300,      req: '별 300개' },
 ];
