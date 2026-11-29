@@ -165,8 +165,11 @@ function kill(br) {
       showBanner('BOSS DOWN', `${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, TH.css.gold);
     }
     sfx.clear();
-  } else if (br.type === 'steel') { gainXp(BAL.xpSteel + bonus); addGold(2, cx, cy); }
-  else { gainXp(BAL.xpBrick + bonus); addGold(BAL.goldPerKill); }
+  } else {
+    const xm = br.rush ? BAL.rushXp : 1, gm = br.rush ? BAL.rushGold : 1; // BRICK RUSH rows pay less
+    if (br.type === 'steel') { gainXp((BAL.xpSteel + bonus) * xm); addGold(2 * gm, cx, cy); }
+    else { gainXp((BAL.xpBrick + bonus) * xm); addGold(BAL.goldPerKill * gm); }
+  }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
   if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });

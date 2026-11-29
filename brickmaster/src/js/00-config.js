@@ -39,8 +39,13 @@ const BAL = {
   // A run opens with startRows rows: the bottom one like turn 1, each row above startRowStep turns
   // stronger (so the top of the opening wall is a few turns tougher). From turn doubleRowFrom on, a player who keeps
   // every brick within the top doubleRowDepth+1 rows gets two new rows at once (DOUBLE ROW), at most
-  // once every doubleRowGap turns.
+  // once every doubleRowGap turns. BRICK RUSH (v2.7): when a volley leaves rushLeft bricks or fewer, none of
+  // them below the middle row, rushRows (4-5) rows drop at once, capped so nothing ends within
+  // rushSafe rows of the red line (keeps the 3-star line; a brick on the middle row still allows 4).
   startRows: 10, startRowStep: 0.7, doubleRowFrom: 4, doubleRowDepth: 3, doubleRowGap: 3,
+  // Rush rows are extra bricks to break, not extra growth: no XP chests, and their bricks pay rushXp of
+  // the usual XP and rushGold of the gold (level-ups and the gold curve stay where they were tuned).
+  rushLeft: 3, rushRows: [4, 5], rushSafe: 5, rushXp: 0.4, rushGold: 0.5,
   // Classic bosses come on set turns, each moved by up to +-bossJitter at random: the boss on turn
   // 20 and the main boss on 40 (the 5th level of a stage: 20, 30, then the stage boss on 40).
   // Only one boss at a time: if the previous one is still alive the next waits until bossRest

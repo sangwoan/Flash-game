@@ -472,8 +472,13 @@ const BAL = {
   // A run opens with startRows rows: the bottom one like turn 1, each row above startRowStep turns
   // stronger (so the top of the opening wall is a few turns tougher). From turn doubleRowFrom on, a player who keeps
   // every brick within the top doubleRowDepth+1 rows gets two new rows at once (DOUBLE ROW), at most
-  // once every doubleRowGap turns.
+  // once every doubleRowGap turns. BRICK RUSH (v2.7): when a volley leaves rushLeft bricks or fewer, none of
+  // them below the middle row, rushRows (4-5) rows drop at once, capped so nothing ends within
+  // rushSafe rows of the red line (keeps the 3-star line; a brick on the middle row still allows 4).
   startRows: 10, startRowStep: 0.7, doubleRowFrom: 4, doubleRowDepth: 3, doubleRowGap: 3,
+  // Rush rows are extra bricks to break, not extra growth: no XP chests, and their bricks pay rushXp of
+  // the usual XP and rushGold of the gold (level-ups and the gold curve stay where they were tuned).
+  rushLeft: 3, rushRows: [4, 5], rushSafe: 5, rushXp: 0.4, rushGold: 0.5,
   // Classic bosses come on set turns, each moved by up to +-bossJitter at random: the boss on turn
   // 20 and the main boss on 40 (the 5th level of a stage: 20, 30, then the stage boss on 40).
   // Only one boss at a time: if the previous one is still alive the next waits until bossRest
@@ -1289,7 +1294,7 @@ function newRun() {
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
     blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
     xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
-    combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
+    combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, rushes: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
     camZ: 0, camR: 0, chroma: 0, slowmo: 0, burstN: 0, burstT: 0, beat: 0, perfectDone: false, energy: 0, pulse: 0,
@@ -1560,8 +1565,11 @@ function kill(br) {
       showBanner('BOSS DOWN', `${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, TH.css.gold);
     }
     sfx.clear();
-  } else if (br.type === 'steel') { gainXp(BAL.xpSteel + bonus); addGold(2, cx, cy); }
-  else { gainXp(BAL.xpBrick + bonus); addGold(BAL.goldPerKill); }
+  } else {
+    const xm = br.rush ? BAL.rushXp : 1, gm = br.rush ? BAL.rushGold : 1; // BRICK RUSH rows pay less
+    if (br.type === 'steel') { gainXp((BAL.xpSteel + bonus) * xm); addGold(2 * gm, cx, cy); }
+    else { gainXp((BAL.xpBrick + bonus) * xm); addGold(BAL.goldPerKill * gm); }
+  }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
   if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });
@@ -1894,15 +1902,32 @@ function endTurn() {
   S.turn++;
   addGold(BAL.goldPerTurn);
   if (S.worldPending) switchWorld();
+  // what the volley left (already one row lower): few bricks and none past the middle means a rush
+  let left = 0, lowest = -1;
+  for (const br of S.bricks) if (!br.dead && !isItem(br)) { left++; lowest = Math.max(lowest, br.r); }
   spawnRow(S.turn, true);
-  // the field is being kept clear: a second row drops in at once, so there is always more to break
-  let top = 0;
-  for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
-  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+  const extraRow = rush => {
     for (const br of S.bricks) if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } // only items can be that low
     S.bricks = S.bricks.filter(b => !b.dead);
-    rebuildGrid(); spawnRow(S.turn, true); S.doubles++; S.lastDouble = S.turn;
-    bigWords.push({ s: 'DOUBLE ROW!', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
+    rebuildGrid(); spawnRow(S.turn, true);
+    if (rush) for (const br of S.bricks) if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; }
+  };
+  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
+    // BRICK RUSH: the field is nearly empty, so 4-5 rows drop at once (never pushing the lowest brick
+    // within rushSafe rows of the red line)
+    const want = BAL.rushRows[Math.floor(rnd() * BAL.rushRows.length)];
+    const rows = Math.min(want, lowest < 0 ? want : ROWS - BAL.rushSafe - lowest);
+    for (let i = 1; i < rows; i++) extraRow(true);
+    S.rushes++; S.lastDouble = S.turn;
+    bigWords.push({ s: `BRICK RUSH x${rows}`, life: 1.3, max: 1.3, y: H * 0.46, size: 20 }); shake(6); sfx.whoosh(); buzz(40);
+  } else {
+    // the field is being kept clear: a second row drops in at once, so there is always more to break
+    let top = 0;
+    for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
+    if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+      extraRow(false); S.doubles++; S.lastDouble = S.turn;
+      bigWords.push({ s: 'DOUBLE ROW!', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
+    }
   }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;

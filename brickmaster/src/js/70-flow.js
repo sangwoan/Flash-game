@@ -64,15 +64,32 @@ function endTurn() {
   S.turn++;
   addGold(BAL.goldPerTurn);
   if (S.worldPending) switchWorld();
+  // what the volley left (already one row lower): few bricks and none past the middle means a rush
+  let left = 0, lowest = -1;
+  for (const br of S.bricks) if (!br.dead && !isItem(br)) { left++; lowest = Math.max(lowest, br.r); }
   spawnRow(S.turn, true);
-  // the field is being kept clear: a second row drops in at once, so there is always more to break
-  let top = 0;
-  for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
-  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+  const extraRow = rush => {
     for (const br of S.bricks) if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } // only items can be that low
     S.bricks = S.bricks.filter(b => !b.dead);
-    rebuildGrid(); spawnRow(S.turn, true); S.doubles++; S.lastDouble = S.turn;
-    bigWords.push({ s: 'DOUBLE ROW!', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
+    rebuildGrid(); spawnRow(S.turn, true);
+    if (rush) for (const br of S.bricks) if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; }
+  };
+  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
+    // BRICK RUSH: the field is nearly empty, so 4-5 rows drop at once (never pushing the lowest brick
+    // within rushSafe rows of the red line)
+    const want = BAL.rushRows[Math.floor(rnd() * BAL.rushRows.length)];
+    const rows = Math.min(want, lowest < 0 ? want : ROWS - BAL.rushSafe - lowest);
+    for (let i = 1; i < rows; i++) extraRow(true);
+    S.rushes++; S.lastDouble = S.turn;
+    bigWords.push({ s: `BRICK RUSH x${rows}`, life: 1.3, max: 1.3, y: H * 0.46, size: 20 }); shake(6); sfx.whoosh(); buzz(40);
+  } else {
+    // the field is being kept clear: a second row drops in at once, so there is always more to break
+    let top = 0;
+    for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
+    if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+      extraRow(false); S.doubles++; S.lastDouble = S.turn;
+      bigWords.push({ s: 'DOUBLE ROW!', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
+    }
   }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
