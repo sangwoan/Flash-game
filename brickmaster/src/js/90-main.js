@@ -33,6 +33,9 @@ cv.addEventListener('pointerup', () => { if (S.aiming) { S.aiming = false; if (S
 cv.addEventListener('pointercancel', () => { S.aiming = false; });
 
 pauseBtn.onclick = pauseGame;
+$('reroll').onclick = rerollCards;
+$('starBtn').onclick = openStars;
+$('starsClose').onclick = () => { $('starsOv').hidden = true; };
 $('resume').onclick = resumeGame;
 $('restart').onclick = restartRun;
 $('pauseHome').onclick = quitToHome;
@@ -48,6 +51,7 @@ for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggl
 window.__bmPause = pauseGame;
 window.__bmBack = () => {
   if (!$('confirm').hidden) return closeConfirm(false);
+  if (!$('starsOv').hidden) { $('starsOv').hidden = true; return; }
   for (const id of ['settings', 'shop', 'map', 'rank']) if (!$(id).hidden) {
     if (id === 'settings') $('settings').hidden = true; else if (id === 'shop') closeShop(); else if (id === 'map') closeMap(); else closeRank();
     return;

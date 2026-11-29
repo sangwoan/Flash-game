@@ -27,6 +27,8 @@ const COMBO_MILES = [8, 15, 25, 40, 60];
 
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br)) return;
+  if (br.frostUntil >= S.turn) d *= 1 + 0.25 * S.lv.frost;                         // frozen by 서리
+  if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
   br.hp -= d; br.flash = 1;
@@ -154,7 +156,7 @@ function kill(br) {
     if (!S.cleared) S.nextBossTurn = Math.max(S.bossTurns ? S.bossTurns[S.bossIdx] : S.lastBossTurn + randIn(BAL.endlessGap), S.turn + BAL.bossRest);
     if (!S.cleared) gainXp(BAL.xpBoss); // no level-up popping over the clear
     S.flash = 0.6; S.flashCol = '255,255,255';
-    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1), cx, cy);
+    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
     if (big) mainBossDown(br);
     if (S.cleared) showBanner('LEVEL CLEAR', `레벨 ${STG.id} 돌파!`, TH.css.gold);
     else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, '보스 격파!', TH.css.gold);
@@ -188,10 +190,11 @@ function processBlasts(dt) {
   const due = S.blasts.filter(b => b.t <= 0);
   S.blasts = S.blasts.filter(b => b.t > 0);
   for (const b of due) {
-    const col = b.kind === 'bomb' ? TH.css.hot : '#ff8a3d';
-    rings.push({ x: b.x, y: b.y, r: b.rad, life: 0.3, max: 0.3, col });
-    burst(b.x, b.y, col, b.kind === 'bomb' ? 22 : 8, 260);
-    if (b.kind === 'bomb') { shake(7); sfx.boom(); buzz(30); S.hitstop = Math.max(S.hitstop, 0.04); } else shake(1.2);
+    const col = b.kind === 'bomb' ? TH.css.hot : b.kind === 'meteor' ? UPG.meteor.col : b.kind === 'void' ? UPG.void.col : '#ff8a3d';
+    rings.push({ x: b.x, y: b.y, r: b.rad, life: b.kind === 'void' ? 0.5 : 0.3, max: b.kind === 'void' ? 0.5 : 0.3, col });
+    burst(b.x, b.y, col, b.kind === 'bomb' || b.kind === 'void' ? 22 : 8, b.kind === 'void' ? 340 : 260);
+    if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); S.hitstop = Math.max(S.hitstop, 0.04); }
+    else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else shake(1.2);
     for (const br of S.bricks) {
       if (br.dead || isItem(br)) continue;
       const dx = Math.max(br.X - b.x, 0, b.x - (br.X + br.Wd)), dy = Math.max(br.Y - b.y, 0, b.y - (br.Y + br.Ht));
@@ -221,6 +224,29 @@ function zap(from) {
   if (cand.length) sfx.zap();
 }
 
+// 운석: each shot, n+2 random bricks get hit from above for 4x attack.
+function meteors() {
+  const pool = S.bricks.filter(b => !b.dead && !isItem(b));
+  for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
+    const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
+    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4, kind: 'meteor', t: 0.12 + i * 0.09 });
+    bolts.push({ pts: [[x - 70, TOP], [x - 35, (TOP + y) / 2], [x, y]], life: 0.25 + i * 0.09, max: 0.25 + i * 0.09, col: UPG.meteor.col });
+  }
+}
+// 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest.
+function voidBlast() {
+  let best = null, bestN = -1;
+  for (const b of S.bricks) {
+    if (b.dead || isItem(b)) continue;
+    const n = S.bricks.filter(o => !o.dead && !isItem(o) && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
+    if (n > bestN) { bestN = n; best = b; }
+  }
+  if (!best) return;
+  const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void), kind: 'void', t: 0.3 });
+  for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
+  bigWords.push({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
+}
 // Acid: stacks left by hits all burst at the end of the turn, then halve.
 function acidTick() {
   let any = false;
@@ -269,6 +295,7 @@ function hitBrick(br, b) {
   if (S.crit && rnd() < S.crit) { d *= 3; crit = true; }
   if (br.type === 'steel') sfx.steel(); else sfx.hit();
   dealDamage(br, d, crit);
+  if (S.lv.frost && !br.dead) br.frostUntil = S.turn + 1; // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
   if (S.lv.split > 0 && !b.temp && !b.split) {

@@ -1,7 +1,7 @@
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -25,6 +25,7 @@ function loadSave() {
   delete SAVE.meta.hp;
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
+  if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
   muted = SAVE.settings.sound === false;
 }
 // Settings: wipe all progress (gold, upgrades, stars, stages). Sound/vibration and past ranking

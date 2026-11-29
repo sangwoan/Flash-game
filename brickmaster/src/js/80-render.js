@@ -47,7 +47,7 @@ function brickColor(br) {
   if (sp) return Array.isArray(sp) ? sp[0] : sp;
   return TH.ramp(br.hp / (brickHp(S.turn) * 2.2));
 }
-function ballColor() { return S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core; }
+function ballColor() { return starPerk(6) ? '#ffd23f' : S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core; } // 300★: golden balls
 
 // ---------- bricks ----------
 // Brick outline for the current zone: round (dawn), pill (deep blue), chamfered (inferno),
@@ -272,6 +272,10 @@ function drawBrick(br, now) {
     ctx.strokeStyle = '#ff2b6a'; brickPath(2.5 * f, 0, w, h); ctx.stroke();
     ctx.strokeStyle = '#00e5ff'; brickPath(-2.5 * f, 0, w, h); ctx.stroke();
     ctx.restore();
+  }
+  if (br.frostUntil >= S.turn) { // 서리: an icy sheet and a frost line along the top
+    ctx.save(); brickPath(0, 0, w, h); ctx.clip(); ctx.fillStyle = 'rgba(150,225,255,.22)'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) ctx.fillRect(i, 2, 4, 2); ctx.restore();
   }
   if (br.acid) { // acid stacks as green drops
     ctx.fillStyle = UPG.acid.col;

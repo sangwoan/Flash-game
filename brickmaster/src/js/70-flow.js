@@ -7,6 +7,8 @@ function fire() {
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
   S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
+  S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
+  if (S.lv.meteor) meteors();
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
@@ -85,7 +87,7 @@ function endTurn() {
 
 // ---------- level-up ----------
 function pickUpgrades(n) {
-  const pool = Object.keys(UPG).filter(k => S.lv[k] < UPG[k].max)
+  const pool = Object.keys(UPG).filter(k => S.lv[k] < UPG[k].max && cardOpen(k))
     .map(k => ({ k, w: UPG[k].w }));
   const out = [];
   while (out.length < n && pool.length) {
@@ -97,10 +99,21 @@ function pickUpgrades(n) {
 }
 function showLevel() {
   S.phase = 'levelup'; pauseBtn.hidden = true;
-  curChoices = pickUpgrades(3);
-  cardsEl.innerHTML = '';
+  curChoices = pickUpgrades(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
   $('lvlNum').textContent = S.level > 0 ? 'LV ' + S.level : 'BONUS';
   $('lvlLeft').textContent = S.pendingLevels > 1 ? `능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}` : '능력 하나를 고르세요';
+  renderCards();
+}
+// 다시 뽑기: a new set of cards, a limited number of times per run.
+function rerollCards() {
+  if (S.phase !== 'levelup' || S.rerolls <= 0 || lvlEl.classList.contains('locked')) return;
+  S.rerolls--; curChoices = pickUpgrades(curChoices.length); sfx.pick(); renderCards();
+}
+function renderCards() {
+  cardsEl.innerHTML = '';
+  cardsEl.classList.toggle('four', curChoices.length > 3);
+  $('reroll').hidden = !(S.rerolls > 0);
+  $('reroll').textContent = `다시 뽑기 (${S.rerolls})`;
   for (const k of curChoices) {
     const u = UPG[k], l = S.lv[k];
     const lvl = u.max <= 6
@@ -180,17 +193,23 @@ function showResults(cleared = false) {
   } else if (cleared) {
     // stars: how close the bricks got to the red line (shield use caps it at 2)
     stars = S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
-    const prev = SAVE.stars[STG.g] || 0;
+    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars();
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
     const before = SAVE.unlocked;
     SAVE.unlocked = Math.max(SAVE.unlocked, STG.g + 1);
     bonus = clearBonus(STG, first);
-    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) note = `새 스테이지: ${landOf(STG.s + 1).name}`;
-    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) note = (note ? note + ' · ' : '') + '무한 모드 해금!';
+    const notes = [];
+    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`새 스테이지: ${landOf(STG.s + 1).name}`);
+    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push('무한 모드 해금!');
+    // milestones crossed by this clear: new cards to buy, new workshop lines, star rewards
+    for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(`새 능력 카드 해금: ${UPG[k].name} (작업실)`);
+    for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
+    for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
+    note = notes.join(' · ');
   }
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold) + bonus) * STG.gold);
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold);
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -229,9 +248,15 @@ function openShop(from) {
 function renderShop() {
   $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
   const list = $('metaList'); list.innerHTML = '';
+  const needText = need => `${levelInfo(need - 1).id} 클리어 시 열림`;
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
     const row = document.createElement('div'); row.className = 'meta';
+    if (m.need && SAVE.unlocked < m.need) { // milestone line not open yet: show what it will be
+      row.classList.add('lockedRow');
+      row.innerHTML = `<div><div class="mn">${m.name}</div><div class="md">${m.desc(0)}</div></div><button class="buy" type="button" disabled>${needText(m.need)}</button>`;
+      list.appendChild(row); continue;
+    }
     // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
     const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
     row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
@@ -242,10 +267,28 @@ function renderShop() {
     btn.onclick = () => buyMeta(k);
     row.appendChild(btn); list.appendChild(row);
   }
+  // new cards: open at a stage milestone, then bought once to join the level-up pool
+  const head = document.createElement('p'); head.className = 'shopHead'; head.textContent = '새 능력 카드'; list.appendChild(head);
+  for (const k of Object.keys(UPG)) {
+    const u = UPG[k]; if (!u.need) continue;
+    const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
+    const row = document.createElement('div'); row.className = 'meta cardRow' + (open ? '' : ' lockedRow'); row.style.setProperty('--c', u.col);
+    row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
+    btn.textContent = owned ? '보유' : open ? fmtGold(u.price) : needText(u.need);
+    btn.disabled = owned || !open || SAVE.gold < u.price;
+    btn.onclick = () => buyCard(k);
+    row.appendChild(btn); list.appendChild(row);
+  }
+}
+function buyCard(k) {
+  const u = UPG[k];
+  if (cardOpen(k) || SAVE.unlocked < u.need || SAVE.gold < u.price) return;
+  SAVE.gold -= u.price; SAVE.cards[k] = true; writeSave(); sfx.clear(); buzz(40); renderShop();
 }
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
-  if (l >= META[k].max || SAVE.gold < cost) return;
+  if (l >= META[k].max || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
   SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); renderShop();
 }
 function closeShop() {
@@ -285,7 +328,8 @@ function openMap(from) {
 }
 function renderMap() {
   const list = $('mapList'); list.innerHTML = '';
-  $('mapInfo').textContent = `★ ${totalStars()} · 보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('mapInfo').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  renderStarStrip();
   // the whole main campaign (stages 1-20) is always on the map; past it, a little of what's ahead
   const lastStage = Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
   for (let st = 0; st <= lastStage; st++) {
@@ -320,12 +364,25 @@ function renderMap() {
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
 }
+// Star rewards: what each star total gives and how far the next one is.
+function renderStarStrip() {
+  const t = totalStars(), next = STAR_REWARDS.find(r => t < r.at), prevAt = [...STAR_REWARDS].reverse().find(r => t >= r.at)?.at || 0;
+  $('starNow').textContent = `★ ${t}`;
+  $('starNext').textContent = next ? `다음 보상 ★${next.at} · ${next.text}` : '별 보상을 모두 받았어요';
+  $('starFill').style.width = next ? (100 * (t - prevAt) / (next.at - prevAt)).toFixed(1) + '%' : '100%';
+}
+function openStars() {
+  const t = totalStars();
+  $('starList').innerHTML = STAR_REWARDS.map(r => `<div class="srow${t >= r.at ? ' got' : ''}"><b>★ ${r.at}</b><span>${r.text}</span><i>${t >= r.at ? '받음' : `${r.at - t}개 남음`}</i></div>`).join('');
+  $('starTotal').textContent = `지금 별 ${t}개 · 레벨을 별 3개로 깨면 별이 더 모여요`;
+  $('starsOv').hidden = false;
+}
 function closeMap() {
   $('map').hidden = true;
   if (mapReturn) mapReturn.hidden = false;
   refreshTitle();
 }
-function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('rank'), $('pause'), $('settings'), $('confirm')]) el.hidden = true; hideShieldOffer(); }
+function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
 
 // ---------- home, pause, settings, confirm ----------
 // Back to the home screen: a fresh, empty board behind the title (no stray bricks).
@@ -459,6 +516,8 @@ function updateWorld(dt) {
         const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
         if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
         S.movers.push(b);
+        // 거울 공: the first 3n balls of a volley each bring a mirrored twin (it doesn't come back)
+        if (S.lv.twin && S.balls - S.toFire < 3 * S.lv.twin) S.movers.push(mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true));
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
@@ -469,6 +528,7 @@ function updateWorld(dt) {
       // end of a volley: maybe encore, then acid settles, then the turn ends
       if (!S.encoreChecked && (S.encoreChecked = true) && S.lv.encore && S.encoreCount >= 4 - S.lv.encore) { S.encoreCount = 0; encore(); }
       else if (S.lv.acid && !S.acidDone) { S.acidDone = true; acidTick(); }
+      else if (S.lv.void && !S.voidDone && S.voidCount >= 4 - S.lv.void) { S.voidDone = true; S.voidCount = 0; voidBlast(); }
       else endTurn();
     }
   } else if (S.phase === 'cleared') {

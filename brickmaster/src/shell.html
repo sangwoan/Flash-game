@@ -222,6 +222,32 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   opacity:.5;animation:floatUp var(--d) linear var(--dl) infinite}
 @keyframes floatUp{from{transform:translateY(0) rotate(var(--r0))}to{transform:translateY(calc(var(--s)*-900px)) rotate(var(--r1))}}
 @keyframes flicker{0%,7%,9%,100%{opacity:1}8%{opacity:.55}62%{opacity:1}63%{opacity:.7}64%{opacity:1}}
+/* ---- Level-up extras, workshop sections, star rewards ---- */
+#cards.four{grid-template-columns:repeat(2,1fr)}
+#reroll{margin-top:calc(var(--s)*6px);border-color:var(--gold)!important;color:var(--gold)!important}
+#shop{justify-content:flex-start;gap:calc(var(--s)*8px)}
+#metaList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;align-content:start;padding:calc(var(--s)*2px);box-sizing:border-box}
+.shopHead{margin:calc(var(--s)*8px) 0 0;text-align:left;font-family:var(--disp);font-size:calc(var(--s)*12px);letter-spacing:.18em;color:var(--cool)}
+.meta.lockedRow{opacity:.5}
+.meta.lockedRow .buy{font-family:var(--ko);font-size:calc(var(--s)*12px)}
+.cardMeta{display:flex;align-items:center;gap:calc(var(--s)*10px);text-align:left}
+.cardMeta .ic{flex:none;display:grid;place-items:center;width:calc(var(--s)*40px);height:calc(var(--s)*40px);border-radius:50%;background:var(--c);color:#04050a;box-shadow:0 0 calc(var(--s)*12px) var(--c)}
+.cardMeta .ic svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.starStrip{width:100%;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:calc(var(--s)*10px);row-gap:calc(var(--s)*5px);align-items:center;cursor:pointer;
+  padding:calc(var(--s)*8px) calc(var(--s)*12px);border-radius:calc(var(--s)*14px);background:rgba(8,10,20,.9);border:1px solid rgba(255,210,63,.55);color:#fff;font-family:var(--ko);text-align:left}
+.starStrip b{grid-row:1/3;font-family:var(--disp);font-size:calc(var(--s)*16px);color:#ffd23f;text-shadow:0 0 calc(var(--s)*8px) rgba(255,210,63,.6)}
+.starStrip span{font-size:calc(var(--s)*13px);color:var(--ink)}
+.starStrip .sbar{display:block;height:calc(var(--s)*5px);border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+.starStrip .sbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff8a3d)}
+#starsOv{justify-content:flex-start;gap:calc(var(--s)*10px);z-index:7}
+#starList{width:100%;display:grid;gap:calc(var(--s)*7px)}
+.srow{display:grid;grid-template-columns:calc(var(--s)*64px) 1fr auto;align-items:center;gap:calc(var(--s)*8px);padding:calc(var(--s)*10px) calc(var(--s)*12px);border-radius:calc(var(--s)*12px);
+  background:rgba(8,10,20,.9);border:1px solid rgba(255,255,255,.14);text-align:left}
+.srow b{font-family:var(--disp);font-size:calc(var(--s)*13px);color:#ffd23f}
+.srow span{font-size:calc(var(--s)*15px)}
+.srow i{font-style:normal;font-size:calc(var(--s)*12px);color:var(--dim)}
+.srow.got{border-color:rgba(255,210,63,.6);box-shadow:0 0 calc(var(--s)*12px) rgba(255,210,63,.2)}
+.srow.got i{color:#ffd23f}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
@@ -276,6 +302,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <p class="lvlNum" id="lvlNum"></p>
     <p class="note" id="lvlLeft">능력 하나를 고르세요</p>
     <div id="cards"></div>
+    <button id="reroll" class="btn ko" type="button" hidden>다시 뽑기</button>
   </div>
 
   <div id="shieldOffer" hidden>
@@ -304,6 +331,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <button id="overShop" class="btn ko" type="button">작업실</button>
       <button id="overHome" class="btn ko" type="button">홈</button>
     </div>
+  </div>
+
+  <div id="starsOv" class="ov" hidden>
+    <h2>STAR REWARDS</h2>
+    <p class="note" id="starTotal"></p>
+    <div id="starList"></div>
+    <button id="starsClose" class="btn ko" type="button">닫기</button>
   </div>
 
   <div id="pause" class="ov" hidden>
@@ -347,6 +381,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="map" class="ov" hidden>
     <h2>STAGE MAP</h2>
     <p class="gold" id="mapInfo"></p>
+    <button id="starBtn" class="starStrip" type="button"><b id="starNow"></b><span id="starNext"></span><i class="sbar"><i id="starFill"></i></i></button>
     <div id="mapList"></div>
     <div class="mapSel">
       <p class="note" id="mapSelInfo"></p>

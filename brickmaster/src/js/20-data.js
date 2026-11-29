@@ -15,7 +15,15 @@ const UPG = {
   bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${25 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
   acid:   { tag: 'ACID',   name: '부식',      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => `맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, apply() {} },
   xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1,   desc: n => `경험치 획득 +${40 * n}%`, apply() {} },
+  // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
+  // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
+  meteor: { tag: 'METEOR', name: '운석',      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => `발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, apply() {} },
+  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${25 * n}%`, apply() {} },
+  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${3 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
+  void:   { tag: 'VOID',   name: '블랙홀',    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, apply() {} },
 };
+// Base cards are always in the pool; unlockable ones once bought.
+const cardOpen = k => !UPG[k].need || !!(SAVE.cards && SAVE.cards[k]);
 
 // Card icons: 24x24 stroke paths drawn in the card's colour circle.
 const ICONS = {
@@ -33,6 +41,10 @@ const ICONS = {
   acid: '<path d="M12 2.8s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
   shield: '<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   xp: '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>',
+  meteor: '<circle cx="15.5" cy="15.5" r="5"/><path d="M11.5 11.5L3 3M14 9.5L8 3.5M9.5 14L3.5 8"/>',
+  frost: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>',
+  twin: '<circle cx="7" cy="14" r="3.2"/><circle cx="17" cy="14" r="3.2"/><path d="M7 10.5L10 4M17 10.5L14 4M12 3v18" stroke-dasharray="2 2"/>',
+  void: '<circle cx="12" cy="12" r="3"/><path d="M12 4a8 8 0 0 1 8 8M20 12a8 8 0 0 1-8 8M12 20a8 8 0 0 1-8-8M4 12a8 8 0 0 1 8-8" transform="rotate(25 12 12)"/>',
   heal: '<path d="M12 20.5s-8-4.8-8-10.8a4.4 4.4 0 0 1 8-2.6 4.4 4.4 0 0 1 8 2.6c0 6-8 10.8-8 10.8z"/><path d="M12 9v6.5M8.8 12.2h6.4"/>',
 };
 
@@ -49,7 +61,23 @@ const META = {
   xp:    { name: '훈련',      max: 5,        base: 250,  r0: 4,    dr: 1,   desc: l => `경험치 획득 +10% (지금 +${10 * l}%)` },
   start: { name: '선행 연구', max: 2,        base: 8000, r0: 50,   dr: 0,   desc: l => `시작할 때 능력 1개 선택 (지금 ${l}개)` },
   gold:  { name: '수집가',    max: 5,        base: 300,  r0: 4,    dr: 1,   desc: l => `골드 획득 +15% (지금 +${15 * l}%)` },
+  // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
+  reroll:   { name: '다시 뽑기',   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => `판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)` },
+  bossGold: { name: '보스 사냥꾼', max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => `보스 골드 +30% (지금 +${30 * l}%)` },
+  wide:     { name: '넓은 선택',   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => `레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}` },
+  bossDmg:  { name: '보스 저격',   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => `보스에게 주는 피해 +15% (지금 +${15 * l}%)` },
 };
+// Rewards for total stars (300 in the main campaign). They apply on their own once reached.
+const STAR_REWARDS = [
+  { at: 15, text: '시작 공 +1' },
+  { at: 40, text: '판마다 카드 다시 뽑기 +1번' },
+  { at: 70, text: '판 시작 때 무작위 능력 1개' },
+  { at: 110, text: '경험치 +15%' },
+  { at: 160, text: '골드 +20%' },
+  { at: 220, text: '공격력 ×1.3' },
+  { at: 300, text: '황금 공 궤적' },
+];
+const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
