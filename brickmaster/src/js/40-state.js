@@ -2,6 +2,8 @@
 let S, uid = 0;
 const grid = new Array(COLS * ROWS).fill(null);
 let parts = [], rings = [], bolts = [], texts = [], beams = [], homers = [], pops = [], bigWords = [], flyers = [], shards = [];
+// Callouts share one lane: a new one quickly fades out whatever is showing, so words never pile up.
+function pushWord(w) { for (const o of bigWords) o.life = Math.min(o.life, 0.1); bigWords.push(w); }
 let pillars = [], blooms = [], bgFlashes = [];
 
 // Items sit in a cell like a brick, but balls pass through them.

@@ -394,8 +394,49 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+// ---------- callouts: one lane, thin type with a soft glow and hairlines that open out ----------
+const CALLOUT_Y = H * 0.4;
+function drawCallout(bw) {
+  const age = bw.max - bw.life, e = 1 - Math.pow(1 - Math.min(1, age / 0.18), 3); // ease-out in
+  const out = Math.min(1, bw.life / 0.24), col = bw.col || TH.accent;
+  const size = Math.round(bw.size * 0.8), y = (S.banner ? H * 0.24 : CALLOUT_Y) - (1 - out) * 10; // above a banner
+  ctx.save(); ctx.globalAlpha = e * out; ctx.translate(W / 2, y); const sc = 1.1 - 0.1 * e; ctx.scale(sc, sc);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = DISP(size);
+  const sp = (0.34 - 0.16 * e) * size;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = sp + 'px';
+  const tw = ctx.measureText(bw.s).width, half = tw / 2 + 16, L = 26 + 44 * e;
+  { // a soft dark band so the words read over bright explosions
+    const bh = size * TH.dsz * (bw.sub ? 2.4 : 1.8), by = bw.sub ? size * TH.dsz * 0.3 : 0;
+    const bg = ctx.createLinearGradient(-W / 2, 0, W / 2, 0);
+    bg.addColorStop(0, 'rgba(3,4,9,0)'); bg.addColorStop(0.5, 'rgba(3,4,9,.5)'); bg.addColorStop(1, 'rgba(3,4,9,0)');
+    ctx.fillStyle = bg; ctx.fillRect(-W / 2, by - bh / 2, W, bh);
+  }
+  // hairlines either side
+  for (const d of [-1, 1]) {
+    const g = ctx.createLinearGradient(d * half, 0, d * (half + L), 0);
+    g.addColorStop(0, hexOf(col) + 'ee'); g.addColorStop(1, hexOf(col) + '00');
+    ctx.fillStyle = g; ctx.fillRect(d > 0 ? half : -half - L, -0.75, L, 1.5);
+  }
+  const g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, col);
+  ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  if (bw.sub) {
+    ctx.font = DISP(Math.max(6, Math.round(size * 0.4))); if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillStyle = col; ctx.globalAlpha = e * out * 0.9; ctx.fillText(bw.sub, 1.5, size * TH.dsz * 0.72);
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.restore();
+}
+// Floating labels (gold, +1, damage): plain type with a thin dark edge instead of a thick outline.
+function softText(s, x, y, col, size) {
+  ctx.font = DISP(size); ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1.5, size / 5); ctx.strokeStyle = 'rgba(4,5,10,.7)'; ctx.strokeText(s, x, y);
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+
 // ---------- big combo words ----------
 function drawBigWord(bw, now) {
+  if (TH.wordStyle === 'refined') { drawCallout(bw); return; }
   const k = 1 - bw.life / bw.max, pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.9 : 1.3 - Math.min(0.3, (k - 0.12) * 1.2);
   const a = Math.min(1, bw.life / (bw.max * 0.3));
   const x = W / 2, y = bw.y, size = bw.size;
@@ -474,7 +515,7 @@ function drawBackdrop(now) {
   const zs = TH.zone ? TH.zone.style : 'grid';
   (ZONE_SHOWS[zs] || ZONE_SHOWS.grid)(now, E, P, A, B);
   // every break throws light onto the black behind it
-  for (const f of bgFlashes) { const k = f.life / f.max, r = 120 * (1.3 - 0.3 * k); ctx.globalAlpha = k * 0.3; ctx.drawImage(glow(f.col), f.x - r, f.y - r, r * 2, r * 2); }
+  for (const f of bgFlashes) { const k = f.life / f.max, r = 120 * (1.3 - 0.3 * k); ctx.globalAlpha = k * 0.18; ctx.drawImage(glow(f.col), f.x - r, f.y - r, r * 2, r * 2); }
   ctx.restore();
 }
 // colour i of a light show: the zone's pair, or the rainbow during FEVER
@@ -612,13 +653,12 @@ const ZONE_SHOWS = {
 };
 function drawBreakLight() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const p of pillars) { // a column of light shooting up from a broken brick
-    const k = p.life / p.max, w = p.w * (0.35 + 0.65 * k);
-    const gr = ctx.createLinearGradient(0, p.y, 0, TOP); gr.addColorStop(0, hexOf(p.col) + 'cc'); gr.addColorStop(1, hexOf(p.col) + '00');
-    ctx.globalAlpha = k; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, TOP, w, p.y - TOP);
-    ctx.fillStyle = '#ffffff'; ctx.globalAlpha = k * 0.8; ctx.fillRect(p.x - 1, TOP, 2, p.y - TOP);
+  for (const p of pillars) { // a short shaft of light rising from a broken brick
+    const k = p.life / p.max, w = p.w * 0.35 * (0.4 + 0.6 * k), top = Math.max(TOP, p.y - 150 * (1.2 - 0.4 * k));
+    const gr = ctx.createLinearGradient(0, p.y, 0, top); gr.addColorStop(0, hexOf(p.col) + '99'); gr.addColorStop(1, hexOf(p.col) + '00');
+    ctx.globalAlpha = k * 0.7; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, top, w, p.y - top);
   }
-  for (const b of blooms) { const k = b.life / b.max, r = b.r * (1.5 - 0.5 * k); ctx.globalAlpha = k; ctx.drawImage(glow(b.col), b.x - r, b.y - r, r * 2, r * 2); ctx.globalAlpha = k * 0.9; ctx.drawImage(glow('#ffffff'), b.x - r * 0.35, b.y - r * 0.35, r * 0.7, r * 0.7); }
+  for (const b of blooms) { const k = b.life / b.max, r = b.r * 0.7 * (1.4 - 0.4 * k); ctx.globalAlpha = k * 0.4; ctx.drawImage(glow(b.col), b.x - r, b.y - r, r * 2, r * 2); ctx.globalAlpha = k * 0.2; ctx.drawImage(glow('#ffffff'), b.x - r * 0.3, b.y - r * 0.3, r * 0.6, r * 0.6); }
   ctx.restore();
 }
 
@@ -753,14 +793,34 @@ function draw(now) {
   // laser beams
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (const b of beams) {
-    const k = b.life / b.max;
+    const k = b.life / b.max, hz = b.w > b.h;
+    if (TH.wordStyle === 'refined') { // a fine beam: soft glow that narrows as it fades, a bright core
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const th = (hz ? b.h : b.w) * (0.5 + 0.5 * k), c = hz ? b.y + b.h / 2 : b.x + b.w / 2;
+      const g = hz ? ctx.createLinearGradient(0, c - th, 0, c + th) : ctx.createLinearGradient(c - th, 0, c + th, 0), col = hexOf(TH.css.gold);
+      g.addColorStop(0, col + '00'); g.addColorStop(0.5, col + 'cc'); g.addColorStop(1, col + '00');
+      ctx.globalAlpha = k; ctx.fillStyle = g;
+      if (hz) ctx.fillRect(b.x, c - th, b.w, th * 2); else ctx.fillRect(c - th, b.y, th * 2, b.h);
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = k * 0.95;
+      if (hz) ctx.fillRect(b.x, c - 0.75, b.w, 1.5); else ctx.fillRect(c - 0.75, b.y, 1.5, b.h);
+      ctx.restore(); continue;
+    }
     ctx.globalAlpha = k; ctx.fillStyle = TH.css.gold; ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.fillStyle = '#ffffff';
-    if (b.w > b.h) ctx.fillRect(b.x, b.y + b.h / 2 - 1.5, b.w, 3); else ctx.fillRect(b.x + b.w / 2 - 1.5, b.y, 3, b.h);
+    if (hz) ctx.fillRect(b.x, b.y + b.h / 2 - 1.5, b.w, 3); else ctx.fillRect(b.x + b.w / 2 - 1.5, b.y, 3, b.h);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // break pops: a quick expanding outline where a brick died
-  for (const p of pops) {
+  if (TH.brick === 'neonx') {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const p of pops) {
+      const k = 1 - p.life / p.max, e = 1 - Math.pow(1 - k, 3), g = e * 7;
+      ctx.globalAlpha = (1 - k) * 0.3; ctx.fillStyle = p.col || '#ffffff'; brickPath(p.x, p.y, p.w, p.h); ctx.fill();
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = p.col || '#ffffff'; ctx.lineWidth = 1.6 * (1 - k) + 0.4;
+      brickPath(p.x - g, p.y - g, p.w + g * 2, p.h + g * 2); ctx.stroke();
+    }
+    ctx.restore();
+  } else for (const p of pops) {
     const k = 1 - p.life / p.max, e = 6 + k * 14;
     ctx.globalAlpha = 1 - k; ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 3 * (1 - k) + 1;
     ctx.strokeRect(p.x - e, p.y - e, p.w + e * 2, p.h + e * 2);
@@ -788,33 +848,45 @@ function draw(now) {
   if (S.orbsGot) outlined('+' + S.orbsGot, clamp(S.nextLaunchX ?? S.launchX, 30, W - 30), LY + 42, TH.accent, 8);
 
   drawParticles();
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (const g of rings) {
-    const t = 1 - g.life / g.max;
-    ctx.globalAlpha = 1 - t; ctx.strokeStyle = g.col; ctx.lineWidth = 5 * (1 - t) + 1;
-    ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (0.35 + 0.65 * t), 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 0.18 * (1 - t); ctx.fillStyle = g.col; ctx.fill();
+    const t = 1 - g.life / g.max, e = 1 - Math.pow(1 - t, 3), r = g.r * (0.3 + 0.7 * e);
+    ctx.globalAlpha = (1 - t) * 0.9; ctx.strokeStyle = g.col; ctx.lineWidth = 2 * (1 - t) + 0.5;
+    ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.06 * (1 - t); ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
   for (const b of bolts) {
     ctx.globalAlpha = b.life / b.max;
-    for (const [col, lw] of [[b.col || TH.accent, 5], ['#ffffff', 2]]) {
+    for (const [col, lw] of [[b.col || TH.accent, 3], ['#ffffff', 1.2]]) {
       ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
       b.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const refined = TH.wordStyle === 'refined';
   for (const t of texts) {
-    const k = 1 - t.life / t.max, s = 1 + 0.5 * Math.max(0, 1 - k * 7);
+    const k = 1 - t.life / t.max, s = 1 + (refined ? 0.2 : 0.5) * Math.max(0, 1 - k * 7);
     ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.35));
-    ctx.save(); ctx.translate(t.x, t.y); ctx.scale(s, s); outlined(t.s, 0, 0, t.col, t.size); ctx.restore();
+    ctx.save(); ctx.translate(t.x, t.y); ctx.scale(s, s);
+    if (refined) softText(t.s, 0, 0, t.col, t.size * 0.85); else outlined(t.s, 0, 0, t.col, t.size);
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
   if (S.phase === 'fire' && S.combo >= 5) {
     const s = 1 + S.comboPulse * 0.4, size = Math.min(22, 11 + S.combo * 0.2);
     const col = S.combo >= 20 ? `hsl(${(now / 3) % 360},100%,62%)` : S.combo >= 15 ? TH.css.gold : TH.accent;
-    ctx.save(); ctx.translate(W / 2, TOP + 52); ctx.scale(s, s);
-    outlined('COMBO ' + S.combo, 0, 0, col, size);
+    ctx.save();
+    if (refined) ctx.translate(W - 46, LY + 24); else ctx.translate(W / 2, TOP + 52); // refined: bottom-right, off the bricks
+    ctx.scale(s, s);
+    if (refined) {
+      ctx.font = DISP(size * 0.82); if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
+      ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.globalAlpha = 0.92; ctx.fillStyle = '#ffffff'; ctx.fillText(S.combo + '', 0, 0);
+      ctx.shadowBlur = 0; ctx.font = DISP(5.5); if ('letterSpacing' in ctx) ctx.letterSpacing = '3px'; ctx.fillStyle = S.fever ? TH.fever : col; ctx.fillText(S.fever ? 'FEVER' : 'COMBO', 1.5, size * TH.dsz * 0.62);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    } else outlined('COMBO ' + S.combo, 0, 0, col, size);
     ctx.restore();
   }
   for (const bw of bigWords) drawBigWord(bw, now);
@@ -824,7 +896,7 @@ function draw(now) {
   if (S.chroma > 0.02) {
     const off = S.chroma * 7 * dpr * scale;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = TH.light ? 'multiply' : 'lighter'; ctx.globalAlpha = S.chroma * 0.28;
+    ctx.globalCompositeOperation = TH.light ? 'multiply' : 'lighter'; ctx.globalAlpha = S.chroma * 0.12;
     ctx.drawImage(cv, off, 0); ctx.drawImage(cv, -off, 0);
     ctx.restore();
   }
@@ -846,30 +918,57 @@ function draw(now) {
 
   // fever frame
   if (S.fever) {
-    const a = 0.45 + 0.35 * Math.sin(now / 90);
-    ctx.strokeStyle = `hsla(${(now / 3) % 360},100%,60%,${a})`; ctx.lineWidth = 8; ctx.strokeRect(4, TOP + 4, W - 8, LY - TOP - 4);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined('FEVER!', W / 2, TOP + 84, TH.fever, 10);
+    if (TH.wordStyle === 'refined') {
+      const a = 0.55 + 0.25 * Math.sin(now / 140), hue = (now / 6) % 360;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `hsla(${hue},100%,62%,${a})`; ctx.lineWidth = 1.5;
+      ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = 14; rr(5, TOP + 5, W - 10, LY - TOP - 6, 12); ctx.stroke(); ctx.restore();
+    } else {
+      const a = 0.45 + 0.35 * Math.sin(now / 90);
+      ctx.strokeStyle = `hsla(${(now / 3) % 360},100%,60%,${a})`; ctx.lineWidth = 8; ctx.strokeRect(4, TOP + 4, W - 8, LY - TOP - 4);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      outlined('FEVER!', W / 2, TOP + 84, TH.fever, 10);
+    }
   }
 
   // banner
   if (S.banner) {
     const b = S.banner, k = b.life / b.max, a = Math.min(1, k * 4, (1 - k) * 8);
     ctx.globalAlpha = a;
-    ctx.fillStyle = TH.css.ov; ctx.fillRect(0, H * 0.4 - 46, W, 92);
-    ctx.fillStyle = b.col; ctx.fillRect(0, H * 0.4 - 46, W, 4); ctx.fillRect(0, H * 0.4 + 42, W, 4);
+    const cy = H * 0.4, refinedB = TH.wordStyle === 'refined';
+    if (refinedB) { // a dark band fading at the sides, hairlines in the banner colour that open from the centre
+      const e = 1 - Math.pow(1 - Math.min(1, (1 - k) * b.max / 0.3), 3);
+      const bg = ctx.createLinearGradient(0, 0, W, 0);
+      bg.addColorStop(0, 'rgba(3,4,9,.2)'); bg.addColorStop(0.5, 'rgba(3,4,9,.82)'); bg.addColorStop(1, 'rgba(3,4,9,.2)');
+      ctx.fillStyle = bg; ctx.fillRect(0, cy - 44, W, 88);
+      for (const yy of [cy - 44, cy + 43]) {
+        const g = ctx.createLinearGradient(0, 0, W, 0), c = hexOf(b.col);
+        g.addColorStop(0, c + '00'); g.addColorStop(0.5, c + 'ff'); g.addColorStop(1, c + '00');
+        ctx.fillStyle = g; ctx.fillRect(W / 2 - W / 2 * e, yy, W * e, 1);
+      }
+    } else {
+      ctx.fillStyle = TH.css.ov; ctx.fillRect(0, cy - 46, W, 92);
+      ctx.fillStyle = b.col; ctx.fillRect(0, cy - 46, W, 4); ctx.fillRect(0, cy + 42, W, 4);
+    }
     if (b.warn) { // main boss: hazard stripes scrolling above and below the banner
-      for (const [yy, dir] of [[H * 0.4 - 64, 1], [H * 0.4 + 48, -1]]) {
-        ctx.save(); ctx.beginPath(); ctx.rect(0, yy, W, 16); ctx.clip();
-        ctx.fillStyle = 'rgba(12,0,8,.88)'; ctx.fillRect(0, yy, W, 16); ctx.fillStyle = b.col;
+      const sh = refinedB ? 9 : 16;
+      for (const [yy, dir] of [[cy - 46 - sh - 4, 1], [cy + 48, -1]]) {
+        ctx.save(); ctx.beginPath(); ctx.rect(0, yy, W, sh); ctx.clip();
+        ctx.fillStyle = 'rgba(12,0,8,.88)'; ctx.fillRect(0, yy, W, sh); ctx.fillStyle = b.col; if (refinedB) ctx.globalAlpha = a * 0.75;
         const off = (now / 16 * dir) % 28;
-        for (let xx = -56 + off; xx < W + 56; xx += 28) { ctx.beginPath(); ctx.moveTo(xx, yy + 16); ctx.lineTo(xx + 14, yy); ctx.lineTo(xx + 25, yy); ctx.lineTo(xx + 11, yy + 16); ctx.closePath(); ctx.fill(); }
-        ctx.restore();
+        for (let xx = -56 + off; xx < W + 56; xx += 28) { ctx.beginPath(); ctx.moveTo(xx, yy + sh); ctx.lineTo(xx + sh, yy); ctx.lineTo(xx + sh + 11, yy); ctx.lineTo(xx + 11, yy + sh); ctx.closePath(); ctx.fill(); }
+        ctx.restore(); ctx.globalAlpha = a;
       }
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined(b.title, W / 2, H * 0.4 - 12, b.col, 18);
-    ctx.font = KO(22); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, H * 0.4 + 20);
+    if (refinedB) {
+      ctx.font = DISP(16); if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+      ctx.shadowColor = b.col; ctx.shadowBlur = 14; ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, W / 2 + 3, cy - 12); ctx.shadowBlur = 0;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.font = KO(15); ctx.fillStyle = b.col; ctx.globalAlpha = a * 0.95; ctx.fillText(b.sub, W / 2, cy + 18);
+    } else {
+      outlined(b.title, W / 2, cy - 12, b.col, 18);
+      ctx.font = KO(22); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, cy + 20);
+    }
     ctx.globalAlpha = 1;
   }
 

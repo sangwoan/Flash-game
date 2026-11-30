@@ -16,7 +16,7 @@ function encore() {
   S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
-  bigWords.push({ s: 'ENCORE!', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
+  pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
   sfx.clear(); shake(5); buzz(40);
 }
 function recall() {
@@ -81,14 +81,14 @@ function endTurn() {
     const rows = Math.min(want, lowest < 0 ? want : ROWS - BAL.rushSafe - lowest);
     for (let i = 1; i < rows; i++) extraRow(true);
     S.rushes++; S.lastDouble = S.turn;
-    bigWords.push({ s: `BRICK RUSH x${rows}`, life: 1.3, max: 1.3, y: H * 0.46, size: 20 }); shake(6); sfx.whoosh(); buzz(40);
+    pushWord({ s: 'BRICK RUSH', sub: `+${rows} ROWS`, life: 1.3, max: 1.3, y: H * 0.46, size: 20 }); shake(6); sfx.whoosh(); buzz(40);
   } else {
     // the field is being kept clear: a second row drops in at once, so there is always more to break
     let top = 0;
     for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
     if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
       extraRow(false); S.doubles++; S.lastDouble = S.turn;
-      bigWords.push({ s: 'DOUBLE ROW!', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
+      pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
     }
   }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
@@ -117,7 +117,8 @@ function pickUpgrades(n) {
 function showLevel() {
   S.phase = 'levelup'; pauseBtn.hidden = true;
   curChoices = pickUpgrades(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
-  $('lvlNum').textContent = S.level > 0 ? 'LV ' + S.level : 'BONUS';
+  const ln = $('lvlNum'); ln.textContent = S.level > 0 ? String(S.level) : 'BONUS'; ln.classList.toggle('word', !(S.level > 0));
+  $('lvlKick').textContent = S.level > 0 ? 'LEVEL UP' : 'START BONUS';
   $('lvlLeft').textContent = S.pendingLevels > 1 ? `능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}` : '능력 하나를 고르세요';
   renderCards();
 }
@@ -130,7 +131,7 @@ function renderCards() {
   cardsEl.innerHTML = '';
   cardsEl.classList.toggle('four', curChoices.length > 3);
   $('reroll').hidden = !(S.rerolls > 0);
-  $('reroll').textContent = `다시 뽑기 (${S.rerolls})`;
+  $('reroll').innerHTML = `↻ 다시 뽑기 <b>${S.rerolls}</b>`;
   for (const k of curChoices) {
     const u = UPG[k], l = S.lv[k];
     const lvl = u.max <= 6
@@ -157,8 +158,8 @@ function pickCard(k, el) {
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
   const r = el.getBoundingClientRect(), cr = cv.getBoundingClientRect();
   const x = (r.left + r.width / 2 - cr.left) / scale, y = (r.top + r.height / 2 - cr.top) / scale;
-  burst(x, y, UPG[k].col.length === 7 ? UPG[k].col : TH.accent, 50, 420);
-  rings.push({ x, y, r: 160, life: 0.35, max: 0.35, col: UPG[k].col });
+  burst(x, y, UPG[k].col.length === 7 ? UPG[k].col : TH.accent, 22, 360);
+  rings.push({ x, y, r: 130, life: 0.4, max: 0.4, col: UPG[k].col });
   sfx.clear(); buzz(30);
   const run = S; // the pick lands only if this is still the same run, still choosing
   setTimeout(() => { if (S === run && S.phase === 'levelup') choose(k); }, 230);

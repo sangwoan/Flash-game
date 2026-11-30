@@ -43,7 +43,7 @@ function makeLandTheme(s) {
     ramp: rampOf(NEON_RAMP),
     special: { bomb: '#ff3355', chest: '#ffd000', steel: '#c8d0e0', slime: '#39ff88', boss: [A, B] },
     ball: { core: SAVE.champion ? '#ffd84d' : '#ffffff', glow: A, temp: B }, particle: 'spark',
-    words: ['NICE', 'GREAT', 'EXCELLENT', 'UNREAL', 'LEGENDARY'], wordStyle: 'neon', accent: A, accent2: B, fever: '#ffd000', line2: '#ff2b6a',
+    words: ['NICE', 'GREAT', 'EXCELLENT', 'UNREAL', 'LEGENDARY'], wordStyle: 'refined', accent: A, accent2: B, fever: '#ffd000', line2: '#ff2b6a',
     field(g, now) { drawBackdrop(now); },
   };
 }

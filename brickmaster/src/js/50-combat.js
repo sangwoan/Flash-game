@@ -5,7 +5,7 @@ function gainXp(n) {
   while (S.xp >= S.xpNeed) {
     S.xp -= S.xpNeed; S.level++; S.pendingLevels++; S.xpFlash = 1;
     S.xpNeed = BAL.xpNeed(S.level);
-    texts.push(mkText(W / 2, 360, 'LEVEL UP!', TH.css.gold, 1.1, 18));
+    texts.push(mkText(W / 2, LY - 46, 'LEVEL UP', TH.css.gold, 1.1, 15)); // above the launcher, clear of banners
     sfx.lvl();
   }
 }
@@ -41,6 +41,15 @@ function dealDamage(br, d, crit) {
 // A dying brick shatters into triangular shards that fly along the hit direction.
 function shatter(br) {
   const w = br.Wd, h = br.Ht, col = br.col || brickColor(br), nx = br.span > 1 ? 6 : 3, ny = 2;
+  if (TH.brick === 'neonx') { // neon: a short spray of fine sparks in the brick's colour, flung along the hit
+    const n = isBigBoss(br) ? 46 : br.type === 'boss' ? 34 : 9, kx = br.kdx || 0, ky = br.kdy || -1, sp = br.type === 'boss' ? 420 : 260;
+    for (let i = 0; i < n && parts.length < 700; i++) {
+      const a = rnd() * Math.PI * 2, v = sp * (0.25 + rnd() * 0.75);
+      parts.push({ x: br.X + rnd() * w, y: br.Y + rnd() * h, vx: Math.cos(a) * v + kx * sp * 0.5, vy: Math.sin(a) * v + ky * sp * 0.5 - 40,
+        life: 0.28 + rnd() * 0.32, max: 0.6, size: 1.4 + rnd() * 1.4, col: i % 4 ? col : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 220 });
+    }
+    return;
+  }
   const jx = w / nx * 0.3, jy = h / ny * 0.3;
   const P = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
@@ -87,7 +96,7 @@ function countBurst() {
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
   if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
-  bigWords.push({ s: `${m.word} x${S.burstN}`, life: 1.1, max: 1.1, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
+  pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, life: 1.1, max: 1.1, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
 }
@@ -102,16 +111,15 @@ function lineClear(br) {
 function perfectClear() {
   S.score += 1000;
   S.perfectDone = true;
-  bigWords.push({ s: 'PERFECT!', life: 1.8, max: 1.8, y: H * 0.38, size: 30, style: 'slam' });
-  S.slowmo = Math.max(S.slowmo, 0.8); S.flash = 0.7; S.flashCol = '255,255,255'; S.chroma = 1; S.camZ = 0.08; shake(14);
-  for (let i = 0; i < 8; i++) burst(W * (i + 0.5) / 8, TOP + 120 + rnd() * 300, TH.accent, 24, 420);
+  pushWord({ s: 'PERFECT', sub: 'FIELD CLEARED', life: 1.8, max: 1.8, y: H * 0.38, size: 28, style: 'slam' });
+  S.slowmo = Math.max(S.slowmo, 0.8); S.flash = 0.5; S.flashCol = '255,255,255'; S.chroma = 1; S.camZ = 0.08; shake(14);
+  for (let i = 0; i < 8; i++) burst(W * (i + 0.5) / 8, TOP + 120 + rnd() * 300, TH.accent, 14, 380);
   addGold(10 + S.turn, W / 2, H * 0.45); sfx.whoosh(); sfx.slam(3); sfx.clear(); buzz(200);
 }
 
 // The main boss goes down: slow motion, a slam word and light along its whole body.
 function mainBossDown(br) {
   S.slowmo = Math.max(S.slowmo, 0.7); S.chroma = 1; S.camZ = 0.08; S.pulse = 1;
-  bigWords.push({ s: 'BOSS DOWN', life: 1.6, max: 1.6, y: H * 0.24, size: 26, style: 'slam' });
   for (let i = 0; i < 5; i++) burst(br.X + br.Wd * (i + 0.5) / 5, br.Y + br.Ht / 2, i % 2 ? TH.accent : TH.css.gold, 26, 420);
   for (let i = 0; i < 3; i++) if (pillars.length < 24) pillars.push({ x: br.X + br.Wd * (i + 0.5) / 3, y: br.Y + br.Ht / 2, w: 44, col: TH.css.gold, life: 0.5, max: 0.5 });
   sfx.slam(3); buzz(220);
@@ -128,7 +136,7 @@ function kill(br) {
   if (bgFlashes.length < 14) bgFlashes.push({ x: cx, y: cy, col: lc, life: 0.5, max: 0.5 });
   S.pulse = Math.min(1, (S.pulse || 0) + (boss ? 1 : 0.22));
   burst(cx, cy, br.col || brickColor(br), boss ? 50 : 5, boss ? 380 : 220);
-  pops.push({ x: br.X, y: br.Y, w: br.Wd, h: br.Ht, life: 0.22, max: 0.22 });
+  pops.push({ x: br.X, y: br.Y, w: br.Wd, h: br.Ht, life: 0.26, max: 0.26, col: lc });
   shockwave(cx, cy, CW * (boss ? 4 : 1.7), boss ? 14 : 5);
   countBurst();
   // endless score: combo and how deep into the run you are both multiply it
@@ -138,7 +146,7 @@ function kill(br) {
   if (!S.perfectDone && S.phase === 'fire' && !S.bricks.some(o => !o.dead && !isItem(o))) perfectClear();
   S.combo++; S.kills++; S.comboPulse = 1; S.maxCombo = Math.max(S.maxCombo, S.combo);
   if (S.comboMile < COMBO_MILES.length && S.combo >= COMBO_MILES[S.comboMile]) {
-    bigWords.push({ s: TH.words[S.comboMile], life: 1.1, max: 1.1, y: H * 0.3, size: 16 + S.comboMile * 2 });
+    pushWord({ s: TH.words[S.comboMile], life: 1.1, max: 1.1, y: H * 0.3, size: 16 + S.comboMile * 2 });
     S.comboMile++; shake(5); sfx.clear(); buzz(40);
   }
   if (S.combo >= 20 && !S.fever) { S.fever = true; S.flash = 0.35; S.flashCol = '255,255,255'; }
@@ -194,8 +202,9 @@ function processBlasts(dt) {
   S.blasts = S.blasts.filter(b => b.t > 0);
   for (const b of due) {
     const col = b.kind === 'bomb' ? TH.css.hot : b.kind === 'meteor' ? UPG.meteor.col : b.kind === 'void' ? UPG.void.col : '#ff8a3d';
-    rings.push({ x: b.x, y: b.y, r: b.rad, life: b.kind === 'void' ? 0.5 : 0.3, max: b.kind === 'void' ? 0.5 : 0.3, col });
-    burst(b.x, b.y, col, b.kind === 'bomb' || b.kind === 'void' ? 22 : 8, b.kind === 'void' ? 340 : 260);
+    const big = b.kind === 'bomb' || b.kind === 'void'; // the ring traces the area actually hit
+    rings.push({ x: b.x, y: b.y, r: b.rad * (big ? 0.8 : 0.62), life: b.kind === 'void' ? 0.5 : 0.3, max: b.kind === 'void' ? 0.5 : 0.3, col });
+    burst(b.x, b.y, col, big ? 18 : 6, b.kind === 'void' ? 340 : 240);
     if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); S.hitstop = Math.max(S.hitstop, 0.04); }
     else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else shake(1.2);
     for (const br of S.bricks) {
@@ -248,7 +257,7 @@ function voidBlast() {
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
   S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
-  bigWords.push({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
+  pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
 // Acid: stacks left by hits all burst at the end of the turn, then halve.
 function acidTick() {
