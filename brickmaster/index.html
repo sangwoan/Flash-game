@@ -510,12 +510,12 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  // hpRamp (v2.5, v2.6, v2.8): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
-  // (x1.17 at 5-5, x1.9 at 10-5, x4.4 at 15-5, x14 at 20-5). Without it a random-aim bot cleared almost
-  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~145 runs to 20-5
-  // (1.025 until v2.7's BRICK RUSH made runs stronger: 122-127 runs).
+  // hpRamp (v2.5-v3.1): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
+  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~150 runs to 20-5.
+  // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.0275,
+  hpRamp: 1.025,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -695,9 +695,12 @@ const STAR_REWARDS = [
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
 // Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
-// Each mastery level (5 at most) makes that card's effect 6% stronger.
-const MASTERY_AT = [4, 12, 30, 60, 100];
-const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; return MASTERY_AT.filter(a => p >= a).length; };
+// Mastery level L needs 3L + 0.4L² points in total and makes that card's effect 1% stronger, up to
+// level 30 (+30%): the first level comes after a run or two, the last after about 450 points.
+// (v2.5 had 5 levels of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
+const MASTERY_MAX = 30;
+const masteryNeed = L => Math.ceil(3 * L + 0.4 * L * L);
+const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; let L = 0; while (L < MASTERY_MAX && p >= masteryNeed(L + 1)) L++; return L; };
 
 // Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
 const SPECS = {
@@ -712,7 +715,7 @@ const SPECS = {
 const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
 const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + 0.06 * masteryLv(k) + ENH_STEP * enhLv(k);
+const cardMul = k => 1 + 0.01 * masteryLv(k) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -2242,7 +2245,7 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 ${'★'.repeat(ml)}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 Lv${ml}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
       + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
@@ -2339,9 +2342,9 @@ function showResults(cleared = false) {
   for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
     const was = masteryLv(k);
     SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
-    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} 숙련 ${'★'.repeat(masteryLv(k))}`);
+    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
-  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
+  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? ` 외 ${mNotes.length - 3}개` : '');
   SAVE.runs++; writeSave();
   runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
@@ -2441,11 +2444,11 @@ function renderShopExtras(list) {
   const ms = document.createElement('div'); ms.className = 'mastery';
   for (const k of Object.keys(UPG)) {
     if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml], l = enhLv(k), cost = enhCost(k, l);
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i>`
+    el.innerHTML = `<b>${UPG[k].name}</b><i>숙련 Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `숙련 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `다음 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;

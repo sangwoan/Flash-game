@@ -139,7 +139,7 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 ${'★'.repeat(ml)}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 Lv${ml}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
       + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
@@ -236,9 +236,9 @@ function showResults(cleared = false) {
   for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
     const was = masteryLv(k);
     SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
-    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} 숙련 ${'★'.repeat(masteryLv(k))}`);
+    if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
-  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.join(', ');
+  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? ` 외 ${mNotes.length - 3}개` : '');
   SAVE.runs++; writeSave();
   runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
@@ -338,11 +338,11 @@ function renderShopExtras(list) {
   const ms = document.createElement('div'); ms.className = 'mastery';
   for (const k of Object.keys(UPG)) {
     if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = MASTERY_AT[ml], l = enhLv(k), cost = enhCost(k, l);
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${'★'.repeat(ml)}${'☆'.repeat(5 - ml)}</i>`
+    el.innerHTML = `<b>${UPG[k].name}</b><i>숙련 Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `숙련 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `다음 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;

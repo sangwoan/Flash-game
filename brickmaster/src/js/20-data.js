@@ -84,9 +84,12 @@ const STAR_REWARDS = [
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
 // Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
-// Each mastery level (5 at most) makes that card's effect 6% stronger.
-const MASTERY_AT = [4, 12, 30, 60, 100];
-const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; return MASTERY_AT.filter(a => p >= a).length; };
+// Mastery level L needs 3L + 0.4L² points in total and makes that card's effect 1% stronger, up to
+// level 30 (+30%): the first level comes after a run or two, the last after about 450 points.
+// (v2.5 had 5 levels of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
+const MASTERY_MAX = 30;
+const masteryNeed = L => Math.ceil(3 * L + 0.4 * L * L);
+const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; let L = 0; while (L < MASTERY_MAX && p >= masteryNeed(L + 1)) L++; return L; };
 
 // Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
 const SPECS = {
@@ -101,7 +104,7 @@ const SPECS = {
 const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
 const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + 0.06 * masteryLv(k) + ENH_STEP * enhLv(k);
+const cardMul = k => 1 + 0.01 * masteryLv(k) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
