@@ -18,7 +18,7 @@ function seasonEndsIn() {
   const now = new Date(), day = now.getUTCDay() || 7;
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + (8 - day));
   const h = Math.max(0, Math.floor((end - now) / 36e5));
-  return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${h}시간`;
+  return h >= 24 ? L(`${Math.floor(h / 24)}일 ${h % 24}시간`, `${Math.floor(h / 24)}d ${h % 24}h`) : L(`${h}시간`, `${h}h`);
 }
 const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
@@ -76,7 +76,7 @@ async function checkChampion() {
       const gold = Math.round(REWARD[place].gold * Math.pow(BAL.goldGrowth, SAVE.unlocked)); // inflates like level gold
       SAVE.gold += gold;
       if (REWARD[place].crown) SAVE.champion = true;
-      showTitleNote(place === 1 ? `지난주 무한 모드 1위! 챔피언 왕관과 황금 공, ${fmtGold(gold)}를 받았어요` : `지난주 무한 모드 ${place}위! ${fmtGold(gold)}를 받았어요`);
+      showTitleNote(place === 1 ? L(`지난주 무한 모드 1위! 챔피언 왕관과 황금 공, ${fmtGold(gold)}를 받았어요`, `#1 in last week's endless mode! You got the champion crown, the golden ball and ${fmtGold(gold)}`) : L(`지난주 무한 모드 ${place}위! ${fmtGold(gold)}를 받았어요`, `#${place} in last week's endless mode! You got ${fmtGold(gold)}`));
       if (REWARD[place].crown) applyTheme(TH.land);
       refreshTitle();
     }
@@ -90,19 +90,19 @@ let rankReturn = null;
 async function openRank(from) {
   rankReturn = from; if (from) from.hidden = true;
   $('rank').hidden = false;
-  $('rankSeason').textContent = `${seasonId()} 시즌 · 종료까지 ${seasonEndsIn()}`;
-  $('rankMine').textContent = SAVE.bestScore ? `내 최고 점수 ${SAVE.bestScore.toLocaleString()}` : '아직 기록이 없어요';
+  $('rankSeason').textContent = L(`${seasonId()} 시즌 · 종료까지 ${seasonEndsIn()}`, `Season ${seasonId()} · ends in ${seasonEndsIn()}`);
+  $('rankMine').textContent = SAVE.bestScore ? `${L('내 최고 점수', 'My best')} ${SAVE.bestScore.toLocaleString()}` : L('아직 기록이 없어요', 'No record yet');
   const list = $('rankList');
-  if (RANK.state === 'offline') { list.innerHTML = '<p class="note">랭킹은 claude.ai에서 게임을 열었을 때 함께 겨룰 수 있어요. 지금은 내 기록만 저장됩니다.</p>'; return; }
-  if (RANK.state !== 'ready') { list.innerHTML = '<p class="note">랭킹을 불러오는 중…</p>'; setTimeout(() => { if (!$('rank').hidden) openRank(from); }, 1500); return; }
-  list.innerHTML = '<p class="note">랭킹을 불러오는 중…</p>';
+  if (RANK.state === 'offline') { list.innerHTML = `<p class="note">${L('랭킹은 claude.ai에서 게임을 열었을 때 함께 겨룰 수 있어요. 지금은 내 기록만 저장됩니다.', 'Rankings work when the game is opened on claude.ai. For now only your own record is kept.')}</p>`; return; }
+  if (RANK.state !== 'ready') { list.innerHTML = `<p class="note">${L('랭킹을 불러오는 중…', 'Loading rankings…')}</p>`; setTimeout(() => { if (!$('rank').hidden) openRank(from); }, 1500); return; }
+  list.innerHTML = `<p class="note">${L('랭킹을 불러오는 중…', 'Loading rankings…')}</p>`;
   try {
     const rows = await loadBoard();
-    if (!rows.length) { list.innerHTML = '<p class="note">이번 주 첫 기록의 주인공이 되어보세요!</p>'; }
-    else list.innerHTML = rows.map((r, i) => `<div class="rrow${r.id === RANK.me ? ' me' : ''}"><b>${i + 1}</b><span>${escapeHtml(r.name || (r.id === RANK.me ? '나' : '플레이어'))}</span><em>LV ${r.level}</em><i>${Number(r.score).toLocaleString()}</i></div>`).join('');
-    if (RANK.writable === false) list.insertAdjacentHTML('beforeend', '<p class="note">보기 권한이라 기록을 올릴 수 없어요. 공유한 사람에게 참여 권한을 받으면 함께 겨룰 수 있어요.</p>');
+    if (!rows.length) { list.innerHTML = `<p class="note">${L('이번 주 첫 기록의 주인공이 되어보세요!', 'Be the first on the board this week!')}</p>`; }
+    else list.innerHTML = rows.map((r, i) => `<div class="rrow${r.id === RANK.me ? ' me' : ''}"><b>${i + 1}</b><span>${escapeHtml(r.name || (r.id === RANK.me ? L('나', 'Me') : L('플레이어', 'Player')))}</span><em>LV ${r.level}</em><i>${Number(r.score).toLocaleString()}</i></div>`).join('');
+    if (RANK.writable === false) list.insertAdjacentHTML('beforeend', `<p class="note">${L('보기 권한이라 기록을 올릴 수 없어요. 공유한 사람에게 참여 권한을 받으면 함께 겨룰 수 있어요.', 'You can view but not post scores. Ask the person who shared the game for access to compete.')}</p>`);
   } catch (e) {
-    list.innerHTML = '<p class="note">랭킹을 지금 불러올 수 없어요. 잠시 후 다시 열어주세요.</p>';
+    list.innerHTML = `<p class="note">${L('랭킹을 지금 불러올 수 없어요. 잠시 후 다시 열어주세요.', 'Rankings are unavailable right now. Try again in a moment.')}</p>`;
   }
 }
 function closeRank() { $('rank').hidden = true; if (rankReturn) rankReturn.hidden = false; }

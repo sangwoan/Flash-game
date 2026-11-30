@@ -574,10 +574,17 @@ const LANDS = [
 ];
 // Once every place has been seen they return as colour remixes, so stages never run out.
 const VARIANTS = [null, { suffix: 'REMIX' }, { suffix: 'HYPER' }, { suffix: 'OVERDRIVE' }];
+// English names of the places (Korean names live in the recipes).
+const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', provence: 'Provence Lavender Fields', bali: 'Bali Rice Terraces', newzealand: 'New Zealand Meadows',
+  maldives: 'Maldives Coral Sea', halong: 'Ha Long Bay Emerald Sea', boracay: 'Boracay White Beach', uyuni: 'Uyuni Sky Mirror', fjord: 'Norwegian Fjord',
+  sahara: 'Sahara Starry Night', canyon: 'Grand Canyon Sunset', baobab: 'Avenue of the Baobabs', haleakala: 'Haleakala Above the Clouds', aegean: 'Aegean Sunset Sea',
+  iceland: 'Iceland Aurora', antarctica: 'Antarctic Iceberg Sea', patagonia: 'Patagonia Pink Peaks', zhangjiajie: 'Zhangjiajie Cloud Pillars', guilin: 'Guilin Misty Hills',
+  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan' };
 const landOf = s => {
   const i = wrapN(s, LANDS.length), R = LANDS[i], cyc = Math.floor(s / LANDS.length), V = VARIANTS[cyc % VARIANTS.length];
   const Z = zoneOf(s), pal = Z.pals[(s + cyc) % Z.pals.length];
-  return { R, V, Z, pal, name: V ? `${R.name} · ${V.suffix}` : R.name, key: `${R.key}-${Z.key}-${cyc}` };
+  const nm = L(R.name, LAND_EN[R.key] || R.name);
+  return { R, V, Z, pal, name: V ? `${nm} · ${V.suffix}` : nm, key: `${R.key}-${Z.key}-${cyc}` };
 };
 // A small thumbnail of a stage's scene for the map.
 const thumbCache = {};

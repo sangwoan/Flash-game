@@ -294,7 +294,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   border:1px solid color-mix(in srgb,var(--hot) 60%,transparent);box-shadow:0 0 calc(var(--s)*30px) color-mix(in srgb,var(--hot) 30%,transparent);animation:pop .22s ease-out both}
 .dTitle{margin:0;font-size:calc(var(--s)*21px);color:#fff}
 .btn.danger{border-color:var(--hot)!important;color:var(--hot)!important}
-.opts{display:flex;gap:calc(var(--s)*10px)}
+.opts{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--s)*10px)}
 .toggle{min-width:calc(var(--s)*120px);padding:calc(var(--s)*10px) calc(var(--s)*14px);border-radius:calc(var(--s)*12px);cursor:pointer;font-family:var(--ko);font-size:calc(var(--s)*16px);
   background:rgba(8,10,20,.85);color:var(--dim);border:1px solid rgba(255,255,255,.18)}
 .toggle b{font-family:var(--disp);margin-left:calc(var(--s)*6px);font-size:calc(var(--s)*12px)}
@@ -304,20 +304,20 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 </style>
 
 <div id="wrap"><div id="stage">
-  <canvas id="cv" aria-label="게임 화면"></canvas>
-  <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
-  <button id="recall" class="btn" type="button" hidden>회수 ▼</button>
+  <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
+  <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
+  <button id="recall" class="btn" type="button" hidden data-en="Recall ▼">회수 ▼</button>
 
   <div id="title" class="ov">
     <div class="floaters" id="floaters" aria-hidden="true"></div>
     <div class="tTop">
       <span class="pill"><i class="coin"></i><b id="titleGold"></b></span>
       <span class="pill"><i class="pstar">★</i><b id="titleStars"></b></span>
-      <button id="titleSettings" class="iconBtn" type="button" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></button>
+      <button id="titleSettings" class="iconBtn" type="button" aria-label="설정" data-en-aria="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></button>
     </div>
     <div class="hero">
       <p class="logo"><span class="l1">BRICK</span><span class="l2">MASTER</span></p>
-      <p class="sub">벽돌깨기 × 로그라이트</p>
+      <p class="sub" data-en="BRICK BREAKER × ROGUELITE">벽돌깨기 × 로그라이트</p>
     </div>
     <div class="nextCard" id="nextCard">
       <p class="ncZone" id="ncZone"></p>
@@ -327,10 +327,10 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <button id="start" class="btn big" type="button">PLAY 1-1</button>
     </div>
     <div class="tiles">
-      <button id="titleMap" class="tile" type="button" style="--c:var(--cool)"><svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b>스테이지 맵</b><span id="tMap"></span></button>
-      <button id="titleShop" class="tile" type="button" style="--c:var(--gold)"><svg viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3"/><path d="M17.5 6.5L7 17"/><path d="M4 20l3-3"/><circle cx="6" cy="6" r="2.6"/><path d="M13 15l5 5"/></svg><b>작업실</b><span id="tShop"></span></button>
-      <button id="endless" class="tile" type="button" style="--c:var(--hot)"><svg viewBox="0 0 24 24"><path d="M6.5 8.5c-2.5 0-4 1.6-4 3.5s1.5 3.5 4 3.5c3.5 0 7.5-7 11-7 2.5 0 4 1.6 4 3.5s-1.5 3.5-4 3.5c-3.5 0-7.5-7-11-7z"/></svg><b>무한 모드</b><span id="tEndless"></span></button>
-      <button id="titleRank" class="tile" type="button" style="--c:#b98cff"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7l-1-3h-5z"/></svg><b>주간 랭킹</b><span id="tRank"></span></button>
+      <button id="titleMap" class="tile" type="button" style="--c:var(--cool)"><svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b data-en="Stage map">스테이지 맵</b><span id="tMap"></span></button>
+      <button id="titleShop" class="tile" type="button" style="--c:var(--gold)"><svg viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3"/><path d="M17.5 6.5L7 17"/><path d="M4 20l3-3"/><circle cx="6" cy="6" r="2.6"/><path d="M13 15l5 5"/></svg><b data-en="Workshop">작업실</b><span id="tShop"></span></button>
+      <button id="endless" class="tile" type="button" style="--c:var(--hot)"><svg viewBox="0 0 24 24"><path d="M6.5 8.5c-2.5 0-4 1.6-4 3.5s1.5 3.5 4 3.5c3.5 0 7.5-7 11-7 2.5 0 4 1.6 4 3.5s-1.5 3.5-4 3.5c-3.5 0-7.5-7-11-7z"/></svg><b data-en="Endless">무한 모드</b><span id="tEndless"></span></button>
+      <button id="titleRank" class="tile" type="button" style="--c:#b98cff"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7l-1-3h-5z"/></svg><b data-en="Weekly ranking">주간 랭킹</b><span id="tRank"></span></button>
     </div>
     <p class="newNote" id="titleNote" hidden></p>
   </div>
@@ -339,16 +339,16 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <div class="aura" aria-hidden="true"><i></i><i></i></div>
     <p class="lvlKick" id="lvlKick">LEVEL UP</p>
     <p class="lvlNum" id="lvlNum"></p>
-    <p class="note" id="lvlLeft">능력 하나를 고르세요</p>
+    <p class="note" id="lvlLeft" data-en="Pick one ability">능력 하나를 고르세요</p>
     <div id="cards"></div>
-    <button id="reroll" class="btn ko" type="button" hidden>다시 뽑기</button>
+    <button id="reroll" class="btn ko" type="button" hidden data-en="Reroll">다시 뽑기</button>
   </div>
 
   <div id="shieldOffer" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/></svg>
-    <div><b>위기! 방어막 1회</b><span>빨간 선에 닿는 벽돌 하나를 막아 줍니다 · 한 판에 한 번</span></div>
-    <button id="shieldTake" class="btn ko ad" type="button">받기</button>
-    <button id="shieldSkip" class="btn" type="button" aria-label="닫기">✕</button>
+    <div><b data-en="Danger! One shield">위기! 방어막 1회</b><span data-en="Stops one brick at the red line · once per run">빨간 선에 닿는 벽돌 하나를 막아 줍니다 · 한 판에 한 번</span></div>
+    <button id="shieldTake" class="btn ko ad" type="button" data-en="Take">받기</button>
+    <button id="shieldSkip" class="btn" type="button" aria-label="닫기" data-en-aria="Close">✕</button>
     <i class="bar"></i>
   </div>
 
@@ -360,15 +360,15 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <p class="gold" id="earned"></p>
     <p class="newNote" id="overNote" hidden></p>
     <div class="row" id="claimRow">
-      <button id="claim2x" class="btn ko ad" type="button">2배로 받기</button>
-      <button id="claim" class="btn ko" type="button">받기</button>
+      <button id="claim2x" class="btn ko ad" type="button" data-en="Take ×2">2배로 받기</button>
+      <button id="claim" class="btn ko" type="button" data-en="Take">받기</button>
     </div>
     <div class="row" id="afterRow" hidden>
       <button id="again" class="btn big" type="button">RETRY</button>
-      <button id="overMap" class="btn ko" type="button">맵</button>
-      <button id="overRank" class="btn ko" type="button" hidden>랭킹</button>
-      <button id="overShop" class="btn ko" type="button">작업실</button>
-      <button id="overHome" class="btn ko" type="button">홈</button>
+      <button id="overMap" class="btn ko" type="button" data-en="Map">맵</button>
+      <button id="overRank" class="btn ko" type="button" hidden data-en="Ranking">랭킹</button>
+      <button id="overShop" class="btn ko" type="button" data-en="Workshop">작업실</button>
+      <button id="overHome" class="btn ko" type="button" data-en="Home">홈</button>
     </div>
   </div>
 
@@ -376,34 +376,34 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>STAR REWARDS</h2>
     <p class="note" id="starTotal"></p>
     <div id="starList"></div>
-    <button id="starsClose" class="btn ko" type="button">닫기</button>
+    <button id="starsClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="pause" class="ov" hidden>
     <h2>PAUSED</h2>
     <p class="note" id="pauseInfo"></p>
-    <button id="resume" class="btn big" type="button">계속하기</button>
+    <button id="resume" class="btn big" type="button" data-en="Resume">계속하기</button>
     <div class="row">
-      <button id="restart" class="btn ko" type="button">다시 시작</button>
-      <button id="pauseHome" class="btn ko" type="button">홈으로</button>
+      <button id="restart" class="btn ko" type="button" data-en="Restart">다시 시작</button>
+      <button id="pauseHome" class="btn ko" type="button" data-en="Home">홈으로</button>
     </div>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
   </div>
 
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
-    <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
-    <p class="shopHead">공 스킨</p>
+    <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optLang" type="button"></button></div>
+    <p class="shopHead" data-en="Ball skins">공 스킨</p>
     <div id="skinList"></div>
-    <button id="resetSave" class="btn ko danger" type="button">진행 초기화</button>
-    <button id="settingsClose" class="btn ko" type="button">닫기</button>
+    <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
+    <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="confirm" class="ov" hidden>
     <div class="dialog">
       <p class="dTitle" id="confirmTitle"></p>
       <p class="note" id="confirmText"></p>
-      <div class="row"><button id="confirmNo" class="btn ko" type="button">취소</button><button id="confirmYes" class="btn ko danger" type="button">확인</button></div>
+      <div class="row"><button id="confirmNo" class="btn ko" type="button" data-en="Cancel">취소</button><button id="confirmYes" class="btn ko danger" type="button" data-en="OK">확인</button></div>
     </div>
   </div>
 
@@ -411,12 +411,12 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>WEEKLY RANKING</h2>
     <p class="note" id="rankSeason"></p>
     <div class="prize">
-      <div><b>1위</b><span>챔피언 왕관 · 황금 공 · 1000G</span></div>
-      <div><b>2~3위</b><span>300G</span></div>
+      <div><b data-en="#1">1위</b><span data-en="Champion crown · golden ball · 1000G">챔피언 왕관 · 황금 공 · 1000G</span></div>
+      <div><b data-en="#2–3">2~3위</b><span>300G</span></div>
     </div>
     <div id="rankList"></div>
     <p class="gold" id="rankMine"></p>
-    <button id="rankClose" class="btn ko" type="button">닫기</button>
+    <button id="rankClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="map" class="ov" hidden>
@@ -428,7 +428,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <p class="note" id="mapSelInfo"></p>
       <div class="row">
         <button id="mapPlay" class="btn big" type="button">PLAY</button>
-        <button id="mapClose" class="btn ko" type="button">닫기</button>
+        <button id="mapClose" class="btn ko" type="button" data-en="Close">닫기</button>
       </div>
     </div>
   </div>
@@ -437,7 +437,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>WORKSHOP</h2>
     <p class="gold" id="shopGold"></p>
     <div id="metaList"></div>
-    <button id="shopClose" class="btn ko" type="button">닫기</button>
+    <button id="shopClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 </div></div>
 
@@ -452,6 +452,10 @@ const LY = 716;               // launcher line
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// Language (v3.2): Korean or English, chosen in settings (SAVE.settings.lang); until then the phone's
+// language decides. L('한국어', 'English') gives the text in use.
+let LANG = 'ko';
+const L = (ko, en) => LANG === 'en' ? en : ko;
 // Big numbers: 999, 1.23K, 45.6M, 7.89B, 1.2T, then aa, ab, ac ... (each step x1000).
 // Cut (not rounded) to 3 significant digits, so a balance never reads higher than it is.
 const BIG = ['', 'K', 'M', 'B', 'T'];
@@ -615,25 +619,25 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // 철구 damage: x1 at level 1 (piercing everything is the strength), then +1.2 a level.
 const ironMul = n => Math.round((1.2 * n - 0.2) * 10) / 10;
 const UPG = {
-  multi:  { tag: 'BALL+4', name: '공 추가',   max: 99, col: '#3ee6ff', w: 3,   desc: () => `발사하는 공 +${Math.round(4 * S.mf.multi)}개`, apply() { S.balls += Math.round(4 * S.mf.multi); } },
-  power:  { tag: 'DMG+',   name: '공격력',    max: 99, col: '#ff6b6b', w: 3,   desc: () => `모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
-  crit:   { tag: 'CRIT',   name: '치명타',    max: 4,  col: '#ffd23f', w: 2,   desc: n => `${15 * n}% 확률로 3배 피해`, apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
-  fire:   { tag: 'FIRE',   name: '화염탄',    max: 5,  col: '#ff8a3d', w: 2,   desc: n => `벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, apply() {} },
-  chain:  { tag: 'ZAP',    name: '연쇄 번개', max: 5,  col: '#a5e9ff', w: 2,   desc: n => `${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, apply() {} },
-  pierce: { tag: 'PIERCE', name: '관통',      max: 4,  col: '#b98cff', w: 1.5, desc: n => `${10 * n}% 확률로 벽돌을 뚫고 지나감`, apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
-  split:  { tag: 'SPLIT',  name: '분열',      max: 4,  col: '#ff9be0', w: 2,   desc: n => `공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐`, apply() {} },
-  rush:   { tag: 'RUSH',   name: '폭주',      max: 4,  col: '#ff6a3d', w: 2,   desc: n => `벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, apply() {} },
-  iron:   { tag: 'IRON',   name: '철구',      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => `매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, apply() {} },
-  encore: { tag: 'ENCORE', name: '앙코르',    max: 3,  col: '#ffe14d', w: 1.6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, apply() {} },
-  bounce: { tag: 'BOUNCE', name: '바운스 패드', max: 3, col: '#5effa8', w: 1.8, desc: n => `바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, apply() {} },
-  acid:   { tag: 'ACID',   name: '부식',      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => `맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, apply() {} },
-  xp:     { tag: 'XP',     name: '학습',      max: 4,  col: '#c6ff5e', w: 1.2, desc: n => `바로 능력 하나 더 고르기 + 경험치 획득 +${30 * n}%`, apply() { S.pendingLevels++; } },
+  multi:  { tag: 'BALL+4', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${Math.round(4 * S.mf.multi)}개`, `+${Math.round(4 * S.mf.multi)} balls per shot`), apply() { S.balls += Math.round(4 * S.mf.multi); } },
+  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * 0.6 * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
+  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${15 * n}% 확률로 3배 피해`, `${15 * n}% chance of 3× damage`), apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, `Broken bricks burst into fire (×${n + 1.5} power, wider each level)`), apply() {} },
+  chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
+  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${10 * n}% 확률로 벽돌을 뚫고 지나감`, `${10 * n}% chance to pass through a brick`), apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
+  split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐`, `Balls split in ${n + 1} on their first hit`), apply() {} },
+  rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, `Each hit gives that ball +${30 * n}% damage and more speed`), apply() {} },
+  iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to iron: pierces every brick, ×${ironMul(n)} damage`), apply() {} },
+  encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
+  bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${20 + 15 * n}% of the time (up to ${n}× each)`), apply() {} },
+  acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 30% of power`), apply() {} },
+  xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 4,  col: '#c6ff5e', w: 1.2, desc: n => L(`바로 능력 하나 더 고르기 + 경험치 획득 +${30 * n}%`, `Pick one more ability now + ${30 * n}% XP`), apply() { S.pendingLevels++; } },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
-  meteor: { tag: 'METEOR', name: '운석',      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => `발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, apply() {} },
-  frost:  { tag: 'FROST',  name: '서리',      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => `맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, apply() {} },
-  twin:   { tag: 'TWIN',   name: '거울 공',   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => `매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, apply() {} },
-  void:   { tag: 'VOID',   name: '블랙홀',    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => `${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, apply() {} },
+  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, `Each shot drops meteors on ${n + 2} random bricks (×4 power)`), apply() {} },
+  frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, `Hit bricks freeze: +${35 * n}% damage taken this turn and next`), apply() {} },
+  twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${4 * n} mirrored balls fly with yours (they don't return)`), apply() {} },
+  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where bricks are thickest: ×${3 + 2 * n} power around it`), apply() {} },
 };
 // Base cards are always in the pool; unlockable ones once bought.
 const cardOpen = k => !UPG[k].need || !!(SAVE.cards && SAVE.cards[k]);
@@ -669,28 +673,28 @@ const SHIELD_COL = '#6ec8ff';
 // has no cap: multiplying damage is how the player keeps up with inflating brick HP.
 const dmgMult = P => Math.pow(BAL.dmgStep, P);
 const META = {
-  balls: { name: '시작 공',   max: 10,       base: 60,   r0: 3,    dr: 0.3, desc: l => `시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)` },
-  power: { name: '기본 화력', max: Infinity, base: 200,  r0: 1.32, dr: 0,   desc: l => `공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})` },
-  xp:    { name: '훈련',      max: 5,        base: 250,  r0: 4,    dr: 1,   desc: l => `경험치 획득 +10% (지금 +${10 * l}%)` },
-  start: { name: '선행 연구', max: 2,        base: 8000, r0: 50,   dr: 0,   desc: l => `시작할 때 능력 1개 선택 (지금 ${l}개)` },
-  gold:  { name: '수집가',    max: 5,        base: 300,  r0: 4,    dr: 1,   desc: l => `골드 획득 +15% (지금 +${15 * l}%)` },
+  balls: { get name() { return L('시작 공', 'Starting Balls'); },   max: 10,       base: 60,   r0: 3,    dr: 0.3, desc: l => L(`시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)`, `+1 ball at the start (now ${BAL.startBalls + l})`) },
+  power: { get name() { return L('기본 화력', 'Base Power'); }, max: Infinity, base: 200,  r0: 1.32, dr: 0,   desc: l => L(`공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})`, `Damage ×${BAL.dmgStep} per level (now ×${fmtMul(dmgMult(l))})`) },
+  xp:    { get name() { return L('훈련', 'Training'); },      max: 5,        base: 250,  r0: 4,    dr: 1,   desc: l => L(`경험치 획득 +10% (지금 +${10 * l}%)`, `+10% XP (now +${10 * l}%)`) },
+  start: { get name() { return L('선행 연구', 'Head Start'); }, max: 2,        base: 8000, r0: 50,   dr: 0,   desc: l => L(`시작할 때 능력 1개 선택 (지금 ${l}개)`, `Pick 1 ability when a run starts (now ${l})`) },
+  gold:  { get name() { return L('수집가', 'Collector'); },    max: 5,        base: 300,  r0: 4,    dr: 1,   desc: l => L(`골드 획득 +15% (지금 +${15 * l}%)`, `+15% gold (now +${15 * l}%)`) },
   // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
-  reroll:   { name: '다시 뽑기',   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => `판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)` },
-  bossGold: { name: '보스 사냥꾼', max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => `보스 골드 +30% (지금 +${30 * l}%)` },
-  amp:      { name: '증폭기',     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => `모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})` },
-  wide:     { name: '넓은 선택',   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => `레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}` },
-  goldAmp:  { name: '황금 손',    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => `받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})` },
-  bossDmg:  { name: '보스 저격',   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => `보스에게 주는 피해 +15% (지금 +${15 * l}%)` },
+  reroll:   { get name() { return L('다시 뽑기', 'Reroll'); },   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => L(`판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)`, `+1 card reroll per run (now ${l})`) },
+  bossGold: { get name() { return L('보스 사냥꾼', 'Boss Hunter'); }, max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => L(`보스 골드 +30% (지금 +${30 * l}%)`, `+30% boss gold (now +${30 * l}%)`) },
+  amp:      { get name() { return L('증폭기', 'Amplifier'); },     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => L(`모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})`, `All damage ×1.15 per level (now ×${fmtMul(Math.pow(1.15, l))})`) },
+  wide:     { get name() { return L('넓은 선택', 'Wide Choice'); },   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => L(`레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}`, `Choose from 4 cards on level-up${l ? ' (owned)' : ''}`) },
+  goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})`, `+20% gold per level, on top of other bonuses (now ×${fmtMul(1 + 0.2 * l)})`) },
+  bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +15% (지금 +${15 * l}%)`, `+15% damage to bosses (now +${15 * l}%)`) },
 };
 // Rewards for total stars (300 in the main campaign). They apply on their own once reached.
 const STAR_REWARDS = [
-  { at: 15, text: '시작 공 +1' },
-  { at: 40, text: '판마다 카드 다시 뽑기 +1번' },
-  { at: 70, text: '판 시작 때 무작위 능력 1개' },
-  { at: 110, text: '경험치 +15%' },
-  { at: 160, text: '골드 +20%' },
-  { at: 220, text: '공격력 ×1.3' },
-  { at: 300, text: '황금 공 스킨' },
+  { at: 15, get text() { return L('시작 공 +1', '+1 starting ball'); } },
+  { at: 40, get text() { return L('판마다 카드 다시 뽑기 +1번', '+1 card reroll every run'); } },
+  { at: 70, get text() { return L('판 시작 때 무작위 능력 1개', 'A random ability at the start of each run'); } },
+  { at: 110, get text() { return L('경험치 +15%', '+15% XP'); } },
+  { at: 160, get text() { return L('골드 +20%', '+20% gold'); } },
+  { at: 220, get text() { return L('공격력 ×1.3', 'Damage ×1.3'); } },
+  { at: 300, get text() { return L('황금 공 스킨', 'Golden ball skin'); } },
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
@@ -704,10 +708,10 @@ const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; let L
 
 // Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
 const SPECS = {
-  balance: { name: '균형', need: 0,  desc: '특화 없음' },
-  multi:   { name: '다탄', need: 10, desc: '시작 공 +3, 공격력 -15%' },
-  snipe:   { name: '한 방', need: 10, desc: '시작 공 -2, 공격력 +35%, 치명타 +5%' },
-  blast:   { name: '폭발', need: 35, desc: '폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1' },
+  balance: { get name() { return L('균형', 'Balanced'); }, need: 0,  get desc() { return L('특화 없음', 'No specialisation'); } },
+  multi:   { get name() { return L('다탄', 'Barrage'); }, need: 10, get desc() { return L('시작 공 +3, 공격력 -15%', '+3 starting balls, −15% damage'); } },
+  snipe:   { get name() { return L('한 방', 'One Shot'); }, need: 10, get desc() { return L('시작 공 -2, 공격력 +35%, 치명타 +5%', '−2 starting balls, +35% damage, +5% crit'); } },
+  blast:   { get name() { return L('폭발', 'Demolition'); }, need: 35, get desc() { return L('폭탄·화염·운석·블랙홀 피해 +50%, 시작 공 -1', '+50% bomb, fire, meteor and black hole damage, −1 starting ball'); } },
 };
 
 // Card enhancement (카드 강화): from 3-5, gold buys up to 5 levels per card, each +10% to that card's
@@ -719,13 +723,13 @@ const cardMul = k => 1 + 0.01 * masteryLv(k) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
-  { id: 'neon',    name: '네온',   col: null,      open: () => true,                     req: '' },
-  { id: 'ember',   name: '불씨',   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      req: '5-5 클리어' },
-  { id: 'toxic',   name: '독',     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      req: '10-5 클리어' },
-  { id: 'violet',  name: '보라 별', col: '#c08bff', open: () => SAVE.unlocked >= 75,      req: '15-5 클리어' },
-  { id: 'crystal', name: '결정',   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      req: '20-5 클리어' },
-  { id: 'rainbow', name: '무지개', col: 'rainbow', open: () => totalStars() >= 150,      req: '별 150개' },
-  { id: 'gold',    name: '황금',   col: '#ffd23f', open: () => totalStars() >= 300,      req: '별 300개' },
+  { id: 'neon',    get name() { return L('네온', 'Neon'); },   col: null,      open: () => true,                     req: '' },
+  { id: 'ember',   get name() { return L('불씨', 'Ember'); },   col: '#ff8a3d', open: () => SAVE.unlocked >= 25,      get req() { return L('5-5 클리어', 'Clear 5-5'); } },
+  { id: 'toxic',   get name() { return L('독', 'Toxic'); },     col: '#7dff4d', open: () => SAVE.unlocked >= 50,      get req() { return L('10-5 클리어', 'Clear 10-5'); } },
+  { id: 'violet',  get name() { return L('보라 별', 'Violet Star'); }, col: '#c08bff', open: () => SAVE.unlocked >= 75,      get req() { return L('15-5 클리어', 'Clear 15-5'); } },
+  { id: 'crystal', get name() { return L('결정', 'Crystal'); },   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      get req() { return L('20-5 클리어', 'Clear 20-5'); } },
+  { id: 'rainbow', get name() { return L('무지개', 'Rainbow'); }, col: 'rainbow', open: () => totalStars() >= 150,      get req() { return L('별 150개', '150 stars'); } },
+  { id: 'gold',    get name() { return L('황금', 'Gold'); },   col: '#ffd23f', open: () => totalStars() >= 300,      get req() { return L('별 300개', '300 stars'); } },
 ];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
@@ -1308,10 +1312,17 @@ const LANDS = [
 ];
 // Once every place has been seen they return as colour remixes, so stages never run out.
 const VARIANTS = [null, { suffix: 'REMIX' }, { suffix: 'HYPER' }, { suffix: 'OVERDRIVE' }];
+// English names of the places (Korean names live in the recipes).
+const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', provence: 'Provence Lavender Fields', bali: 'Bali Rice Terraces', newzealand: 'New Zealand Meadows',
+  maldives: 'Maldives Coral Sea', halong: 'Ha Long Bay Emerald Sea', boracay: 'Boracay White Beach', uyuni: 'Uyuni Sky Mirror', fjord: 'Norwegian Fjord',
+  sahara: 'Sahara Starry Night', canyon: 'Grand Canyon Sunset', baobab: 'Avenue of the Baobabs', haleakala: 'Haleakala Above the Clouds', aegean: 'Aegean Sunset Sea',
+  iceland: 'Iceland Aurora', antarctica: 'Antarctic Iceberg Sea', patagonia: 'Patagonia Pink Peaks', zhangjiajie: 'Zhangjiajie Cloud Pillars', guilin: 'Guilin Misty Hills',
+  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan' };
 const landOf = s => {
   const i = wrapN(s, LANDS.length), R = LANDS[i], cyc = Math.floor(s / LANDS.length), V = VARIANTS[cyc % VARIANTS.length];
   const Z = zoneOf(s), pal = Z.pals[(s + cyc) % Z.pals.length];
-  return { R, V, Z, pal, name: V ? `${R.name} · ${V.suffix}` : R.name, key: `${R.key}-${Z.key}-${cyc}` };
+  const nm = L(R.name, LAND_EN[R.key] || R.name);
+  return { R, V, Z, pal, name: V ? `${nm} · ${V.suffix}` : nm, key: `${R.key}-${Z.key}-${cyc}` };
 };
 // A small thumbnail of a stage's scene for the map.
 const thumbCache = {};
@@ -1433,6 +1444,7 @@ function loadSave() {
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   muted = SAVE.settings.sound === false;
+  LANG = SAVE.settings.lang === 'en' || SAVE.settings.lang === 'ko' ? SAVE.settings.lang : /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en';
 }
 // Settings: wipe all progress (gold, upgrades, stars, stages). Sound/vibration and past ranking
 // payouts are kept, so last week's prize is not paid twice.
@@ -1459,26 +1471,26 @@ const LEVELS_PER_STAGE = 5;
 // double gold. Past stage 20 the list repeats on tougher numbers.
 const MAIN_STAGES = 20;
 const GIMMICKS = [
-  { text: '기본 규칙', mod: {} },
-  { text: '레이저 아이템과 강철 벽돌이 많음', mod: { laser: 0.12, steel: 0.05 } },
-  { text: '한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', mod: { slime: 0.12, orb: 0.08 } },
-  { text: '폭탄이 많고 벽돌이 빽빽함', mod: { bomb: 0.1, density: 0.06 } },
-  { text: 'XP 상자와 강철 벽돌이 많음, 골드 2배', mod: { chest: 0.02, steel: 0.1 }, gold: 2 },
-  { text: '+1 공이 쏟아짐', mod: { orb: 0.3 } },
-  { text: '체력 2배 벽돌이 많음', mod: { doubleHp: 0.25 } },
-  { text: '레이저와 슬라임', mod: { laser: 0.12, slime: 0.1 } },
-  { text: '폭탄 연쇄: 폭탄이 아주 많고 듬성듬성함', mod: { bomb: 0.2, density: -0.1 } },
-  { text: '강철 성벽, 골드 2배', mod: { steel: 0.18, density: 0.04 }, gold: 2 },
-  { text: '슬라임 폭풍', mod: { slime: 0.2, density: 0.04 } },
-  { text: '레이저 격자', mod: { laser: 0.25 } },
-  { text: '체력 2배 벽돌과 폭탄', mod: { bomb: 0.12, doubleHp: 0.2, density: 0.06 } },
-  { text: '+1 공과 슬라임', mod: { orb: 0.25, slime: 0.12 } },
-  { text: 'XP 상자 잔치, 골드 2배', mod: { chest: 0.03, steel: 0.08 }, gold: 2 },
-  { text: '강철과 레이저', mod: { steel: 0.15, laser: 0.15 } },
-  { text: '빽빽한 슬라임과 폭탄', mod: { slime: 0.12, bomb: 0.1, density: 0.08 } },
-  { text: '체력 2배 벽돌과 강철', mod: { doubleHp: 0.3, steel: 0.08 } },
-  { text: '폭탄 연쇄와 +1 공', mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
-  { text: '최후의 요새: 강철·체력 2배·레이저, 골드 2배', mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
+  { get text() { return L('기본 규칙', 'Standard rules'); }, mod: {} },
+  { get text() { return L('레이저 아이템과 강철 벽돌이 많음', 'Lots of lasers and steel bricks'); }, mod: { laser: 0.12, steel: 0.05 } },
+  { get text() { return L('한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', 'Lots of slimes that shrink and hold on once'); }, mod: { slime: 0.12, orb: 0.08 } },
+  { get text() { return L('폭탄이 많고 벽돌이 빽빽함', 'Many bombs, packed bricks'); }, mod: { bomb: 0.1, density: 0.06 } },
+  { get text() { return L('XP 상자와 강철 벽돌이 많음, 골드 2배', 'XP chests and steel, double gold'); }, mod: { chest: 0.02, steel: 0.1 }, gold: 2 },
+  { get text() { return L('+1 공이 쏟아짐', '+1 balls galore'); }, mod: { orb: 0.3 } },
+  { get text() { return L('체력 2배 벽돌이 많음', 'Many double-HP bricks'); }, mod: { doubleHp: 0.25 } },
+  { get text() { return L('레이저와 슬라임', 'Lasers and slimes'); }, mod: { laser: 0.12, slime: 0.1 } },
+  { get text() { return L('폭탄 연쇄: 폭탄이 아주 많고 듬성듬성함', 'Chain blasts: lots of bombs, sparse bricks'); }, mod: { bomb: 0.2, density: -0.1 } },
+  { get text() { return L('강철 성벽, 골드 2배', 'Steel wall, double gold'); }, mod: { steel: 0.18, density: 0.04 }, gold: 2 },
+  { get text() { return L('슬라임 폭풍', 'Slime storm'); }, mod: { slime: 0.2, density: 0.04 } },
+  { get text() { return L('레이저 격자', 'Laser grid'); }, mod: { laser: 0.25 } },
+  { get text() { return L('체력 2배 벽돌과 폭탄', 'Double-HP bricks and bombs'); }, mod: { bomb: 0.12, doubleHp: 0.2, density: 0.06 } },
+  { get text() { return L('+1 공과 슬라임', '+1 balls and slimes'); }, mod: { orb: 0.25, slime: 0.12 } },
+  { get text() { return L('XP 상자 잔치, 골드 2배', 'XP chest party, double gold'); }, mod: { chest: 0.03, steel: 0.08 }, gold: 2 },
+  { get text() { return L('강철과 레이저', 'Steel and lasers'); }, mod: { steel: 0.15, laser: 0.15 } },
+  { get text() { return L('빽빽한 슬라임과 폭탄', 'Packed slimes and bombs'); }, mod: { slime: 0.12, bomb: 0.1, density: 0.08 } },
+  { get text() { return L('체력 2배 벽돌과 강철', 'Double-HP bricks and steel'); }, mod: { doubleHp: 0.3, steel: 0.08 } },
+  { get text() { return L('폭탄 연쇄와 +1 공', 'Chain blasts and +1 balls'); }, mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
+  { get text() { return L('최후의 요새: 강철·체력 2배·레이저, 골드 2배', 'Last fortress: steel, double HP, lasers, double gold'); }, mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
 ];
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
@@ -1647,10 +1659,10 @@ function bossEntrance(rank) {
   if (S.pendingLevels > 0) { S.pendingEntrance = rank; return; }
   sfx.boss();
   if (rank === 'boss') {
-    showBanner('BOSS', STG.endless ? `레벨 ${S.world + 1} 보스 등장` : S.bossIdx > 1 ? '두 번째 보스 등장' : '보스 등장', TH.css.hot);
+    showBanner('BOSS', STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming'), TH.css.hot);
     return;
   }
-  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? '스테이지 보스 등장' : '메인 보스 등장', TH.css.hot);
+  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming'), TH.css.hot);
   S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
   S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
   setTimeout(() => sfx.boss(), 260);
@@ -1825,11 +1837,11 @@ function kill(br) {
     S.flash = 0.6; S.flashCol = '255,255,255';
     addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
     if (big) mainBossDown(br);
-    if (S.cleared) showBanner('LEVEL CLEAR', `레벨 ${STG.id} 돌파!`, TH.css.gold);
-    else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, '보스 격파!', TH.css.gold);
+    if (S.cleared) showBanner('LEVEL CLEAR', L(`레벨 ${STG.id} 돌파!`, `Level ${STG.id} cleared!`), TH.css.gold);
+    else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, L('보스 격파!', 'Boss defeated!'), TH.css.gold);
     else {
       const next = nextBossRank(), left = S.nextBossTurn - S.turn;
-      showBanner('BOSS DOWN', `${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, TH.css.gold);
+      showBanner('BOSS DOWN', L(`${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, `${next === 'main' ? 'Main boss' : next === 'stage' ? 'Stage boss' : 'Next boss'} in ${left} turns`), TH.css.gold);
     }
     sfx.clear();
   } else {
@@ -2225,7 +2237,7 @@ function showLevel() {
   curChoices = pickUpgrades(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
   const ln = $('lvlNum'); ln.textContent = S.level > 0 ? String(S.level) : 'BONUS'; ln.classList.toggle('word', !(S.level > 0));
   $('lvlKick').textContent = S.level > 0 ? 'LEVEL UP' : 'START BONUS';
-  $('lvlLeft').textContent = S.pendingLevels > 1 ? `능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}` : '능력 하나를 고르세요';
+  $('lvlLeft').textContent = S.pendingLevels > 1 ? L(`능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}`, `Pick one ability · ${S.pendingLevels} picks left`) : L('능력 하나를 고르세요', 'Pick one ability');
   renderCards();
 }
 // 다시 뽑기: a new set of cards, a limited number of times per run.
@@ -2237,7 +2249,7 @@ function renderCards() {
   cardsEl.innerHTML = '';
   cardsEl.classList.toggle('four', curChoices.length > 3);
   $('reroll').hidden = !(S.rerolls > 0);
-  $('reroll').innerHTML = `↻ 다시 뽑기 <b>${S.rerolls}</b>`;
+  $('reroll').innerHTML = `↻ ${L('다시 뽑기', 'Reroll')} <b>${S.rerolls}</b>`;
   for (const k of curChoices) {
     const u = UPG[k], l = S.lv[k];
     const lvl = u.max <= 6
@@ -2245,10 +2257,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 Lv${ml}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `${L('숙련', 'Mastery')} Lv${ml}` : '', eh ? `${L('강화', 'Boost')} Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
-      + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
+      + (tags.length ? `<span class="mst">${tags.join(' · ')} · ${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -2314,7 +2326,7 @@ function showResults(cleared = false) {
   let stars = 0, bonus = 0, first = false, note = '';
   if (STG.endless) {
     SAVE.bestTurn = Math.max(SAVE.bestTurn, reached);
-    if (S.score > SAVE.bestScore) { SAVE.bestScore = S.score; note = '내 최고 점수!'; }
+    if (S.score > SAVE.bestScore) { SAVE.bestScore = S.score; note = L('내 최고 점수!', 'New best score!'); }
     submitScore(S.score, S.world + 1, reached);
   } else if (cleared) {
     // stars: how close the bricks got to the red line (shield use caps it at 2)
@@ -2326,15 +2338,15 @@ function showResults(cleared = false) {
     SAVE.unlocked = Math.max(SAVE.unlocked, STG.g + 1);
     bonus = clearBonus(STG, first);
     const notes = [];
-    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`새 스테이지: ${landOf(STG.s + 1).name}`);
-    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push('무한 모드 해금!');
+    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`${L('새 스테이지', 'New stage')}: ${landOf(STG.s + 1).name}`);
+    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push(L('무한 모드 해금!', 'Endless mode unlocked!'));
     // milestones crossed by this clear: new cards to buy, new workshop lines, star rewards
-    for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(`새 능력 카드 해금: ${UPG[k].name} (작업실)`);
-    for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
-    for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
-    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
-    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push('카드 강화 해금 (작업실)');
-    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
+    for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(L(`새 능력 카드 해금: ${UPG[k].name} (작업실)`, `New ability card: ${UPG[k].name} (workshop)`));
+    for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(L(`작업실 새 강화: ${META[k].name}`, `New workshop upgrade: ${META[k].name}`));
+    for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(L(`별 ${r.at}개 보상: ${r.text}`, `${r.at}-star reward: ${r.text}`));
+    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(L(`특화 해금: ${sp.name} (작업실)`, `Specialisation unlocked: ${sp.name} (workshop)`));
+    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push(L('카드 강화 해금 (작업실)', 'Card boosts unlocked (workshop)'));
+    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
     note = notes.join(' · ');
   }
   // mastery: every card held this run earns its level in points (+2 each on a clear)
@@ -2344,7 +2356,7 @@ function showResults(cleared = false) {
     SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
     if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
-  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? ` 외 ${mNotes.length - 3}개` : '');
+  if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
   runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
@@ -2352,11 +2364,11 @@ function showResults(cleared = false) {
   $('stars').hidden = !cleared;
   $('stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.22}s">★</i>`).join('');
   const rows = STG.endless
-    ? [['점수', S.score.toLocaleString()], ['도달 레벨', S.world + 1], ['내 최고 점수', SAVE.bestScore.toLocaleString()], ['버틴 턴', reached], ['최대 콤보', S.maxCombo], ['부순 벽돌', S.kills]]
-    : [['레벨', STG.id], ['보스', `${Math.min(S.bosses, STG.bosses)}/${STG.bosses} 격파`], ['버틴 턴', reached], ['최대 콤보', S.maxCombo], ['부순 벽돌', S.kills], ['풍경', landOf(STG.s).name]];
+    ? [[L('점수', 'Score'), S.score.toLocaleString()], [L('도달 레벨', 'Level reached'), S.world + 1], [L('내 최고 점수', 'Best score'), SAVE.bestScore.toLocaleString()], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills]]
+    : [[L('레벨', 'Level'), STG.id], [L('보스', 'Bosses'), L(`${Math.min(S.bosses, STG.bosses)}/${STG.bosses} 격파`, `${Math.min(S.bosses, STG.bosses)}/${STG.bosses} down`)], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills], [L('풍경', 'Scene'), landOf(STG.s).name]];
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${UPG[k].tag} ${S.lv[k]}</span>`).join('');
-  $('earned').textContent = `골드 +${fmtN(runGold)}` + (bonus ? ` (클리어 보너스 ${fmtN(bonus * STG.gold)}${first ? ' · 첫 클리어 2배' : ''})` : '');
+  $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
   $('overNote').textContent = note; $('overNote').hidden = !note;
   $('again').textContent = cleared && !STG.endless ? `NEXT ${levelInfo(STG.g + 1).id}` : 'RETRY';
   $('overRank').hidden = !STG.endless;
@@ -2368,7 +2380,7 @@ function claim(mult) {
   if ($('claimRow').hidden) return; // already claimed (double tap)
   const got = runGold * mult;
   SAVE.gold += got; writeSave(); sfx.coin();
-  $('earned').textContent = `골드 +${fmtN(got)} 받음 · 보유 ${fmtGold(SAVE.gold)}`;
+  $('earned').textContent = L(`골드 +${fmtN(got)} 받음 · 보유 ${fmtGold(SAVE.gold)}`, `Gold +${fmtN(got)} collected · ${fmtGold(SAVE.gold)} total`);
   $('claimRow').hidden = true; $('afterRow').hidden = false;
 }
 function againOrNext() {
@@ -2384,21 +2396,21 @@ function openShop(from) {
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('shopGold').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
   const list = $('metaList'); list.innerHTML = '';
   // specialisation: one playstyle, switched for free between runs
-  list.appendChild(shopHead('특화'));
+  list.appendChild(shopHead(L('특화', 'Specialisation')));
   const specs = document.createElement('div'); specs.className = 'specs';
   for (const [k, sp] of Object.entries(SPECS)) {
     const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
     b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : levelInfo(sp.need - 1).id + ' 클리어 시 열림'}</span>`;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : L(levelInfo(sp.need - 1).id + ' 클리어 시 열림', 'Opens after ' + levelInfo(sp.need - 1).id)}</span>`;
     b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
     specs.appendChild(b);
   }
   list.appendChild(specs);
-  list.appendChild(shopHead('영구 강화'));
-  const needText = need => `${levelInfo(need - 1).id} 클리어 시 열림`;
+  list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
+  const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
     const row = document.createElement('div'); row.className = 'meta';
@@ -2418,14 +2430,14 @@ function renderShop() {
     row.appendChild(btn); list.appendChild(row);
   }
   // new cards: open at a stage milestone, then bought once to join the level-up pool
-  list.appendChild(shopHead('새 능력 카드'));
+  list.appendChild(shopHead(L('새 능력 카드', 'New ability cards')));
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
     const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
     const row = document.createElement('div'); row.className = 'meta cardRow' + (open ? '' : ' lockedRow'); row.style.setProperty('--c', u.col);
     row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = owned ? '보유' : open ? fmtGold(u.price) : needText(u.need);
+    btn.textContent = owned ? L('보유', 'Owned') : open ? fmtGold(u.price) : needText(u.need);
     btn.disabled = owned || !open || SAVE.gold < u.price;
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
@@ -2434,11 +2446,11 @@ function renderShop() {
 }
 // Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
-  list.appendChild(shopHead('카드 강화 · 숙련도'));
+  list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
   const open = SAVE.unlocked >= ENH_NEED;
   if (!open) {
     const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">카드 강화</div><div class="md">카드마다 효과 +10%씩, 5단계까지 골드로 강화</div></div><button class="buy" type="button" disabled>${levelInfo(ENH_NEED - 1).id} 클리어 시 열림</button>`;
+    row.innerHTML = `<div><div class="mn">${L('카드 강화', 'Card boosts')}</div><div class="md">${L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold')}</div></div><button class="buy" type="button" disabled>${L(`${levelInfo(ENH_NEED - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(ENH_NEED - 1).id}`)}</button>`;
     list.appendChild(row);
   }
   const ms = document.createElement('div'); ms.className = 'mastery';
@@ -2446,9 +2458,9 @@ function renderShopExtras(list) {
     if (!cardOpen(k)) continue;
     const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>숙련 Lv${ml}</i>`
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `다음 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `${L('다음', 'Next')} ${p}/${next}` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
@@ -2489,14 +2501,14 @@ function refreshTitle() {
   $('ncZone').textContent = `ZONE ${TH.zone.n + 1} · ${TH.zone.title}`;
   $('ncName').textContent = `STAGE ${nx.s + 1} · ${TH.name}`;
   $('ncFill').style.width = (100 * done / total).toFixed(1) + '%';
-  $('nextInfo').textContent = done >= total ? `메인 캠페인 완료! 계속 도전 중 · 레벨 ${nx.id}` : `메인 캠페인 ${done} / ${total} 레벨`;
+  $('nextInfo').textContent = done >= total ? L(`메인 캠페인 완료! 계속 도전 중 · 레벨 ${nx.id}`, `Campaign complete! Still climbing · level ${nx.id}`) : L(`메인 캠페인 ${done} / ${total} 레벨`, `Campaign ${done} / ${total} levels`);
   $('nextCard').style.setProperty('--thumb', `url(${landThumb(nx.s)})`);
   $('tMap').textContent = `★ ${totalStars()} / ${total * 3}`;
-  $('tShop').textContent = `기본 화력 Lv ${SAVE.meta.power}`;
+  $('tShop').textContent = `${L('기본 화력', 'Base power')} Lv ${SAVE.meta.power}`;
   const open = SAVE.unlocked >= ENDLESS_UNLOCK;
   $('endless').disabled = !open;
-  $('tEndless').textContent = !open ? '스테이지 1을 깨면 열림' : SAVE.bestScore ? `최고 ${SAVE.bestScore.toLocaleString()}${SAVE.champion ? ' · 챔피언' : ''}` : '아직 기록 없음';
-  $('tRank').textContent = '매주 1위 보상';
+  $('tEndless').textContent = !open ? L('스테이지 1을 깨면 열림', 'Opens after stage 1') : SAVE.bestScore ? `${L('최고', 'Best')} ${SAVE.bestScore.toLocaleString()}${SAVE.champion ? L(' · 챔피언', ' · champion') : ''}` : L('아직 기록 없음', 'No record yet');
+  $('tRank').textContent = L('매주 1위 보상', 'Weekly prize for #1');
 }
 
 // ---------- stage map: one card per stage (its landscape), five level nodes each ----------
@@ -2510,7 +2522,7 @@ function openMap(from) {
 }
 function renderMap() {
   const list = $('mapList'); list.innerHTML = '';
-  $('mapInfo').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('mapInfo').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
   renderStarStrip();
   // the whole main campaign (stages 1-20) is always on the map; past it, a little of what's ahead
   const lastStage = Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
@@ -2519,7 +2531,7 @@ function renderMap() {
     if (st % STAGES_PER_ZONE === 0) {
       const Z = zoneOf(st), hd = document.createElement('div');
       hd.className = 'zoneHead'; hd.style.cssText = `--wa:${Z.pals[0][0]};--wb:${Z.pals[0][1]}`;
-      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${Z.ko}</em>`;
+      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${LANG === 'ko' ? Z.ko : ''}</em>`; // (L is the stage here)
       list.appendChild(hd);
     }
     const sec = document.createElement('section');
@@ -2541,8 +2553,8 @@ function renderMap() {
   }
   const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
   applyTheme(lv.land);
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? '메인 보스' : r === 'stage' ? '스테이지 보스' : '보스'}(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`).join(' → ')}<br>`
-    + `벽돌 체력 ×${fmtMul(lv.hpMul)} · 내 화력 ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? '첫 클리어 보상' : '클리어 보상'} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`, ` (~turn ${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]})`)}`).join(' → ')}<br>`
+    + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
 }
@@ -2550,13 +2562,13 @@ function renderMap() {
 function renderStarStrip() {
   const t = totalStars(), next = STAR_REWARDS.find(r => t < r.at), prevAt = [...STAR_REWARDS].reverse().find(r => t >= r.at)?.at || 0;
   $('starNow').textContent = `★ ${t}`;
-  $('starNext').textContent = next ? `다음 보상 ★${next.at} · ${next.text}` : '별 보상을 모두 받았어요';
+  $('starNext').textContent = next ? `${L('다음 보상', 'Next reward')} ★${next.at} · ${next.text}` : L('별 보상을 모두 받았어요', 'All star rewards collected');
   $('starFill').style.width = next ? (100 * (t - prevAt) / (next.at - prevAt)).toFixed(1) + '%' : '100%';
 }
 function openStars() {
   const t = totalStars();
-  $('starList').innerHTML = STAR_REWARDS.map(r => `<div class="srow${t >= r.at ? ' got' : ''}"><b>★ ${r.at}</b><span>${r.text}</span><i>${t >= r.at ? '받음' : `${r.at - t}개 남음`}</i></div>`).join('');
-  $('starTotal').textContent = `지금 별 ${t}개 · 레벨을 별 3개로 깨면 별이 더 모여요`;
+  $('starList').innerHTML = STAR_REWARDS.map(r => `<div class="srow${t >= r.at ? ' got' : ''}"><b>★ ${r.at}</b><span>${r.text}</span><i>${t >= r.at ? L('받음', 'Got it') : L(`${r.at - t}개 남음`, `${r.at - t} to go`)}</i></div>`).join('');
+  $('starTotal').textContent = L(`지금 별 ${t}개 · 레벨을 별 3개로 깨면 별이 더 모여요`, `${t} stars · clear levels with 3 stars to earn more`);
   $('starsOv').hidden = false;
 }
 function closeMap() {
@@ -2578,8 +2590,8 @@ const canPause = () => S.phase === 'aim' || S.phase === 'fire';
 function pauseGame() {
   if (!canPause()) return;
   S.pausedFrom = S.phase; S.phase = 'paused'; S.aiming = false;
-  $('pauseInfo').textContent = STG.endless ? `무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`
-    : `LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`;
+  $('pauseInfo').textContent = STG.endless ? L(`무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`, `Endless · level ${S.world + 1} · turn ${S.turn} · score ${S.score.toLocaleString()}`)
+    : L(`LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`, `LEVEL ${STG.id} · turn ${S.turn} · POWER LV ${S.level}`);
   renderOptions(); $('pause').hidden = false; pauseBtn.hidden = true; sfx.pick();
 }
 function resumeGame() {
@@ -2588,12 +2600,12 @@ function resumeGame() {
 }
 // Restarting or leaving a run always asks first, so a stray tap never throws a run away.
 function restartRun() {
-  askConfirm('처음부터 다시 할까요?', '이번 판에서 쌓은 능력과 골드는 사라집니다.', () => { if (STG.endless) startEndless(); else startLevel(STG.g); });
+  askConfirm(L('처음부터 다시 할까요?', 'Restart this level?'), L('이번 판에서 쌓은 능력과 골드는 사라집니다.', 'The abilities and gold from this run will be lost.'), () => { if (STG.endless) startEndless(); else startLevel(STG.g); });
 }
 function quitToHome() {
   // endless has no level to lose: leaving ends the run on the current score (it counts for the ranking)
-  if (STG.endless) askConfirm('여기서 끝낼까요?', '지금 점수로 기록하고 결과 화면으로 갑니다.', () => { $('pause').hidden = true; showResults(false); });
-  else askConfirm('홈으로 나갈까요?', '이번 판은 저장되지 않고, 모은 골드도 받지 못합니다.', goHome);
+  if (STG.endless) askConfirm(L('여기서 끝낼까요?', 'End the run here?'), L('지금 점수로 기록하고 결과 화면으로 갑니다.', 'Your score is recorded and you go to the results.'), () => { $('pause').hidden = true; showResults(false); });
+  else askConfirm(L('홈으로 나갈까요?', 'Quit to home?'), L('이번 판은 저장되지 않고, 모은 골드도 받지 못합니다.', 'This run is not saved and its gold is lost.'), goHome);
 }
 let confirmYes = null;
 function askConfirm(title, text, yes) {
@@ -2606,8 +2618,9 @@ function closeConfirm(ok) {
   if (ok && f) f();
 }
 function renderOptions() {
-  for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `소리<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
-  for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `진동<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `${L('소리', 'Sound')}<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
@@ -2615,6 +2628,21 @@ function toggleOption(k) {
   writeSave(); renderOptions();
 }
 function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+// Language: fixed HTML text carries its English in data-en (and data-en-aria for labels); everything
+// built in code asks L() when it is drawn, so switching re-renders what is on screen.
+function applyLangDom() {
+  document.documentElement.lang = LANG;
+  for (const el of document.querySelectorAll('[data-en]')) { if (el.dataset.ko === undefined) el.dataset.ko = el.textContent; el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.ko; }
+  for (const el of document.querySelectorAll('[data-en-aria]')) { if (el.dataset.koAria === undefined) el.dataset.koAria = el.getAttribute('aria-label'); el.setAttribute('aria-label', LANG === 'en' ? el.dataset.enAria : el.dataset.koAria); }
+}
+function setLang(lang) {
+  LANG = lang; SAVE.settings.lang = lang; writeSave();
+  applyLangDom(); applyTheme(TH.land); // the stage name in the theme
+  renderOptions(); renderSkins(); refreshTitle();
+  if (!$('shop').hidden) renderShop();
+  if (!$('map').hidden) renderMap();
+  sfx.pick();
+}
 function renderSkins() {
   const box = $('skinList'); box.innerHTML = '';
   for (const sk of SKINS) {
@@ -2627,7 +2655,7 @@ function renderSkins() {
   }
 }
 function askReset() {
-  askConfirm('진행을 초기화할까요?', '골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', () => { resetProgress(); goHome(); });
+  askConfirm(L('진행을 초기화할까요?', 'Reset all progress?'), L('골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', 'Gold, workshop upgrades, stars and stages are all erased. This cannot be undone.'), () => { resetProgress(); goHome(); });
 }
 // Drifting neon bricks behind the home screen.
 function buildFloaters() {
@@ -2650,17 +2678,17 @@ function startLevel(g) {
   applyTheme(STG.land);
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
-  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · 보스 3마리` : TH.name, TH.accent);
+  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
 }
 function startEndless() {
   STG = endlessInfo();
   applyTheme(0);
   beginRun();
-  showBanner('ENDLESS', '보스를 잡을 때마다 레벨과 풍경이 바뀝니다', TH.accent);
+  showBanner('ENDLESS', L('보스를 잡을 때마다 레벨과 풍경이 바뀝니다', 'Every boss you beat moves you to a new level and scene'), TH.accent);
 }
 // Entering a new zone (every 5 stages): a longer banner and a light sweep.
 function zoneBanner(Z) {
-  showBanner(`ZONE ${Z.n + 1} · ${Z.title}`, `${Z.ko} · ${TH.name}`, TH.accent);
+  showBanner(`ZONE ${Z.n + 1} · ${Z.title}`, L(`${Z.ko} · ${TH.name}`, TH.name), TH.accent);
   S.banner.life = S.banner.max = 3.2;
   S.wipe = 1; S.pulse = 1; S.flash = 0.3; S.flashCol = '255,255,255';
   for (let i = 0; i < 5; i++) burst(W * (0.1 + 0.2 * i), H * 0.42, i % 2 ? TH.accent : TH.accent2, 26, 380);
@@ -3800,7 +3828,7 @@ function seasonEndsIn() {
   const now = new Date(), day = now.getUTCDay() || 7;
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + (8 - day));
   const h = Math.max(0, Math.floor((end - now) / 36e5));
-  return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${h}시간`;
+  return h >= 24 ? L(`${Math.floor(h / 24)}일 ${h % 24}시간`, `${Math.floor(h / 24)}d ${h % 24}h`) : L(`${h}시간`, `${h}h`);
 }
 const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
@@ -3858,7 +3886,7 @@ async function checkChampion() {
       const gold = Math.round(REWARD[place].gold * Math.pow(BAL.goldGrowth, SAVE.unlocked)); // inflates like level gold
       SAVE.gold += gold;
       if (REWARD[place].crown) SAVE.champion = true;
-      showTitleNote(place === 1 ? `지난주 무한 모드 1위! 챔피언 왕관과 황금 공, ${fmtGold(gold)}를 받았어요` : `지난주 무한 모드 ${place}위! ${fmtGold(gold)}를 받았어요`);
+      showTitleNote(place === 1 ? L(`지난주 무한 모드 1위! 챔피언 왕관과 황금 공, ${fmtGold(gold)}를 받았어요`, `#1 in last week's endless mode! You got the champion crown, the golden ball and ${fmtGold(gold)}`) : L(`지난주 무한 모드 ${place}위! ${fmtGold(gold)}를 받았어요`, `#${place} in last week's endless mode! You got ${fmtGold(gold)}`));
       if (REWARD[place].crown) applyTheme(TH.land);
       refreshTitle();
     }
@@ -3872,19 +3900,19 @@ let rankReturn = null;
 async function openRank(from) {
   rankReturn = from; if (from) from.hidden = true;
   $('rank').hidden = false;
-  $('rankSeason').textContent = `${seasonId()} 시즌 · 종료까지 ${seasonEndsIn()}`;
-  $('rankMine').textContent = SAVE.bestScore ? `내 최고 점수 ${SAVE.bestScore.toLocaleString()}` : '아직 기록이 없어요';
+  $('rankSeason').textContent = L(`${seasonId()} 시즌 · 종료까지 ${seasonEndsIn()}`, `Season ${seasonId()} · ends in ${seasonEndsIn()}`);
+  $('rankMine').textContent = SAVE.bestScore ? `${L('내 최고 점수', 'My best')} ${SAVE.bestScore.toLocaleString()}` : L('아직 기록이 없어요', 'No record yet');
   const list = $('rankList');
-  if (RANK.state === 'offline') { list.innerHTML = '<p class="note">랭킹은 claude.ai에서 게임을 열었을 때 함께 겨룰 수 있어요. 지금은 내 기록만 저장됩니다.</p>'; return; }
-  if (RANK.state !== 'ready') { list.innerHTML = '<p class="note">랭킹을 불러오는 중…</p>'; setTimeout(() => { if (!$('rank').hidden) openRank(from); }, 1500); return; }
-  list.innerHTML = '<p class="note">랭킹을 불러오는 중…</p>';
+  if (RANK.state === 'offline') { list.innerHTML = `<p class="note">${L('랭킹은 claude.ai에서 게임을 열었을 때 함께 겨룰 수 있어요. 지금은 내 기록만 저장됩니다.', 'Rankings work when the game is opened on claude.ai. For now only your own record is kept.')}</p>`; return; }
+  if (RANK.state !== 'ready') { list.innerHTML = `<p class="note">${L('랭킹을 불러오는 중…', 'Loading rankings…')}</p>`; setTimeout(() => { if (!$('rank').hidden) openRank(from); }, 1500); return; }
+  list.innerHTML = `<p class="note">${L('랭킹을 불러오는 중…', 'Loading rankings…')}</p>`;
   try {
     const rows = await loadBoard();
-    if (!rows.length) { list.innerHTML = '<p class="note">이번 주 첫 기록의 주인공이 되어보세요!</p>'; }
-    else list.innerHTML = rows.map((r, i) => `<div class="rrow${r.id === RANK.me ? ' me' : ''}"><b>${i + 1}</b><span>${escapeHtml(r.name || (r.id === RANK.me ? '나' : '플레이어'))}</span><em>LV ${r.level}</em><i>${Number(r.score).toLocaleString()}</i></div>`).join('');
-    if (RANK.writable === false) list.insertAdjacentHTML('beforeend', '<p class="note">보기 권한이라 기록을 올릴 수 없어요. 공유한 사람에게 참여 권한을 받으면 함께 겨룰 수 있어요.</p>');
+    if (!rows.length) { list.innerHTML = `<p class="note">${L('이번 주 첫 기록의 주인공이 되어보세요!', 'Be the first on the board this week!')}</p>`; }
+    else list.innerHTML = rows.map((r, i) => `<div class="rrow${r.id === RANK.me ? ' me' : ''}"><b>${i + 1}</b><span>${escapeHtml(r.name || (r.id === RANK.me ? L('나', 'Me') : L('플레이어', 'Player')))}</span><em>LV ${r.level}</em><i>${Number(r.score).toLocaleString()}</i></div>`).join('');
+    if (RANK.writable === false) list.insertAdjacentHTML('beforeend', `<p class="note">${L('보기 권한이라 기록을 올릴 수 없어요. 공유한 사람에게 참여 권한을 받으면 함께 겨룰 수 있어요.', 'You can view but not post scores. Ask the person who shared the game for access to compete.')}</p>`);
   } catch (e) {
-    list.innerHTML = '<p class="note">랭킹을 지금 불러올 수 없어요. 잠시 후 다시 열어주세요.</p>';
+    list.innerHTML = `<p class="note">${L('랭킹을 지금 불러올 수 없어요. 잠시 후 다시 열어주세요.', 'Rankings are unavailable right now. Try again in a moment.')}</p>`;
   }
 }
 function closeRank() { $('rank').hidden = true; if (rankReturn) rankReturn.hidden = false; }
@@ -3940,6 +3968,7 @@ $('confirmYes').onclick = () => closeConfirm(true);
 $('confirmNo').onclick = () => closeConfirm(false);
 for (const el of document.querySelectorAll('.optSound')) el.onclick = () => toggleOption('sound');
 for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggleOption('vibe');
+for (const el of document.querySelectorAll('.optLang')) el.onclick = () => setLang(LANG === 'ko' ? 'en' : 'ko');
 // Android back button (from the Expo app): close the top-most thing, pause a run, leave from home.
 window.__bmPause = pauseGame;
 window.__bmBack = () => {
@@ -3983,6 +4012,7 @@ $('claim2x').onclick = () => claim(2); // ad placeholder
 
 // ---------- boot ----------
 loadSave();
+applyLangDom();
 STG = levelInfo(nextLevelIndex());
 applyTheme(STG.land);
 newRun(); S.phase = 'title'; S.bricks = []; rebuildGrid();

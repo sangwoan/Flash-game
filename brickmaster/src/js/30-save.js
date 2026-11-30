@@ -34,6 +34,7 @@ function loadSave() {
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   muted = SAVE.settings.sound === false;
+  LANG = SAVE.settings.lang === 'en' || SAVE.settings.lang === 'ko' ? SAVE.settings.lang : /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en';
 }
 // Settings: wipe all progress (gold, upgrades, stars, stages). Sound/vibration and past ranking
 // payouts are kept, so last week's prize is not paid twice.

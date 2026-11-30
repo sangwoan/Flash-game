@@ -119,7 +119,7 @@ function showLevel() {
   curChoices = pickUpgrades(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
   const ln = $('lvlNum'); ln.textContent = S.level > 0 ? String(S.level) : 'BONUS'; ln.classList.toggle('word', !(S.level > 0));
   $('lvlKick').textContent = S.level > 0 ? 'LEVEL UP' : 'START BONUS';
-  $('lvlLeft').textContent = S.pendingLevels > 1 ? `능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}` : '능력 하나를 고르세요';
+  $('lvlLeft').textContent = S.pendingLevels > 1 ? L(`능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}`, `Pick one ability · ${S.pendingLevels} picks left`) : L('능력 하나를 고르세요', 'Pick one ability');
   renderCards();
 }
 // 다시 뽑기: a new set of cards, a limited number of times per run.
@@ -131,7 +131,7 @@ function renderCards() {
   cardsEl.innerHTML = '';
   cardsEl.classList.toggle('four', curChoices.length > 3);
   $('reroll').hidden = !(S.rerolls > 0);
-  $('reroll').innerHTML = `↻ 다시 뽑기 <b>${S.rerolls}</b>`;
+  $('reroll').innerHTML = `↻ ${L('다시 뽑기', 'Reroll')} <b>${S.rerolls}</b>`;
   for (const k of curChoices) {
     const u = UPG[k], l = S.lv[k];
     const lvl = u.max <= 6
@@ -139,10 +139,10 @@ function renderCards() {
       : `<span class="lvt">LV ${l} &gt; ${l + 1}</span>`;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card'; b.style.setProperty('--c', u.col);
-    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `숙련 Lv${ml}` : '', eh ? `강화 Lv${eh}` : ''].filter(Boolean);
+    const ml = masteryLv(k), eh = enhLv(k), tags = [ml ? `${L('숙련', 'Mastery')} Lv${ml}` : '', eh ? `${L('강화', 'Boost')} Lv${eh}` : ''].filter(Boolean);
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
-      + (tags.length ? `<span class="mst">${tags.join(' · ')} · 효과 +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
+      + (tags.length ? `<span class="mst">${tags.join(' · ')} · ${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
     b.onclick = () => pickCard(k, b);
     cardsEl.appendChild(b);
   }
@@ -208,7 +208,7 @@ function showResults(cleared = false) {
   let stars = 0, bonus = 0, first = false, note = '';
   if (STG.endless) {
     SAVE.bestTurn = Math.max(SAVE.bestTurn, reached);
-    if (S.score > SAVE.bestScore) { SAVE.bestScore = S.score; note = '내 최고 점수!'; }
+    if (S.score > SAVE.bestScore) { SAVE.bestScore = S.score; note = L('내 최고 점수!', 'New best score!'); }
     submitScore(S.score, S.world + 1, reached);
   } else if (cleared) {
     // stars: how close the bricks got to the red line (shield use caps it at 2)
@@ -220,15 +220,15 @@ function showResults(cleared = false) {
     SAVE.unlocked = Math.max(SAVE.unlocked, STG.g + 1);
     bonus = clearBonus(STG, first);
     const notes = [];
-    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`새 스테이지: ${landOf(STG.s + 1).name}`);
-    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push('무한 모드 해금!');
+    if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`${L('새 스테이지', 'New stage')}: ${landOf(STG.s + 1).name}`);
+    if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push(L('무한 모드 해금!', 'Endless mode unlocked!'));
     // milestones crossed by this clear: new cards to buy, new workshop lines, star rewards
-    for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(`새 능력 카드 해금: ${UPG[k].name} (작업실)`);
-    for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(`작업실 새 강화: ${META[k].name}`);
-    for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(`별 ${r.at}개 보상: ${r.text}`);
-    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(`특화 해금: ${sp.name} (작업실)`);
-    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push('카드 강화 해금 (작업실)');
-    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push('새 공 스킨 (설정)');
+    for (const k of Object.keys(UPG)) if (UPG[k].need && before < UPG[k].need && SAVE.unlocked >= UPG[k].need) notes.push(L(`새 능력 카드 해금: ${UPG[k].name} (작업실)`, `New ability card: ${UPG[k].name} (workshop)`));
+    for (const k of Object.keys(META)) if (META[k].need && before < META[k].need && SAVE.unlocked >= META[k].need) notes.push(L(`작업실 새 강화: ${META[k].name}`, `New workshop upgrade: ${META[k].name}`));
+    for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(L(`별 ${r.at}개 보상: ${r.text}`, `${r.at}-star reward: ${r.text}`));
+    for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(L(`특화 해금: ${sp.name} (작업실)`, `Specialisation unlocked: ${sp.name} (workshop)`));
+    if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push(L('카드 강화 해금 (작업실)', 'Card boosts unlocked (workshop)'));
+    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
     note = notes.join(' · ');
   }
   // mastery: every card held this run earns its level in points (+2 each on a clear)
@@ -238,7 +238,7 @@ function showResults(cleared = false) {
     SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
     if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
-  if (mNotes.length) note = (note ? note + ' · ' : '') + '숙련도 상승: ' + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? ` 외 ${mNotes.length - 3}개` : '');
+  if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
   runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
@@ -246,11 +246,11 @@ function showResults(cleared = false) {
   $('stars').hidden = !cleared;
   $('stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.22}s">★</i>`).join('');
   const rows = STG.endless
-    ? [['점수', S.score.toLocaleString()], ['도달 레벨', S.world + 1], ['내 최고 점수', SAVE.bestScore.toLocaleString()], ['버틴 턴', reached], ['최대 콤보', S.maxCombo], ['부순 벽돌', S.kills]]
-    : [['레벨', STG.id], ['보스', `${Math.min(S.bosses, STG.bosses)}/${STG.bosses} 격파`], ['버틴 턴', reached], ['최대 콤보', S.maxCombo], ['부순 벽돌', S.kills], ['풍경', landOf(STG.s).name]];
+    ? [[L('점수', 'Score'), S.score.toLocaleString()], [L('도달 레벨', 'Level reached'), S.world + 1], [L('내 최고 점수', 'Best score'), SAVE.bestScore.toLocaleString()], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills]]
+    : [[L('레벨', 'Level'), STG.id], [L('보스', 'Bosses'), L(`${Math.min(S.bosses, STG.bosses)}/${STG.bosses} 격파`, `${Math.min(S.bosses, STG.bosses)}/${STG.bosses} down`)], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills], [L('풍경', 'Scene'), landOf(STG.s).name]];
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${UPG[k].tag} ${S.lv[k]}</span>`).join('');
-  $('earned').textContent = `골드 +${fmtN(runGold)}` + (bonus ? ` (클리어 보너스 ${fmtN(bonus * STG.gold)}${first ? ' · 첫 클리어 2배' : ''})` : '');
+  $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
   $('overNote').textContent = note; $('overNote').hidden = !note;
   $('again').textContent = cleared && !STG.endless ? `NEXT ${levelInfo(STG.g + 1).id}` : 'RETRY';
   $('overRank').hidden = !STG.endless;
@@ -262,7 +262,7 @@ function claim(mult) {
   if ($('claimRow').hidden) return; // already claimed (double tap)
   const got = runGold * mult;
   SAVE.gold += got; writeSave(); sfx.coin();
-  $('earned').textContent = `골드 +${fmtN(got)} 받음 · 보유 ${fmtGold(SAVE.gold)}`;
+  $('earned').textContent = L(`골드 +${fmtN(got)} 받음 · 보유 ${fmtGold(SAVE.gold)}`, `Gold +${fmtN(got)} collected · ${fmtGold(SAVE.gold)} total`);
   $('claimRow').hidden = true; $('afterRow').hidden = false;
 }
 function againOrNext() {
@@ -278,21 +278,21 @@ function openShop(from) {
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
 function renderShop() {
-  $('shopGold').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('shopGold').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
   const list = $('metaList'); list.innerHTML = '';
   // specialisation: one playstyle, switched for free between runs
-  list.appendChild(shopHead('특화'));
+  list.appendChild(shopHead(L('특화', 'Specialisation')));
   const specs = document.createElement('div'); specs.className = 'specs';
   for (const [k, sp] of Object.entries(SPECS)) {
     const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
     b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : levelInfo(sp.need - 1).id + ' 클리어 시 열림'}</span>`;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : L(levelInfo(sp.need - 1).id + ' 클리어 시 열림', 'Opens after ' + levelInfo(sp.need - 1).id)}</span>`;
     b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
     specs.appendChild(b);
   }
   list.appendChild(specs);
-  list.appendChild(shopHead('영구 강화'));
-  const needText = need => `${levelInfo(need - 1).id} 클리어 시 열림`;
+  list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
+  const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
     const row = document.createElement('div'); row.className = 'meta';
@@ -312,14 +312,14 @@ function renderShop() {
     row.appendChild(btn); list.appendChild(row);
   }
   // new cards: open at a stage milestone, then bought once to join the level-up pool
-  list.appendChild(shopHead('새 능력 카드'));
+  list.appendChild(shopHead(L('새 능력 카드', 'New ability cards')));
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
     const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
     const row = document.createElement('div'); row.className = 'meta cardRow' + (open ? '' : ' lockedRow'); row.style.setProperty('--c', u.col);
     row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = owned ? '보유' : open ? fmtGold(u.price) : needText(u.need);
+    btn.textContent = owned ? L('보유', 'Owned') : open ? fmtGold(u.price) : needText(u.need);
     btn.disabled = owned || !open || SAVE.gold < u.price;
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
@@ -328,11 +328,11 @@ function renderShop() {
 }
 // Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
-  list.appendChild(shopHead('카드 강화 · 숙련도'));
+  list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
   const open = SAVE.unlocked >= ENH_NEED;
   if (!open) {
     const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">카드 강화</div><div class="md">카드마다 효과 +10%씩, 5단계까지 골드로 강화</div></div><button class="buy" type="button" disabled>${levelInfo(ENH_NEED - 1).id} 클리어 시 열림</button>`;
+    row.innerHTML = `<div><div class="mn">${L('카드 강화', 'Card boosts')}</div><div class="md">${L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold')}</div></div><button class="buy" type="button" disabled>${L(`${levelInfo(ENH_NEED - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(ENH_NEED - 1).id}`)}</button>`;
     list.appendChild(row);
   }
   const ms = document.createElement('div'); ms.className = 'mastery';
@@ -340,9 +340,9 @@ function renderShopExtras(list) {
     if (!cardOpen(k)) continue;
     const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>숙련 Lv${ml}</i>`
+    el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `다음 ${p}/${next}` : '숙련 MAX'}</small><em>효과 +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `${L('다음', 'Next')} ${p}/${next}` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
@@ -383,14 +383,14 @@ function refreshTitle() {
   $('ncZone').textContent = `ZONE ${TH.zone.n + 1} · ${TH.zone.title}`;
   $('ncName').textContent = `STAGE ${nx.s + 1} · ${TH.name}`;
   $('ncFill').style.width = (100 * done / total).toFixed(1) + '%';
-  $('nextInfo').textContent = done >= total ? `메인 캠페인 완료! 계속 도전 중 · 레벨 ${nx.id}` : `메인 캠페인 ${done} / ${total} 레벨`;
+  $('nextInfo').textContent = done >= total ? L(`메인 캠페인 완료! 계속 도전 중 · 레벨 ${nx.id}`, `Campaign complete! Still climbing · level ${nx.id}`) : L(`메인 캠페인 ${done} / ${total} 레벨`, `Campaign ${done} / ${total} levels`);
   $('nextCard').style.setProperty('--thumb', `url(${landThumb(nx.s)})`);
   $('tMap').textContent = `★ ${totalStars()} / ${total * 3}`;
-  $('tShop').textContent = `기본 화력 Lv ${SAVE.meta.power}`;
+  $('tShop').textContent = `${L('기본 화력', 'Base power')} Lv ${SAVE.meta.power}`;
   const open = SAVE.unlocked >= ENDLESS_UNLOCK;
   $('endless').disabled = !open;
-  $('tEndless').textContent = !open ? '스테이지 1을 깨면 열림' : SAVE.bestScore ? `최고 ${SAVE.bestScore.toLocaleString()}${SAVE.champion ? ' · 챔피언' : ''}` : '아직 기록 없음';
-  $('tRank').textContent = '매주 1위 보상';
+  $('tEndless').textContent = !open ? L('스테이지 1을 깨면 열림', 'Opens after stage 1') : SAVE.bestScore ? `${L('최고', 'Best')} ${SAVE.bestScore.toLocaleString()}${SAVE.champion ? L(' · 챔피언', ' · champion') : ''}` : L('아직 기록 없음', 'No record yet');
+  $('tRank').textContent = L('매주 1위 보상', 'Weekly prize for #1');
 }
 
 // ---------- stage map: one card per stage (its landscape), five level nodes each ----------
@@ -404,7 +404,7 @@ function openMap(from) {
 }
 function renderMap() {
   const list = $('mapList'); list.innerHTML = '';
-  $('mapInfo').textContent = `보유 골드 ${fmtGold(SAVE.gold)}`;
+  $('mapInfo').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
   renderStarStrip();
   // the whole main campaign (stages 1-20) is always on the map; past it, a little of what's ahead
   const lastStage = Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
@@ -413,7 +413,7 @@ function renderMap() {
     if (st % STAGES_PER_ZONE === 0) {
       const Z = zoneOf(st), hd = document.createElement('div');
       hd.className = 'zoneHead'; hd.style.cssText = `--wa:${Z.pals[0][0]};--wb:${Z.pals[0][1]}`;
-      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${Z.ko}</em>`;
+      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${LANG === 'ko' ? Z.ko : ''}</em>`; // (L is the stage here)
       list.appendChild(hd);
     }
     const sec = document.createElement('section');
@@ -435,8 +435,8 @@ function renderMap() {
   }
   const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
   applyTheme(lv.land);
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? '메인 보스' : r === 'stage' ? '스테이지 보스' : '보스'}(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`).join(' → ')}<br>`
-    + `벽돌 체력 ×${fmtMul(lv.hpMul)} · 내 화력 ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? '첫 클리어 보상' : '클리어 보상'} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`, ` (~turn ${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]})`)}`).join(' → ')}<br>`
+    + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
 }
@@ -444,13 +444,13 @@ function renderMap() {
 function renderStarStrip() {
   const t = totalStars(), next = STAR_REWARDS.find(r => t < r.at), prevAt = [...STAR_REWARDS].reverse().find(r => t >= r.at)?.at || 0;
   $('starNow').textContent = `★ ${t}`;
-  $('starNext').textContent = next ? `다음 보상 ★${next.at} · ${next.text}` : '별 보상을 모두 받았어요';
+  $('starNext').textContent = next ? `${L('다음 보상', 'Next reward')} ★${next.at} · ${next.text}` : L('별 보상을 모두 받았어요', 'All star rewards collected');
   $('starFill').style.width = next ? (100 * (t - prevAt) / (next.at - prevAt)).toFixed(1) + '%' : '100%';
 }
 function openStars() {
   const t = totalStars();
-  $('starList').innerHTML = STAR_REWARDS.map(r => `<div class="srow${t >= r.at ? ' got' : ''}"><b>★ ${r.at}</b><span>${r.text}</span><i>${t >= r.at ? '받음' : `${r.at - t}개 남음`}</i></div>`).join('');
-  $('starTotal').textContent = `지금 별 ${t}개 · 레벨을 별 3개로 깨면 별이 더 모여요`;
+  $('starList').innerHTML = STAR_REWARDS.map(r => `<div class="srow${t >= r.at ? ' got' : ''}"><b>★ ${r.at}</b><span>${r.text}</span><i>${t >= r.at ? L('받음', 'Got it') : L(`${r.at - t}개 남음`, `${r.at - t} to go`)}</i></div>`).join('');
+  $('starTotal').textContent = L(`지금 별 ${t}개 · 레벨을 별 3개로 깨면 별이 더 모여요`, `${t} stars · clear levels with 3 stars to earn more`);
   $('starsOv').hidden = false;
 }
 function closeMap() {
@@ -472,8 +472,8 @@ const canPause = () => S.phase === 'aim' || S.phase === 'fire';
 function pauseGame() {
   if (!canPause()) return;
   S.pausedFrom = S.phase; S.phase = 'paused'; S.aiming = false;
-  $('pauseInfo').textContent = STG.endless ? `무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`
-    : `LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`;
+  $('pauseInfo').textContent = STG.endless ? L(`무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`, `Endless · level ${S.world + 1} · turn ${S.turn} · score ${S.score.toLocaleString()}`)
+    : L(`LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`, `LEVEL ${STG.id} · turn ${S.turn} · POWER LV ${S.level}`);
   renderOptions(); $('pause').hidden = false; pauseBtn.hidden = true; sfx.pick();
 }
 function resumeGame() {
@@ -482,12 +482,12 @@ function resumeGame() {
 }
 // Restarting or leaving a run always asks first, so a stray tap never throws a run away.
 function restartRun() {
-  askConfirm('처음부터 다시 할까요?', '이번 판에서 쌓은 능력과 골드는 사라집니다.', () => { if (STG.endless) startEndless(); else startLevel(STG.g); });
+  askConfirm(L('처음부터 다시 할까요?', 'Restart this level?'), L('이번 판에서 쌓은 능력과 골드는 사라집니다.', 'The abilities and gold from this run will be lost.'), () => { if (STG.endless) startEndless(); else startLevel(STG.g); });
 }
 function quitToHome() {
   // endless has no level to lose: leaving ends the run on the current score (it counts for the ranking)
-  if (STG.endless) askConfirm('여기서 끝낼까요?', '지금 점수로 기록하고 결과 화면으로 갑니다.', () => { $('pause').hidden = true; showResults(false); });
-  else askConfirm('홈으로 나갈까요?', '이번 판은 저장되지 않고, 모은 골드도 받지 못합니다.', goHome);
+  if (STG.endless) askConfirm(L('여기서 끝낼까요?', 'End the run here?'), L('지금 점수로 기록하고 결과 화면으로 갑니다.', 'Your score is recorded and you go to the results.'), () => { $('pause').hidden = true; showResults(false); });
+  else askConfirm(L('홈으로 나갈까요?', 'Quit to home?'), L('이번 판은 저장되지 않고, 모은 골드도 받지 못합니다.', 'This run is not saved and its gold is lost.'), goHome);
 }
 let confirmYes = null;
 function askConfirm(title, text, yes) {
@@ -500,8 +500,9 @@ function closeConfirm(ok) {
   if (ok && f) f();
 }
 function renderOptions() {
-  for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `소리<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
-  for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `진동<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `${L('소리', 'Sound')}<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
@@ -509,6 +510,21 @@ function toggleOption(k) {
   writeSave(); renderOptions();
 }
 function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+// Language: fixed HTML text carries its English in data-en (and data-en-aria for labels); everything
+// built in code asks L() when it is drawn, so switching re-renders what is on screen.
+function applyLangDom() {
+  document.documentElement.lang = LANG;
+  for (const el of document.querySelectorAll('[data-en]')) { if (el.dataset.ko === undefined) el.dataset.ko = el.textContent; el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.ko; }
+  for (const el of document.querySelectorAll('[data-en-aria]')) { if (el.dataset.koAria === undefined) el.dataset.koAria = el.getAttribute('aria-label'); el.setAttribute('aria-label', LANG === 'en' ? el.dataset.enAria : el.dataset.koAria); }
+}
+function setLang(lang) {
+  LANG = lang; SAVE.settings.lang = lang; writeSave();
+  applyLangDom(); applyTheme(TH.land); // the stage name in the theme
+  renderOptions(); renderSkins(); refreshTitle();
+  if (!$('shop').hidden) renderShop();
+  if (!$('map').hidden) renderMap();
+  sfx.pick();
+}
 function renderSkins() {
   const box = $('skinList'); box.innerHTML = '';
   for (const sk of SKINS) {
@@ -521,7 +537,7 @@ function renderSkins() {
   }
 }
 function askReset() {
-  askConfirm('진행을 초기화할까요?', '골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', () => { resetProgress(); goHome(); });
+  askConfirm(L('진행을 초기화할까요?', 'Reset all progress?'), L('골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', 'Gold, workshop upgrades, stars and stages are all erased. This cannot be undone.'), () => { resetProgress(); goHome(); });
 }
 // Drifting neon bricks behind the home screen.
 function buildFloaters() {
@@ -544,17 +560,17 @@ function startLevel(g) {
   applyTheme(STG.land);
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
-  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · 보스 3마리` : TH.name, TH.accent);
+  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
 }
 function startEndless() {
   STG = endlessInfo();
   applyTheme(0);
   beginRun();
-  showBanner('ENDLESS', '보스를 잡을 때마다 레벨과 풍경이 바뀝니다', TH.accent);
+  showBanner('ENDLESS', L('보스를 잡을 때마다 레벨과 풍경이 바뀝니다', 'Every boss you beat moves you to a new level and scene'), TH.accent);
 }
 // Entering a new zone (every 5 stages): a longer banner and a light sweep.
 function zoneBanner(Z) {
-  showBanner(`ZONE ${Z.n + 1} · ${Z.title}`, `${Z.ko} · ${TH.name}`, TH.accent);
+  showBanner(`ZONE ${Z.n + 1} · ${Z.title}`, L(`${Z.ko} · ${TH.name}`, TH.name), TH.accent);
   S.banner.life = S.banner.max = 3.2;
   S.wipe = 1; S.pulse = 1; S.flash = 0.3; S.flashCol = '255,255,255';
   for (let i = 0; i < 5; i++) burst(W * (0.1 + 0.2 * i), H * 0.42, i % 2 ? TH.accent : TH.accent2, 26, 380);

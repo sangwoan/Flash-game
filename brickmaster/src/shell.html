@@ -294,7 +294,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   border:1px solid color-mix(in srgb,var(--hot) 60%,transparent);box-shadow:0 0 calc(var(--s)*30px) color-mix(in srgb,var(--hot) 30%,transparent);animation:pop .22s ease-out both}
 .dTitle{margin:0;font-size:calc(var(--s)*21px);color:#fff}
 .btn.danger{border-color:var(--hot)!important;color:var(--hot)!important}
-.opts{display:flex;gap:calc(var(--s)*10px)}
+.opts{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--s)*10px)}
 .toggle{min-width:calc(var(--s)*120px);padding:calc(var(--s)*10px) calc(var(--s)*14px);border-radius:calc(var(--s)*12px);cursor:pointer;font-family:var(--ko);font-size:calc(var(--s)*16px);
   background:rgba(8,10,20,.85);color:var(--dim);border:1px solid rgba(255,255,255,.18)}
 .toggle b{font-family:var(--disp);margin-left:calc(var(--s)*6px);font-size:calc(var(--s)*12px)}
@@ -304,20 +304,20 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 </style>
 
 <div id="wrap"><div id="stage">
-  <canvas id="cv" aria-label="게임 화면"></canvas>
-  <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
-  <button id="recall" class="btn" type="button" hidden>회수 ▼</button>
+  <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
+  <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
+  <button id="recall" class="btn" type="button" hidden data-en="Recall ▼">회수 ▼</button>
 
   <div id="title" class="ov">
     <div class="floaters" id="floaters" aria-hidden="true"></div>
     <div class="tTop">
       <span class="pill"><i class="coin"></i><b id="titleGold"></b></span>
       <span class="pill"><i class="pstar">★</i><b id="titleStars"></b></span>
-      <button id="titleSettings" class="iconBtn" type="button" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></button>
+      <button id="titleSettings" class="iconBtn" type="button" aria-label="설정" data-en-aria="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></button>
     </div>
     <div class="hero">
       <p class="logo"><span class="l1">BRICK</span><span class="l2">MASTER</span></p>
-      <p class="sub">벽돌깨기 × 로그라이트</p>
+      <p class="sub" data-en="BRICK BREAKER × ROGUELITE">벽돌깨기 × 로그라이트</p>
     </div>
     <div class="nextCard" id="nextCard">
       <p class="ncZone" id="ncZone"></p>
@@ -327,10 +327,10 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <button id="start" class="btn big" type="button">PLAY 1-1</button>
     </div>
     <div class="tiles">
-      <button id="titleMap" class="tile" type="button" style="--c:var(--cool)"><svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b>스테이지 맵</b><span id="tMap"></span></button>
-      <button id="titleShop" class="tile" type="button" style="--c:var(--gold)"><svg viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3"/><path d="M17.5 6.5L7 17"/><path d="M4 20l3-3"/><circle cx="6" cy="6" r="2.6"/><path d="M13 15l5 5"/></svg><b>작업실</b><span id="tShop"></span></button>
-      <button id="endless" class="tile" type="button" style="--c:var(--hot)"><svg viewBox="0 0 24 24"><path d="M6.5 8.5c-2.5 0-4 1.6-4 3.5s1.5 3.5 4 3.5c3.5 0 7.5-7 11-7 2.5 0 4 1.6 4 3.5s-1.5 3.5-4 3.5c-3.5 0-7.5-7-11-7z"/></svg><b>무한 모드</b><span id="tEndless"></span></button>
-      <button id="titleRank" class="tile" type="button" style="--c:#b98cff"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7l-1-3h-5z"/></svg><b>주간 랭킹</b><span id="tRank"></span></button>
+      <button id="titleMap" class="tile" type="button" style="--c:var(--cool)"><svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b data-en="Stage map">스테이지 맵</b><span id="tMap"></span></button>
+      <button id="titleShop" class="tile" type="button" style="--c:var(--gold)"><svg viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3"/><path d="M17.5 6.5L7 17"/><path d="M4 20l3-3"/><circle cx="6" cy="6" r="2.6"/><path d="M13 15l5 5"/></svg><b data-en="Workshop">작업실</b><span id="tShop"></span></button>
+      <button id="endless" class="tile" type="button" style="--c:var(--hot)"><svg viewBox="0 0 24 24"><path d="M6.5 8.5c-2.5 0-4 1.6-4 3.5s1.5 3.5 4 3.5c3.5 0 7.5-7 11-7 2.5 0 4 1.6 4 3.5s-1.5 3.5-4 3.5c-3.5 0-7.5-7-11-7z"/></svg><b data-en="Endless">무한 모드</b><span id="tEndless"></span></button>
+      <button id="titleRank" class="tile" type="button" style="--c:#b98cff"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7l-1-3h-5z"/></svg><b data-en="Weekly ranking">주간 랭킹</b><span id="tRank"></span></button>
     </div>
     <p class="newNote" id="titleNote" hidden></p>
   </div>
@@ -339,16 +339,16 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <div class="aura" aria-hidden="true"><i></i><i></i></div>
     <p class="lvlKick" id="lvlKick">LEVEL UP</p>
     <p class="lvlNum" id="lvlNum"></p>
-    <p class="note" id="lvlLeft">능력 하나를 고르세요</p>
+    <p class="note" id="lvlLeft" data-en="Pick one ability">능력 하나를 고르세요</p>
     <div id="cards"></div>
-    <button id="reroll" class="btn ko" type="button" hidden>다시 뽑기</button>
+    <button id="reroll" class="btn ko" type="button" hidden data-en="Reroll">다시 뽑기</button>
   </div>
 
   <div id="shieldOffer" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/></svg>
-    <div><b>위기! 방어막 1회</b><span>빨간 선에 닿는 벽돌 하나를 막아 줍니다 · 한 판에 한 번</span></div>
-    <button id="shieldTake" class="btn ko ad" type="button">받기</button>
-    <button id="shieldSkip" class="btn" type="button" aria-label="닫기">✕</button>
+    <div><b data-en="Danger! One shield">위기! 방어막 1회</b><span data-en="Stops one brick at the red line · once per run">빨간 선에 닿는 벽돌 하나를 막아 줍니다 · 한 판에 한 번</span></div>
+    <button id="shieldTake" class="btn ko ad" type="button" data-en="Take">받기</button>
+    <button id="shieldSkip" class="btn" type="button" aria-label="닫기" data-en-aria="Close">✕</button>
     <i class="bar"></i>
   </div>
 
@@ -360,15 +360,15 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <p class="gold" id="earned"></p>
     <p class="newNote" id="overNote" hidden></p>
     <div class="row" id="claimRow">
-      <button id="claim2x" class="btn ko ad" type="button">2배로 받기</button>
-      <button id="claim" class="btn ko" type="button">받기</button>
+      <button id="claim2x" class="btn ko ad" type="button" data-en="Take ×2">2배로 받기</button>
+      <button id="claim" class="btn ko" type="button" data-en="Take">받기</button>
     </div>
     <div class="row" id="afterRow" hidden>
       <button id="again" class="btn big" type="button">RETRY</button>
-      <button id="overMap" class="btn ko" type="button">맵</button>
-      <button id="overRank" class="btn ko" type="button" hidden>랭킹</button>
-      <button id="overShop" class="btn ko" type="button">작업실</button>
-      <button id="overHome" class="btn ko" type="button">홈</button>
+      <button id="overMap" class="btn ko" type="button" data-en="Map">맵</button>
+      <button id="overRank" class="btn ko" type="button" hidden data-en="Ranking">랭킹</button>
+      <button id="overShop" class="btn ko" type="button" data-en="Workshop">작업실</button>
+      <button id="overHome" class="btn ko" type="button" data-en="Home">홈</button>
     </div>
   </div>
 
@@ -376,34 +376,34 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>STAR REWARDS</h2>
     <p class="note" id="starTotal"></p>
     <div id="starList"></div>
-    <button id="starsClose" class="btn ko" type="button">닫기</button>
+    <button id="starsClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="pause" class="ov" hidden>
     <h2>PAUSED</h2>
     <p class="note" id="pauseInfo"></p>
-    <button id="resume" class="btn big" type="button">계속하기</button>
+    <button id="resume" class="btn big" type="button" data-en="Resume">계속하기</button>
     <div class="row">
-      <button id="restart" class="btn ko" type="button">다시 시작</button>
-      <button id="pauseHome" class="btn ko" type="button">홈으로</button>
+      <button id="restart" class="btn ko" type="button" data-en="Restart">다시 시작</button>
+      <button id="pauseHome" class="btn ko" type="button" data-en="Home">홈으로</button>
     </div>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
   </div>
 
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
-    <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
-    <p class="shopHead">공 스킨</p>
+    <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optLang" type="button"></button></div>
+    <p class="shopHead" data-en="Ball skins">공 스킨</p>
     <div id="skinList"></div>
-    <button id="resetSave" class="btn ko danger" type="button">진행 초기화</button>
-    <button id="settingsClose" class="btn ko" type="button">닫기</button>
+    <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
+    <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="confirm" class="ov" hidden>
     <div class="dialog">
       <p class="dTitle" id="confirmTitle"></p>
       <p class="note" id="confirmText"></p>
-      <div class="row"><button id="confirmNo" class="btn ko" type="button">취소</button><button id="confirmYes" class="btn ko danger" type="button">확인</button></div>
+      <div class="row"><button id="confirmNo" class="btn ko" type="button" data-en="Cancel">취소</button><button id="confirmYes" class="btn ko danger" type="button" data-en="OK">확인</button></div>
     </div>
   </div>
 
@@ -411,12 +411,12 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>WEEKLY RANKING</h2>
     <p class="note" id="rankSeason"></p>
     <div class="prize">
-      <div><b>1위</b><span>챔피언 왕관 · 황금 공 · 1000G</span></div>
-      <div><b>2~3위</b><span>300G</span></div>
+      <div><b data-en="#1">1위</b><span data-en="Champion crown · golden ball · 1000G">챔피언 왕관 · 황금 공 · 1000G</span></div>
+      <div><b data-en="#2–3">2~3위</b><span>300G</span></div>
     </div>
     <div id="rankList"></div>
     <p class="gold" id="rankMine"></p>
-    <button id="rankClose" class="btn ko" type="button">닫기</button>
+    <button id="rankClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 
   <div id="map" class="ov" hidden>
@@ -428,7 +428,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <p class="note" id="mapSelInfo"></p>
       <div class="row">
         <button id="mapPlay" class="btn big" type="button">PLAY</button>
-        <button id="mapClose" class="btn ko" type="button">닫기</button>
+        <button id="mapClose" class="btn ko" type="button" data-en="Close">닫기</button>
       </div>
     </div>
   </div>
@@ -437,7 +437,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>WORKSHOP</h2>
     <p class="gold" id="shopGold"></p>
     <div id="metaList"></div>
-    <button id="shopClose" class="btn ko" type="button">닫기</button>
+    <button id="shopClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
 </div></div>
 

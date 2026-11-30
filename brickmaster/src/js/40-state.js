@@ -121,10 +121,10 @@ function bossEntrance(rank) {
   if (S.pendingLevels > 0) { S.pendingEntrance = rank; return; }
   sfx.boss();
   if (rank === 'boss') {
-    showBanner('BOSS', STG.endless ? `레벨 ${S.world + 1} 보스 등장` : S.bossIdx > 1 ? '두 번째 보스 등장' : '보스 등장', TH.css.hot);
+    showBanner('BOSS', STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming'), TH.css.hot);
     return;
   }
-  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? '스테이지 보스 등장' : '메인 보스 등장', TH.css.hot);
+  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming'), TH.css.hot);
   S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
   S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
   setTimeout(() => sfx.boss(), 260);

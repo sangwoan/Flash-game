@@ -166,11 +166,11 @@ function kill(br) {
     S.flash = 0.6; S.flashCol = '255,255,255';
     addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
     if (big) mainBossDown(br);
-    if (S.cleared) showBanner('LEVEL CLEAR', `레벨 ${STG.id} 돌파!`, TH.css.gold);
-    else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, '보스 격파!', TH.css.gold);
+    if (S.cleared) showBanner('LEVEL CLEAR', L(`레벨 ${STG.id} 돌파!`, `Level ${STG.id} cleared!`), TH.css.gold);
+    else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, L('보스 격파!', 'Boss defeated!'), TH.css.gold);
     else {
       const next = nextBossRank(), left = S.nextBossTurn - S.turn;
-      showBanner('BOSS DOWN', `${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, TH.css.gold);
+      showBanner('BOSS DOWN', L(`${next === 'main' ? '메인 보스' : next === 'stage' ? '스테이지 보스' : '다음 보스'}까지 ${left}턴`, `${next === 'main' ? 'Main boss' : next === 'stage' ? 'Stage boss' : 'Next boss'} in ${left} turns`), TH.css.gold);
     }
     sfx.clear();
   } else {

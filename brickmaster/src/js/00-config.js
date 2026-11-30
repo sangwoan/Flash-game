@@ -6,6 +6,10 @@ const LY = 716;               // launcher line
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// Language (v3.2): Korean or English, chosen in settings (SAVE.settings.lang); until then the phone's
+// language decides. L('한국어', 'English') gives the text in use.
+let LANG = 'ko';
+const L = (ko, en) => LANG === 'en' ? en : ko;
 // Big numbers: 999, 1.23K, 45.6M, 7.89B, 1.2T, then aa, ab, ac ... (each step x1000).
 // Cut (not rounded) to 3 significant digits, so a balance never reads higher than it is.
 const BIG = ['', 'K', 'M', 'B', 'T'];
