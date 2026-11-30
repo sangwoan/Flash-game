@@ -100,9 +100,11 @@ rankInit();
 function previewFromHash() { const m = location.hash.match(/^#land-(\d+)$/); if (m && S.phase === 'title') applyTheme(+m[1]); }
 addEventListener('hashchange', previewFromHash);
 previewFromHash();
-let last = performance.now();
+let last = performance.now(), slowFor = 0, frameEma = 1 / 60;
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.033, raw); last = now;
+  // a phone that cannot keep up for 2 s gets the lighter backdrop for the rest of the session
+  if (!document.hidden && raw < 0.5) { frameEma += (raw - frameEma) * 0.1; slowFor = frameEma > 0.026 ? slowFor + raw : 0; if (slowFor > 2) bgLite = true; }
   update(dt); draw(now);
   const showPause = canPause(); // the pause button only shows while a run can be paused
   if (pauseBtn.hidden === showPause) pauseBtn.hidden = !showPause;

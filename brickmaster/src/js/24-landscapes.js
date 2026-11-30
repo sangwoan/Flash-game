@@ -44,7 +44,7 @@ function neonDot(g, x, y, r, col, a = 1) {
 // Silhouette (to hide what is behind) and top edge (to glow) for one ridge layer.
 function ridgePaths(L) {
   const base = L.b * H, amp = (L.a || 0) * H, r = seeded(L.p * 97 + 13);
-  const fill = new Path2D(), edge = new Path2D(), tips = [];
+  const fill = new Path2D(), edge = new Path2D(), tips = [], strata = new Path2D();
   const line = pts => {
     pts.forEach(([x, y], i) => i ? edge.lineTo(x, y) : edge.moveTo(x, y));
     fill.moveTo(0, H); pts.forEach(([x, y]) => fill.lineTo(x, y)); fill.lineTo(W, H); fill.closePath();
@@ -67,7 +67,7 @@ function ridgePaths(L) {
     const pts = [[0, base]]; let x = 0;
     while (x < W) { const w = 40 + r() * 70, top = base - amp * (0.3 + r() * 0.7); pts.push([x, base], [x + 8, top], [x + w - 8, top], [x + w, base]); x += w; }
     line(pts);
-    for (let y = base - amp * 0.5; y < H; y += 14) { edge.moveTo(0, y); edge.lineTo(W, y); } // strata
+    for (let y = base - amp * 0.5; y < H; y += 14) { strata.moveTo(0, y); strata.lineTo(W, y); } // strata, drawn inside the rock
   } else if (L.k === 'pillars') {
     for (let i = 0; i < L.f; i++) {
       const x = (i + 0.5 + (r() - 0.5) * 0.6) / L.f * W, w = (14 + r() * 22) * (L.w || 1), h = amp * (0.55 + r() * 0.45);
@@ -105,7 +105,7 @@ function ridgePaths(L) {
     }
     fill.rect(0, base, W, H - base);
   }
-  return { fill, edge, tips };
+  return { fill, edge, tips, strata };
 }
 
 function treePath(kind, x, y, s) {
@@ -143,30 +143,14 @@ function extraPaint(g, e, pal) {
 function neonStatic(g, R, pal) {
   const stops = R.layers || [], n = Math.max(1, stops.length - 1);
   const colOf = i => lerpHex(pal[0], pal[1], Math.min(1, i / n));
-  if (R.stars) { const r = seeded(3); for (let i = 0; i < R.stars; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`; g.fillRect(r() * W, r() * H * 0.6, 1.3, 1.3); } }
-  if (R.milky) { const r = seeded(11); for (let i = 0; i < 160; i++) { const t = r(); g.fillStyle = `rgba(200,210,255,${0.15 + r() * 0.35})`; g.fillRect(W * t + (r() - 0.5) * 50, H * (0.45 - t * 0.35) + (r() - 0.5) * 40, 1.2, 1.2); } }
-  if (R.sun) {
-    // a striped neon sun
-    const x = R.sun.x * W, y = R.sun.y * H, rad = Math.max(30, R.sun.r * 2.2);
-    neonDot(g, x, y, rad * 0.9, pal[1], 0.35);
-    g.save(); g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.clip();
-    const gr = g.createLinearGradient(0, y - rad, 0, y + rad); gr.addColorStop(0, pal[1]); gr.addColorStop(1, pal[0]);
-    g.globalAlpha = 0.55; g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.globalAlpha = 1;
-    g.fillStyle = SHADE; for (let k = 0; k < 6; k++) g.fillRect(x - rad, y + rad * (0.05 + k * 0.16), rad * 2, 2 + k * 1.3);
-    g.restore();
-    const C = new Path2D(); C.arc(x, y, rad, 0, Math.PI * 2); neonStroke(g, C, pal[1], 1.4);
-  }
-  if (R.moon) {
-    const m = R.moon, x = m.x * W, y = m.y * H, C = new Path2D();
-    C.arc(x, y, m.r, Math.PI * 0.35, Math.PI * 1.65); C.arc(x + m.r * 0.45, y - m.r * 0.2, m.r * 0.95, Math.PI * 1.55, Math.PI * 0.45, true);
-    neonStroke(g, C, '#f6f3e6', 1.4); neonDot(g, x, y, m.r, '#9fb4ff', 0.25);
-  }
+  // stars, the Milky Way, sun and moon are painted by the scene (sceneSky / sceneHero)
   const drawLayer = (L, i) => {
     const P = ridgePaths(L), col = colOf(i);
     g.fillStyle = SHADE; g.fill(P.fill);
     neonStroke(g, P.edge, col, L.k === 'mesa' || L.k === 'terraces' || L.k === 'rows' ? 1.1 : 1.7);
+    if (L.k === 'mesa') { g.save(); g.clip(P.fill); g.globalAlpha = 0.45; neonStroke(g, P.strata, col, 0.8); g.restore(); }
     for (const [x, y] of P.tips) neonDot(g, x, y, 2.2, '#ffffff', 0.9);
-    if (L.k === 'field') { const r = seeded(L.p * 5 + 1); for (let k = 0; k < 120; k++) neonDot(g, r() * W, L.b * H + Math.pow(r(), 0.7) * (H - L.b * H), 1.2, col, 0.7); }
+    if (L.k === 'field') { const r = seeded((L.p || i + 1) * 5 + 1); /* field layers had no p: the NaN dots threw every frame */ for (let k = 0; k < 120; k++) neonDot(g, r() * W, L.b * H + Math.pow(r(), 0.7) * (H - L.b * H), 1.2, col, 0.7); }
   };
   const drawTrees = front => { for (const T of R.trees || []) if (!!T.front === front) for (const [x, y, s] of T.items) { const P = treePath(T.k, x * W, y * H, s); g.fillStyle = SHADE; g.fill(P); neonStroke(g, P, T.k === 'blossom' ? '#ff7ad9' : T.k === 'maple' ? '#ff8a3d' : pal[0], 1.2); } };
   stops.forEach((L, i) => { if (!L.front) drawLayer(L, i); });
@@ -214,6 +198,259 @@ function neonAnim(g, R, pal, now, e) {
     else { x = wrapN(i * 97 + Math.sin(now / 2600 + i) * 18, W); y = wrapN(H * 0.1 + i * 53 - now * 0.01 * (1 + i % 3), H * 0.85); }
     g.globalAlpha = Math.max(0, 0.35 + 0.45 * Math.sin(now / 500 + i * 1.7));
     g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+// ---------- scene (v3.0): sky, a hero light, solid silhouettes, then the neon edges ----------
+// Order on screen: sceneSky (cached) -> sceneHero (moving sun, aurora, rays) -> sceneShapes (cached,
+// opaque silhouettes that hide the hero behind ridges) -> sceneFront (floor grid, reflections, mist)
+// -> the neon edge art (neonStatic, cached) -> neonAnim particles -> the zone light show.
+const toRgb = c => { if (c[0] === '#') { const n = parseInt(c.slice(1, 7), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } const m = c.match(/[\d.]+/g) || [255, 255, 255]; return [+m[0], +m[1], +m[2]]; };
+const rgba = (c, a) => { const [r, g, b] = toRgb(c); return `rgba(${r},${g},${b},${a})`; };
+const mixC = (a, b, k) => { const A = toRgb(a), B = toRgb(b); return `rgb(${A.map((v, i) => Math.round(v * (1 - k) + B[i] * k)).join(',')})`; };
+const hashStr = t => { let h = 7; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 100003; return h; };
+const NIGHT = '#04050a';
+function horizonY(R) {
+  if (R.water) return R.water.y * H;
+  let b = 1; for (const L of R.layers || []) if (!L.front) b = Math.min(b, L.k === 'cliffs' ? L.b : L.b - (L.a || 0) * 0.4);
+  return clamp(b, 0.42, 0.72) * H;
+}
+// The scene's centrepiece: a sun for dawn and inferno, the moon or light rays for the sea, aurora
+// curtains, a ringed planet for the cosmos. A recipe can pick its own with `hero`.
+function heroOf(R, Z) {
+  if (R.hero) return R.hero;
+  if (Z.key === 'cosmos') return 'planet';
+  if (Z.key === 'aurora') return 'aurora';
+  if (R.moon) return 'moon';
+  if (Z.key === 'blue') return R.water ? 'moon' : 'rays';
+  return 'sun';
+}
+function sceneSky(g, R, pal, Z) {
+  const hy = horizonY(R), k = hy / H, night = !!R.dark || Z.key === 'cosmos' || Z.key === 'aurora';
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, NIGHT);
+  gr.addColorStop(Math.max(0.02, k - 0.4), mixC(NIGHT, pal[0], 0.05));
+  gr.addColorStop(Math.max(0.03, k - 0.03), mixC(NIGHT, pal[1], 0.2));
+  gr.addColorStop(Math.min(0.99, k + 0.12), mixC(NIGHT, pal[0], 0.07));
+  gr.addColorStop(1, NIGHT);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const r = seeded(hashStr(R.key) + 3);
+  if (Z.key === 'cosmos') { // soft nebula clouds
+    g.save(); g.globalCompositeOperation = 'lighter';
+    [[0.22, 0.16, 170, pal[0]], [0.72, 0.36, 220, pal[1]], [0.5, 0.06, 140, '#9b4dff']].forEach(([x, y, rad, c]) => {
+      const ng = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, rad); ng.addColorStop(0, rgba(c, 0.17)); ng.addColorStop(0.55, rgba(c, 0.05)); ng.addColorStop(1, rgba(c, 0));
+      g.fillStyle = ng; g.fillRect(x * W - rad, y * H - rad, rad * 2, rad * 2);
+    });
+    g.restore();
+  }
+  if (R.milky || Z.key === 'cosmos') { // the Milky Way: a tilted haze full of fine stars
+    g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W * 0.5, hy * 0.5); g.rotate(-0.55);
+    const mg = g.createLinearGradient(0, -70, 0, 70); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.5, rgba(pal[0], 0.12)); mg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = mg; g.fillRect(-W, -70, W * 2, 140);
+    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(222,228,255,${0.1 + r() * 0.35})`; g.fillRect((r() - 0.5) * W * 1.9, (r() + r() + r() - 1.5) * 44, 1, 1); }
+    g.restore();
+  }
+  const n = (R.stars || 0) + (night ? 110 : 55);
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * hy * 0.97, b = r(), a = (0.1 + 0.6 * b * b) * (night ? 1 : 0.6), z = b > 0.9 ? 1.6 : 1;
+    g.fillStyle = `rgba(236,240,255,${a})`; g.fillRect(x, y, z, z);
+    if (b > 0.975) { g.fillStyle = `rgba(236,240,255,${a * 0.45})`; g.fillRect(x - 3, y + z / 2 - 0.4, 6 + z, 0.8); g.fillRect(x + z / 2 - 0.4, y - 3, 0.8, 6 + z); }
+  }
+  // the horizon glows in the stage's colours
+  g.save(); g.globalCompositeOperation = 'lighter'; g.translate((R.sun ? R.sun.x : 0.5) * W, hy); g.scale(1.6, 0.42);
+  const hg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.5); hg.addColorStop(0, rgba(pal[1], 0.34)); hg.addColorStop(0.45, rgba(pal[0], 0.1)); hg.addColorStop(1, rgba(pal[0], 0));
+  g.fillStyle = hg; g.beginPath(); g.arc(0, 0, W * 0.5, 0, Math.PI * 2); g.fill(); g.restore();
+  const hero = heroOf(R, Z);
+  if (hero === 'moon') skyMoon(g, R, Z);
+  else if (hero === 'planet') skyPlanet(g, pal, R);
+  if (R.water && R.water.mirror) { // a sky mirror (Uyuni): the sky repeats upside down in the water
+    const wy = R.water.y * H; g.save(); g.beginPath(); g.rect(0, wy, W, H - wy); g.clip();
+    g.translate(0, wy * 2); g.scale(1, -1); g.globalAlpha = 0.7; g.drawImage(g.canvas, 0, 0, g.canvas.width, g.canvas.height, 0, 0, W, H); g.restore();
+  }
+}
+function skyMoon(g, R, Z) {
+  const m = R.moon, h = hashStr(R.key), x = (m ? m.x : 0.22 + (h % 56) / 100) * W, y = (m ? m.y : 0.16 + (h % 7) / 100) * H, rad = 34;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const hg = g.createRadialGradient(x, y, rad * 0.8, x, y, rad * 3.4); hg.addColorStop(0, 'rgba(190,210,255,.24)'); hg.addColorStop(1, 'rgba(190,210,255,0)');
+  g.fillStyle = hg; g.fillRect(x - rad * 3.4, y - rad * 3.4, rad * 6.8, rad * 6.8); g.restore();
+  g.save(); g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.clip();
+  const fg = g.createRadialGradient(x - rad * 0.35, y - rad * 0.35, rad * 0.1, x, y, rad * 1.05);
+  fg.addColorStop(0, '#f6f3e8'); fg.addColorStop(1, '#8f9cc4'); g.globalAlpha = 0.8; g.fillStyle = fg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  const r = seeded(17); g.fillStyle = 'rgba(64,74,108,.3)';
+  for (let i = 0; i < 8; i++) { const a = r() * 6.28, d = r() * rad * 0.75, cr = 2 + r() * 6.5; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, cr, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 0.55; g.fillStyle = NIGHT; g.beginPath(); g.arc(x + rad * 0.55, y - rad * 0.12, rad, 0, Math.PI * 2); g.fill(); // a soft terminator
+  g.restore();
+  const C = new Path2D(); C.arc(x, y, rad, 0, Math.PI * 2); neonStroke(g, C, '#f6f3e6', 0.9);
+}
+function skyPlanet(g, pal, R) {
+  const h = hashStr(R.key), x = W * (0.24 + (h % 53) / 100), y = H * (0.14 + (h % 9) / 100), rad = 40 + h % 12, tilt = -0.2 - (h % 5) * 0.06;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const hg = g.createRadialGradient(x, y, rad * 0.9, x, y, rad * 3); hg.addColorStop(0, rgba(pal[0], 0.22)); hg.addColorStop(1, rgba(pal[0], 0));
+  g.fillStyle = hg; g.fillRect(x - rad * 3, y - rad * 3, rad * 6, rad * 6); g.restore();
+  const ring = (from, to, a) => { g.save(); g.translate(x, y); g.rotate(tilt); g.lineCap = 'round';
+    for (const [rx, ry, w, k] of [[rad * 1.95, rad * 0.5, 2.4, 1], [rad * 1.7, rad * 0.43, 1.2, 0.6]]) { g.strokeStyle = rgba(pal[1], a * k); g.lineWidth = w; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, from, to); g.stroke(); }
+    g.restore(); };
+  ring(Math.PI, Math.PI * 2, 0.55); // the half behind the planet
+  g.save(); g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.clip();
+  const fg = g.createRadialGradient(x - rad * 0.45, y - rad * 0.45, rad * 0.1, x, y, rad * 1.1);
+  fg.addColorStop(0, mixC(pal[0], '#ffffff', 0.45)); fg.addColorStop(0.6, mixC(pal[0], NIGHT, 0.35)); fg.addColorStop(1, NIGHT);
+  g.globalAlpha = 0.88; g.fillStyle = fg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  g.translate(x, y); g.rotate(tilt); g.globalAlpha = 0.16; g.fillStyle = '#ffffff';
+  for (const [yy, hh] of [[-22, 5], [-8, 3], [6, 7], [20, 3]]) g.fillRect(-rad, yy, rad * 2, hh); // cloud bands
+  g.restore();
+  ring(0, Math.PI, 0.85); // the half in front
+}
+// The sun rests on the horizon, or rises from behind the farthest ridge when the land is tall.
+function sunY(R, hy, rad) {
+  const far = (R.layers || []).find(L => !L.front);
+  const ridge = far ? (far.k === 'cliffs' ? far.top : far.b - (far.a || 0) * 0.6) * H : hy;
+  return Math.min(hy - rad * 0.28, ridge + rad * 0.45, H * 0.6);
+}
+// Moving centrepieces, drawn every frame between the sky and the silhouettes. The soft glow parts
+// (aurora, light rays) go through a low-resolution canvas refreshed ~15 times a second; the sun's
+// disk is a small sprite redrawn only when its slits have moved.
+let sunCv = null, sunKey = '';
+function sunSprite(rad, top, bot, phase) {
+  const s = Math.ceil(rad * 2 + 4), d = 2, step = Math.floor(phase * 48), key = `${rad}|${top}|${bot}|${step}`;
+  if (!sunCv) sunCv = document.createElement('canvas');
+  if (key === sunKey) return sunCv;
+  sunKey = key; phase = step / 48;
+  if (sunCv.width !== s * d) { sunCv.width = s * d; sunCv.height = s * d; }
+  const g = sunCv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, s, s);
+  const c = s / 2, fg = g.createLinearGradient(0, c - rad, 0, c + rad); fg.addColorStop(0, top); fg.addColorStop(1, bot);
+  g.fillStyle = fg; g.beginPath(); g.arc(c, c, rad, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = 'destination-out'; // the slits: thin at the middle, wider toward the bottom, drifting down
+  for (let i = -1; i < 8; i++) { const t = (i + phase) / 8; if (t < 0) continue; const yy = c + rad * (0.02 + t * 0.98), th = 0.8 + t * rad * 0.13; g.fillRect(0, yy - th / 2, s, th); }
+  g.globalCompositeOperation = 'source-over';
+  return sunCv;
+}
+function sunOf(R, Z, pal, hy) {
+  const big = Z.key === 'inferno', rad = big ? 86 : 70;
+  return { rad, x: (R.sun ? R.sun.x : 0.5) * W, y: sunY(R, hy, rad), top: big ? '#ffe36b' : mixC(pal[1], '#ffe066', 0.6), bot: big ? pal[0] : pal[1] };
+}
+// Soft light: aurora curtains or light rays (lighter blend into whatever g is).
+function heroGlow(g, R, pal, Z, now, E = 0) {
+  const hero = heroOf(R, Z);
+  if (hero === 'aurora') {
+    [pal[0], pal[1], '#39ff88'].forEach((c, k) => {
+      const base = H * (0.08 + k * 0.07), len = 120 + k * 34, ag = g.createLinearGradient(0, 0, 0, len);
+      ag.addColorStop(0, rgba(c, 0)); ag.addColorStop(0.22, rgba(c, 0.55)); ag.addColorStop(1, rgba(c, 0)); g.fillStyle = ag;
+      for (let x = 0; x < W; x += bgLite ? 14 : 7) {
+        const y = base + Math.sin(x * 0.011 + now / 3400 + k * 1.9) * 26 + Math.sin(x * 0.027 - now / 2300 + k) * 9;
+        const a = (0.13 + 0.12 * Math.sin(x * 0.034 + now / 1400 + k * 2.2)) * (1 + 0.8 * E); if (a <= 0.01) continue;
+        g.globalAlpha = Math.min(0.6, a); g.translate(x, y); g.fillRect(0, 0, bgLite ? 14.5 : 7.5, len); g.translate(-x, -y);
+      }
+    });
+  } else if (hero === 'rays' || (hero === 'moon' && Z.key === 'blue')) {
+    const k = hero === 'rays' ? 1 : 0.45;
+    for (let i = 0; i < 5; i++) {
+      const x0 = W * (0.1 + i * 0.2) + Math.sin(now / 4200 + i * 1.7) * 18, an = Math.PI / 2 + 0.2 + Math.sin(now / 5600 + i) * 0.05, len = H * 0.8, w = 0.05 + (i % 2) * 0.035;
+      const rg = g.createLinearGradient(x0, 0, x0 + Math.cos(an) * len, Math.sin(an) * len);
+      rg.addColorStop(0, rgba(i % 2 ? pal[0] : '#c8f6ff', 0.15 * k)); rg.addColorStop(1, rgba(pal[0], 0));
+      g.globalAlpha = 1; g.fillStyle = rg; g.beginPath(); g.moveTo(x0 - 7, -10); g.lineTo(x0 + Math.cos(an - w) * len, Math.sin(an - w) * len); g.lineTo(x0 + Math.cos(an + w) * len, Math.sin(an + w) * len); g.lineTo(x0 + 7, -10); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
+// The sun: halo sprite and the slit disk.
+function heroSun(g, R, pal, Z, now, E = 0) {
+  if (heroOf(R, Z) !== 'sun') return;
+  const sn = sunOf(R, Z, pal, horizonY(R)), hr = sn.rad * 2.7;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.42 + 0.2 * E; g.drawImage(glow(sn.bot), sn.x - hr, sn.y - hr, hr * 2, hr * 2); g.restore();
+  const sp = sunSprite(sn.rad, sn.top, sn.bot, (now / 2800) % 1), sz = sp.width / 2;
+  g.save(); g.globalAlpha = 0.78; g.drawImage(sp, sn.x - sz / 2, sn.y - sz / 2, sz, sz); g.restore();
+}
+// A shooting star every few seconds across the upper sky (drawn every frame, it is fast).
+function shootingStar(g, R, now) {
+  const per = 6800, t = (now % per) / per; if (t >= 0.13) return;
+  const hy = horizonY(R), r = seeded(Math.floor(now / per) * 31 + hashStr(R.key)), q = t / 0.13, x0 = W * (0.08 + r() * 0.55), y0 = hy * (0.05 + r() * 0.3), dx = 230, dy = 95;
+  const x = x0 + dx * q, y = y0 + dy * q, tl = 70, ux = dx / Math.hypot(dx, dy), uy = dy / Math.hypot(dx, dy);
+  const sg = g.createLinearGradient(x, y, x - ux * tl, y - uy * tl); sg.addColorStop(0, 'rgba(255,255,255,.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.sin(Math.PI * q); g.strokeStyle = sg; g.lineWidth = 1.4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x - ux * tl, y - uy * tl); g.stroke(); g.restore();
+}
+function sceneHero(g, R, pal, Z, now, E = 0) { // everything at once (thumbnails)
+  g.save(); g.globalCompositeOperation = 'lighter'; heroGlow(g, R, pal, Z, now, E); g.restore();
+  heroSun(g, R, pal, Z, now, E); shootingStar(g, R, now);
+}
+// In play the slow parts (sky, aurora/rays, sun, silhouettes, the edges at rest) are composed into
+// one canvas, so a quiet frame costs one full-screen image; the light line work (sceneFront) is per
+// frame, and combos add the crisp edges and glow on top (drawBackdrop).
+const BACK_EDGE = 0.3;
+let backCv = null, backAt = -1e9, backKey = '', backE = 0;
+// Slow phones: when frames stay slow, the moving sky updates 4 times a second with half the aurora strips.
+let bgLite = false;
+function drawSceneBack(g, R, pal, Z, key, now, E) {
+  // the composed canvas matches the screen's pixels, so drawing it is a straight copy
+  const res = scale * dpr, cw = Math.round(W * res), ch = Math.round(H * res);
+  if (!backCv) backCv = document.createElement('canvas');
+  if (backCv.width !== cw || backCv.height !== ch) { backCv.width = cw; backCv.height = ch; backKey = ''; }
+  const hero = heroOf(R, Z), moving = hero === 'sun' || hero === 'aurora' || hero === 'rays' || (hero === 'moon' && Z.key === 'blue');
+  // a still sky (moon, planet) is composed once; a moving one about 10 times a second
+  if (key !== backKey || now < backAt || (moving && (now - backAt > (bgLite ? 250 : 100) || Math.abs(E - backE) > 0.08))) {
+    const b = backCv.getContext('2d'); b.setTransform(cw / W, 0, 0, ch / H, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
+    b.drawImage(cachedLayer(key + ':sky', c => sceneSky(c, R, pal, Z), 1), 0, 0, W, H);
+    b.save(); b.globalCompositeOperation = 'lighter'; heroGlow(b, R, pal, Z, now, E); b.restore();
+    heroSun(b, R, pal, Z, now, E);
+    b.drawImage(cachedLayer(key + ':shape', c => sceneShapes(c, R, pal), 1), 0, 0, W, H);
+    b.save(); b.globalCompositeOperation = 'lighter'; b.globalAlpha = BACK_EDGE; // the neon edges at their resting brightness
+    b.drawImage(cachedLayer(key, c => neonStatic(c, R, pal)), 0, 0, W, H); b.restore();
+    backAt = now; backKey = key; backE = E;
+  }
+  g.drawImage(backCv, 0, 0, W, H);
+}
+// Solid silhouettes (cached) so ridges, trees and water hide what is behind them; each ridge's
+// top catches a little of its colour, far ridges lighter than near ones.
+function sceneShapes(g, R, pal) {
+  const stops = R.layers || [], n = Math.max(1, stops.length - 1), colOf = i => mixC(pal[0], pal[1], Math.min(1, i / n));
+  const fillLayer = (L, i) => {
+    const P = ridgePaths(L), col = colOf(i), d = stops.length > 1 ? i / n : 0.5, top = (L.k === 'cliffs' ? L.top : L.b - (L.a || 0)) * H;
+    const fg = g.createLinearGradient(0, top, 0, top + 80 + 60 * d); fg.addColorStop(0, mixC('#05060c', col, 0.24 - 0.1 * d)); fg.addColorStop(1, '#05060c');
+    g.fillStyle = fg; g.fill(P.fill);
+  };
+  const fillTrees = front => { for (const T of R.trees || []) if (!!T.front === front) for (const [x, y, sc] of T.items) { g.fillStyle = '#06070e'; g.fill(treePath(T.k, x * W, y * H, sc)); } };
+  stops.forEach((L, i) => { if (!L.front) fillLayer(L, i); });
+  fillTrees(false);
+  if (R.water) {
+    const wy = R.water.y * H, wg = g.createLinearGradient(0, wy, 0, H);
+    wg.addColorStop(0, mixC('#05060c', pal[1], 0.16)); wg.addColorStop(0.35, mixC('#05060c', pal[0], 0.06)); wg.addColorStop(1, '#05060c');
+    g.globalAlpha = R.water.mirror ? 0.45 : 0.94; g.fillStyle = wg; g.fillRect(0, wy, W, H - wy); g.globalAlpha = 1;
+  }
+  stops.forEach((L, i) => { if (L.front) fillLayer(L, i); });
+  fillTrees(true);
+}
+// In front of the silhouettes: a synthwave floor grid, the sun's reflection, drifting mist,
+// swaying seaweed and rolling surf (lighter blend).
+function sceneFront(g, R, pal, Z, now, E = 0) {
+  const hy = horizonY(R), hero = heroOf(R, Z);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  if (Z.key === 'dawn' && !R.water && !(R.layers || []).some(L => L.k === 'rows' || L.k === 'terraces')) {
+    const vx = W / 2; g.strokeStyle = pal[0]; g.lineWidth = 1; g.globalAlpha = 0.12; g.beginPath();
+    for (let i = -9; i <= 9; i++) { g.moveTo(vx + i * 12, hy); g.lineTo(vx + i * 80, LY); }
+    const ph = (now / 2600) % 1;
+    for (let i = 0; i < 8; i++) { const k = (i + ph) / 8, y = hy + (LY - hy) * k * k; g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+  }
+  if (hero === 'sun' && R.water) { // the sun's path on the water
+    const x = (R.sun ? R.sun.x : 0.5) * W, wy = R.water.y * H, col = Z.key === 'inferno' ? '#ffb84d' : mixC(pal[1], '#ffe066', 0.4);
+    g.fillStyle = col;
+    for (let i = 0; i < 10; i++) { const w = (74 - i * 6) * (0.75 + 0.25 * Math.sin(now / 520 + i * 1.3)); g.globalAlpha = 0.32 - i * 0.022; g.fillRect(x - w / 2 + Math.sin(now / 900 + i) * 4, wy + 4 + i * 9, w, 1.6); }
+  }
+  for (const ex of R.extras || []) {
+    if (ex.k === 'mistband') {
+      for (let i = 0; i < 3; i++) {
+        const x = wrapN(i * 170 + now * 0.008 * (1 + i * 0.4), W + 300) - 150, y = ex.y * H + (i - 1) * 10;
+        g.globalAlpha = 0.16; g.drawImage(glow('#cfe6ff'), x - 150, y - 34, 300, 68);
+      }
+    } else if (ex.k === 'seaweed') {
+      g.lineWidth = 1.4; g.lineCap = 'round';
+      ex.xs.forEach((fx, i) => { g.strokeStyle = i % 2 ? pal[1] : pal[0]; g.globalAlpha = 0.45; g.beginPath();
+        for (let y = 0; y <= 130; y += 6) { const x = fx * W + Math.sin(y * 0.05 + now / 900 + i) * (y * 0.12); y ? g.lineTo(x, H - y) : g.moveTo(x, H - y); } g.stroke(); });
+    } else if (ex.k === 'waves') {
+      g.lineWidth = 1.3; g.strokeStyle = '#d8fbff';
+      for (let i = 0; i < 3; i++) { g.globalAlpha = 0.28 - i * 0.07; g.beginPath(); for (let x = 0; x <= W; x += 6) { const y = ex.y * H + i * 8 + Math.sin(x * 0.03 + now / 700 - i) * 2.5; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    }
   }
   g.restore();
 }
@@ -349,6 +586,9 @@ function landThumb(s) {
   if (thumbCache[L.key]) return thumbCache[L.key];
   const c = document.createElement('canvas'); c.width = 168; c.height = 312;
   const g = c.getContext('2d'); g.fillStyle = '#04050a'; g.fillRect(0, 0, 168, 312);
-  g.scale(168 / W, 312 / H); neonStatic(g, L.R, L.pal);
+  g.scale(168 / W, 312 / H);
+  sceneSky(g, L.R, L.pal, L.Z); sceneHero(g, L.R, L.pal, L.Z, 0, 0); sceneShapes(g, L.R, L.pal); sceneFront(g, L.R, L.pal, L.Z, 0, 0);
+  const edge = document.createElement('canvas'); edge.width = W; edge.height = H; neonStatic(edge.getContext('2d'), L.R, L.pal);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(edge, 0, 0, W, H);
   return (thumbCache[L.key] = c.toDataURL('image/jpeg', 0.85));
 }

@@ -17,12 +17,12 @@ const rampOf = stops => k => {
 
 // Static landscape layers are cached (2x resolution); only a few are kept at once.
 const fieldCache = new Map();
-function cachedLayer(key, paint) {
+function cachedLayer(key, paint, res = 2) {
   if (fieldCache.has(key)) return fieldCache.get(key);
-  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
-  const g = c.getContext('2d'); g.scale(2, 2); paint(g);
+  const c = document.createElement('canvas'); c.width = W * res; c.height = H * res;
+  const g = c.getContext('2d'); g.scale(res, res); paint(g);
   fieldCache.set(key, c);
-  if (fieldCache.size > 3) fieldCache.delete(fieldCache.keys().next().value);
+  if (fieldCache.size > 9) fieldCache.delete(fieldCache.keys().next().value); // sky, shapes and edges of 3 stages
   return c;
 }
 

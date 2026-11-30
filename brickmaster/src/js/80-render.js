@@ -507,10 +507,15 @@ function drawBigWord(bw, now) {
 function drawBackdrop(now) {
   const E = S.energy || 0, P = S.pulse || 0, A = TH.accent, B = TH.accent2;
   ctx.fillStyle = '#04050a'; ctx.fillRect(-30, -30, W + 60, H + 60);
+  // the scene: sky, its centrepiece, solid silhouettes, then floor/reflections/mist
+  const Z = TH.zone || ZONES[0];
+  drawSceneBack(ctx, TH.R, TH.pal, Z, TH.landKey, now, E);
+  sceneFront(ctx, TH.R, TH.pal, Z, now, E); shootingStar(ctx, TH.R, now);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.04 + 0.2 * E + 0.16 * P; ctx.drawImage(glow(A), -W * 0.4, H * 0.15, W * 1.8, H * 1.0);
-  ctx.globalAlpha = 0.14 + 0.42 * E + 0.18 * P;
-  ctx.drawImage(cachedLayer(TH.landKey, c => neonStatic(c, TH.R, TH.pal)), 0, 0, W, H);
+  // combos light the scene: a wash of the stage colour and the crisp neon edges on top of their resting glow
+  const ga = 0.04 + 0.2 * E + 0.16 * P, ea = 0.36 * E + 0.18 * P;
+  if (ga > 0.05) { ctx.globalAlpha = ga; ctx.drawImage(glow(A), -W * 0.4, H * 0.15, W * 1.8, H * 1.0); }
+  if (ea > 0.02) { ctx.globalAlpha = ea; ctx.drawImage(cachedLayer(TH.landKey, c => neonStatic(c, TH.R, TH.pal)), 0, 0, W, H); }
   ctx.globalAlpha = 1; neonAnim(ctx, TH.R, TH.pal, now, E);
   const zs = TH.zone ? TH.zone.style : 'grid';
   (ZONE_SHOWS[zs] || ZONE_SHOWS.grid)(now, E, P, A, B);
