@@ -71,7 +71,7 @@ function endTurn() {
   const extraRow = rush => {
     for (const br of S.bricks) if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } // only items can be that low
     S.bricks = S.bricks.filter(b => !b.dead);
-    rebuildGrid(); spawnRow(S.turn, true);
+    rebuildGrid(); S.rushSpawn = rush; spawnRow(S.turn, true); S.rushSpawn = false;
     if (rush) for (const br of S.bricks) if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; }
   };
   if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {

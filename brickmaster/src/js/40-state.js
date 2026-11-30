@@ -91,7 +91,7 @@ function spawnRow(t, slide = true) {
   // remember how full the row was, so clearing a full row can be celebrated
   const rowBricks = S.bricks.filter(b => b.r === 0 && !b.dead && !isItem(b));
   for (const b of rowBricks) b.rowSize = rowBricks.length;
-  if (free.length && rnd() < chance('orb', t)) addBrick({ c: take(), r: 0, span: 1, type: 'orb', hp: 1 }, slide);
+  if (free.length && !S.rushSpawn && rnd() < chance('orb', t)) addBrick({ c: take(), r: 0, span: 1, type: 'orb', hp: 1 }, slide);
   if (free.length && rnd() < chance('laser', t)) addBrick({ c: take(), r: 0, span: 1, type: rnd() < 0.5 ? 'lzh' : 'lzv', hp: 1 }, slide);
 }
 

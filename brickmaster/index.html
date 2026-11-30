@@ -466,7 +466,7 @@ const BAL = {
   chest: t => t > 3 ? 0.015 : 0,
   steel: t => t > 8 ? 0.05 : 0,
   slime: t => t > 5 ? 0.06 : 0,
-  orb: 0.4,
+  orb: 0.36, // +1 ball item per row (v2.8: 0.4 -> 0.36; none in BRICK RUSH rows)
   laser: t => t > 4 ? 0.14 : 0,
   chapterLen: 10, // turns per chapter: boss gold grows with it and the backdrop shifts
   // A run opens with startRows rows: the bottom one like turn 1, each row above startRowStep turns
@@ -497,11 +497,12 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  // hpRamp (v2.5, v2.6): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
-  // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
-  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and 147 runs to 20-5.
+  // hpRamp (v2.5, v2.6, v2.8): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.17 at 5-5, x1.9 at 10-5, x4.4 at 15-5, x14 at 20-5). Without it a random-aim bot cleared almost
+  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~145 runs to 20-5
+  // (1.025 until v2.7's BRICK RUSH made runs stronger: 122-127 runs).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.025,
+  hpRamp: 1.0275,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -1204,10 +1205,10 @@ const MAIN_STAGES = 20;
 const GIMMICKS = [
   { text: '기본 규칙', mod: {} },
   { text: '레이저 아이템과 강철 벽돌이 많음', mod: { laser: 0.12, steel: 0.05 } },
-  { text: '한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', mod: { slime: 0.12, orb: 0.1 } },
+  { text: '한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', mod: { slime: 0.12, orb: 0.08 } },
   { text: '폭탄이 많고 벽돌이 빽빽함', mod: { bomb: 0.1, density: 0.06 } },
   { text: 'XP 상자와 강철 벽돌이 많음, 골드 2배', mod: { chest: 0.02, steel: 0.1 }, gold: 2 },
-  { text: '+1 공이 쏟아짐', mod: { orb: 0.35 } },
+  { text: '+1 공이 쏟아짐', mod: { orb: 0.3 } },
   { text: '체력 2배 벽돌이 많음', mod: { doubleHp: 0.25 } },
   { text: '레이저와 슬라임', mod: { laser: 0.12, slime: 0.1 } },
   { text: '폭탄 연쇄: 폭탄이 아주 많고 듬성듬성함', mod: { bomb: 0.2, density: -0.1 } },
@@ -1215,12 +1216,12 @@ const GIMMICKS = [
   { text: '슬라임 폭풍', mod: { slime: 0.2, density: 0.04 } },
   { text: '레이저 격자', mod: { laser: 0.25 } },
   { text: '체력 2배 벽돌과 폭탄', mod: { bomb: 0.12, doubleHp: 0.2, density: 0.06 } },
-  { text: '+1 공과 슬라임', mod: { orb: 0.3, slime: 0.12 } },
+  { text: '+1 공과 슬라임', mod: { orb: 0.25, slime: 0.12 } },
   { text: 'XP 상자 잔치, 골드 2배', mod: { chest: 0.03, steel: 0.08 }, gold: 2 },
   { text: '강철과 레이저', mod: { steel: 0.15, laser: 0.15 } },
   { text: '빽빽한 슬라임과 폭탄', mod: { slime: 0.12, bomb: 0.1, density: 0.08 } },
   { text: '체력 2배 벽돌과 강철', mod: { doubleHp: 0.3, steel: 0.08 } },
-  { text: '폭탄 연쇄와 +1 공', mod: { bomb: 0.18, orb: 0.3, density: -0.06 } },
+  { text: '폭탄 연쇄와 +1 공', mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
   { text: '최후의 요새: 강철·체력 2배·레이저, 골드 2배', mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
 ];
 function levelInfo(g) {
@@ -1360,7 +1361,7 @@ function spawnRow(t, slide = true) {
   // remember how full the row was, so clearing a full row can be celebrated
   const rowBricks = S.bricks.filter(b => b.r === 0 && !b.dead && !isItem(b));
   for (const b of rowBricks) b.rowSize = rowBricks.length;
-  if (free.length && rnd() < chance('orb', t)) addBrick({ c: take(), r: 0, span: 1, type: 'orb', hp: 1 }, slide);
+  if (free.length && !S.rushSpawn && rnd() < chance('orb', t)) addBrick({ c: take(), r: 0, span: 1, type: 'orb', hp: 1 }, slide);
   if (free.length && rnd() < chance('laser', t)) addBrick({ c: take(), r: 0, span: 1, type: rnd() < 0.5 ? 'lzh' : 'lzv', hp: 1 }, slide);
 }
 
@@ -1909,7 +1910,7 @@ function endTurn() {
   const extraRow = rush => {
     for (const br of S.bricks) if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } // only items can be that low
     S.bricks = S.bricks.filter(b => !b.dead);
-    rebuildGrid(); spawnRow(S.turn, true);
+    rebuildGrid(); S.rushSpawn = rush; spawnRow(S.turn, true); S.rushSpawn = false;
     if (rush) for (const br of S.bricks) if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; }
   };
   if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {

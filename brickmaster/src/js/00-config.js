@@ -33,7 +33,7 @@ const BAL = {
   chest: t => t > 3 ? 0.015 : 0,
   steel: t => t > 8 ? 0.05 : 0,
   slime: t => t > 5 ? 0.06 : 0,
-  orb: 0.4,
+  orb: 0.36, // +1 ball item per row (v2.8: 0.4 -> 0.36; none in BRICK RUSH rows)
   laser: t => t > 4 ? 0.14 : 0,
   chapterLen: 10, // turns per chapter: boss gold grows with it and the backdrop shifts
   // A run opens with startRows rows: the bottom one like turn 1, each row above startRowStep turns
@@ -64,11 +64,12 @@ const BAL = {
   // Brick HP multiplier for classic level g (0-based). Stage 1 eases in (x0.35 of the curve at 1-1)
   // so a first-time player with no upgrades gets through 1-1; from 2-1 on it is plain x1.13 per level.
   // classicHp: a run levels up 10+ times before its main boss, so classic bricks start tougher.
-  // hpRamp (v2.5, v2.6): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
-  // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
-  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and 147 runs to 20-5.
+  // hpRamp (v2.5, v2.6, v2.8): an extra x hpRamp^(g²/100) so later stages get harder faster than gold grows
+  // (x1.17 at 5-5, x1.9 at 10-5, x4.4 at 15-5, x14 at 20-5). Without it a random-aim bot cleared almost
+  // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~145 runs to 20-5
+  // (1.025 until v2.7's BRICK RUSH made runs stronger: 122-127 runs).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.025,
+  hpRamp: 1.0275,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
