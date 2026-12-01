@@ -282,10 +282,7 @@ function drawBrick(br, now) {
     ctx.save(); brickPath(0, 0, w, h); ctx.clip(); ctx.fillStyle = 'rgba(150,225,255,.22)'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) ctx.fillRect(i, 2, 4, 2); ctx.restore();
   }
-  if (br.acid) { // acid stacks as green drops
-    ctx.fillStyle = UPG.acid.col;
-    for (let i = 0; i < Math.min(3, 1 + Math.floor(br.acid / 4)); i++) { ctx.beginPath(); ctx.arc(w - 7 - i * 7, 7, 2.6, 0, Math.PI * 2); ctx.fill(); }
-  }
+  if (br.acid || br.acidVis > 0.02) drawAcid(br, w, h, now);
   if (br.r >= ROWS - 2) {
     ctx.strokeStyle = `rgba(255,60,90,${0.5 + 0.5 * Math.sin(now / 120)})`; ctx.lineWidth = 3; ctx.strokeRect(-1, -1, w + 2, h + 2);
   }
@@ -367,6 +364,42 @@ function drawShards() {
 }
 
 // ---------- particles ----------
+// 부식 (v3.14): the brick fills from below with acid, higher the more stacks it holds (1: about a quarter,
+// 7: two thirds, 14: four fifths), and right to the top, glowing, when the stacks will eat all of its HP
+// at the end of the turn; the surface sloshes and bubbles rise.
+function drawAcid(br, w, h, now) {
+  const ripe = br.acid && acidDmg(br) >= br.hp, target = !br.acid ? 0 : ripe ? 1 : 0.16 + 0.74 * (1 - Math.exp(-br.acid / 7));
+  br.acidVis = (br.acidVis || 0) + (target - (br.acidVis || 0)) * 0.16; // rises smoothly after each hit
+  if (br.acidVis < 0.02) return;
+  const lvl = br.acidVis, top = h * (1 - lvl), t = now / 1000 + br.id * 0.7, full = ripe && lvl > 0.97;
+  const surf = x => top + Math.sin(t * 3.1 + x / 8) * 1.5 + Math.sin(t * 5.7 + x / 4.6) * 0.7;
+  ctx.save(); brickPath(0, 0, w, h); ctx.clip();
+  ctx.beginPath(); ctx.moveTo(0, h); for (let x = 0; x <= w; x += 4) ctx.lineTo(x, surf(x)); ctx.lineTo(w, h); ctx.closePath();
+  const g = ctx.createLinearGradient(0, top, 0, h); g.addColorStop(0, full ? 'rgba(190,255,90,.62)' : 'rgba(166,255,61,.46)'); g.addColorStop(1, 'rgba(40,120,10,.3)');
+  ctx.fillStyle = g; ctx.fill();
+  if (full) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now / 110 + br.id); ctx.fillStyle = '#d8ff9a'; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; } // ripe: it will dissolve this turn
+  ctx.beginPath(); for (let x = 0; x <= w; x += 4) x ? ctx.lineTo(x, surf(x)) : ctx.moveTo(x, surf(x));
+  ctx.strokeStyle = full ? `rgba(235,255,190,${0.75 + 0.25 * Math.sin(now / 80)})` : 'rgba(200,255,120,.85)'; ctx.lineWidth = full ? 1.8 : 1.3; ctx.stroke();
+  ctx.fillStyle = 'rgba(232,255,200,.6)';
+  for (let i = 0; i < 3; i++) {
+    const ph = (t * (0.5 + i * 0.13) + i / 3) % 1, bx = w * (0.22 + 0.28 * i) + Math.sin(t * 2.3 + i * 2) * 2.5, by = h - 2 - (h - top) * ph;
+    if (by > top + 2.5) { ctx.beginPath(); ctx.arc(bx, by, 0.9 + ph * 1.3, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// The ACID total over the field while the corroded bricks burst (counts up, pops on each one).
+function drawAcidLabel() {
+  const A = S.acidLabel; if (!A || !A.total) return;
+  const a = Math.min(1, A.life / 0.35), sc = 1 + A.pop * 0.12, y = H * 0.22;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = DISP(7); if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+  ctx.fillStyle = UPG.acid.col; ctx.fillText('ACID', 2, -15);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.font = DISP(17); ctx.shadowColor = UPG.acid.col; ctx.shadowBlur = 14; ctx.fillStyle = '#efffd8'; ctx.fillText(fmtDmg(Math.round(A.total * 10) / 10), 0, 4);
+  ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.8; ctx.strokeStyle = UPG.acid.col; ctx.lineWidth = 1;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 46, -15); ctx.lineTo(d * 74, -15); ctx.stroke(); }
+  ctx.restore();
+}
 function drawParticles() {
   for (const p of parts) {
     const a = Math.min(1, p.life / p.max * 1.6), s = p.size;
@@ -390,6 +423,9 @@ function drawParticles() {
       ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
       ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'bubble') { // acid: a hollow bubble with a glint
+      ctx.strokeStyle = p.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#f2ffe0'; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, Math.max(0.5, s * 0.28), 0, Math.PI * 2); ctx.fill();
     } else if (p.kind === 'dust') {
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
       ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.6, 0, Math.PI * 2); ctx.fill();
@@ -400,64 +436,109 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-// ---------- multi-break light (v3.8), centred on the bricks that broke; see multiFx ----------
+// ---------- multi-break light (v3.14 redesign), centred on the bricks that broke; see multiFx ----------
+// One signature shape per tier, each adding to the one before:
+// BREAK        a lens star (tapered spikes with a white root) and one thin ring
+// SMASH        a shockwave: speed lines rush in, then a bright-rimmed bubble bursts out; a flare across the field
+// DEVASTATION  a turning hexagon throws six prism shards; red/cyan split rings; a column of light; lit frame
+// ANNIHILATION a white core, a rainbow nova ring, three shock rings, a slow 12-point star; the frame in gold
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+function lensStar(x, y, len, w, n, rot, col, a) {
+  for (let i = 0; i < n; i++) {
+    const t = rot + i / n * Math.PI * 2, L = len * (i % 2 ? 0.5 : 1), c = Math.cos(t), sn = Math.sin(t);
+    const g = ctx.createLinearGradient(x, y, x + c * L, y + sn * L);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(x - sn * w, y + c * w); ctx.lineTo(x + c * L, y + sn * L); ctx.lineTo(x + sn * w, y - c * w); ctx.closePath(); ctx.fill();
+  }
+}
+function ringAt(x, y, r, lw, col, a) { if (r <= 0 || a <= 0.01) return; ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
+function polyAt(x, y, r, n, rot) { ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = rot + i / n * Math.PI * 2; i ? ctx.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r) : ctx.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } }
 function drawMultiFx() {
   if (!mbFx.length) return;
-  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const f of mbFx) {
-    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y;
-    if (lv >= 1) { // soft core
-      const kc = Math.min(1, k / 0.45), rc = [0, 95, 125, 165][lv] * (0.6 + 0.4 * kc);
-      if (kc < 1) { ctx.globalAlpha = (1 - kc) * 0.42; ctx.drawImage(glow(f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y, t = f.t;
+    // every tier: a core glow and a lens star (4 / 6 / 8 / 12 points), longer each tier
+    const kc = Math.min(1, t / (0.32 + lv * 0.08));
+    if (kc < 1) { const rc = [46, 80, 110, 165][lv] * (0.55 + 0.45 * easeOut(kc)); ctx.globalAlpha = (1 - kc) * [0.5, 0.55, 0.6, 0.55][lv]; ctx.drawImage(glow(lv >= 3 ? '#fff4d6' : f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    const ks = Math.min(1, t / (0.42 + lv * 0.14));
+    if (ks < 1) {
+      const n = [8, 12, 16, 24][lv], len = [70, 120, 170, 300][lv] * Math.sin(Math.min(1, ks * 2.2) * Math.PI / 2);
+      lensStar(x, y, len, [1.6, 2.2, 2.8, 3.6][lv] * (1 - ks * 0.5), n, f.seed + (lv >= 3 ? t * 0.35 : t * 0.12), f.c2, (1 - ks) * 0.9);
     }
-    const R = [120, 175, 235, 310][lv]; // rings, one more per tier (up to three), staggered
-    for (let i = 0; i <= Math.min(lv, 2); i++) {
-      const ki = (f.t - i * 0.09) / (f.max * 0.75); if (ki <= 0 || ki >= 1) continue;
-      const r = R * (0.12 + 0.88 * (1 - Math.pow(1 - ki, 3)));
-      ctx.globalAlpha = (1 - ki) * (0.95 - i * 0.2); ctx.strokeStyle = i % 2 ? f.c2 : f.c1; ctx.lineWidth = (2 + lv) * (1 - ki) + 0.6;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-    }
-    const nr = [10, 16, 22, 30][lv], len = [100, 160, 220, 310][lv], kr = Math.min(1, k / 0.6); // rays
-    if (kr < 1) {
-      const rot = f.seed + (lv >= 2 ? f.t * 0.6 : 0), reach = Math.sin(Math.min(1, kr * 1.6) * Math.PI / 2);
-      for (let i = 0; i < nr; i++) {
-        const a = rot + i / nr * Math.PI * 2, v = 0.65 + 0.35 * (((i * 37) % 11) / 10), l0 = 14 + len * 0.25 * kr, l1 = l0 + len * reach * v;
-        const x0 = x + Math.cos(a) * l0, y0 = y + Math.sin(a) * l0, x1 = x + Math.cos(a) * l1, y1 = y + Math.sin(a) * l1;
-        const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, i % 3 ? f.c2 : '#ffffff'); g.addColorStop(0.35, i % 2 ? f.c1 : f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kr) * 0.8; ctx.strokeStyle = g; ctx.lineWidth = (1.4 + lv * 0.45) * (1 - kr * 0.6);
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      }
-    }
-    if (lv >= 1) { // a flare across the field, and from DEVASTATION a vertical one too
-      const kf = Math.min(1, k / 0.55);
-      if (kf < 1) {
-        const hw = W * (0.25 + 0.75 * Math.sqrt(kf)), th = (1.2 + lv * 0.9) * (1 - kf);
-        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
-        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kf) * 0.3; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3, hw * 2, th * 6);
-        if (lv >= 2) {
-          const hh = 160 + 140 * Math.sqrt(kf) + lv * 40; g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
-          g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.globalAlpha = (1 - kf) * 0.7; ctx.fillStyle = g; ctx.fillRect(x - th / 2, y - hh, th, hh * 2);
+    // every tier: a thin ring
+    { const kr = Math.min(1, t / (f.max * 0.7)), R = [92, 150, 205, 280][lv]; ringAt(x, y, R * easeOut(kr), 2.2 * (1 - kr) + 0.5, f.c1, (1 - kr) * 0.9); }
+    if (lv >= 1) {
+      // speed lines rush in for the first moment, then the shockwave bubble bursts out
+      if (t < 0.14) {
+        const ki = t / 0.14;
+        for (let i = 0; i < 14; i++) {
+          const a = f.seed + i / 14 * Math.PI * 2, r0 = 150 - 90 * ki, r1 = r0 + 34 * (1 - ki);
+          ctx.globalAlpha = 0.75 * (1 - ki * 0.6); ctx.strokeStyle = i % 2 ? f.c1 : '#ffffff'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
         }
       }
-    }
-    if (lv >= 2) { // a turning diamond (two at ANNIHILATION)
-      const kd = Math.min(1, k / 0.8);
-      if (kd < 1) {
-        const r = (lv >= 3 ? 150 : 110) * (0.2 + 0.8 * (1 - Math.pow(1 - kd, 2)));
-        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + f.t * 1.2); ctx.globalAlpha = (1 - kd) * 0.8; ctx.strokeStyle = f.c2; ctx.lineWidth = 2 * (1 - kd) + 0.6;
-        ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
-        if (lv >= 3) { ctx.rotate(Math.PI / 4); ctx.strokeStyle = f.c1; ctx.strokeRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.2); }
-        ctx.restore();
+      const kw = Math.min(1, Math.max(0, t - 0.08) / (f.max * 0.55));
+      if (kw > 0 && kw < 1) {
+        const R = [0, 175, 230, 300][lv] * easeOut(kw), g = ctx.createRadialGradient(x, y, R * 0.55, x, y, R);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, hexOf(f.c1) + '33'); g.addColorStop(1, hexOf(f.c1) + '99');
+        ctx.globalAlpha = (1 - kw); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+        ringAt(x, y, R, 3.2 * (1 - kw) + 0.8, '#ffffff', (1 - kw) * 0.95);
       }
-      const a = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75); // the screen's edges light up
-      if (a > 0.01) {
+      // an anamorphic flare across the field
+      const kf = Math.min(1, t / (f.max * 0.5));
+      if (kf < 1) {
+        const hw = W * (0.3 + 0.7 * Math.sqrt(kf)), th = (1.4 + lv * 0.8) * (1 - kf);
+        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
+        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.35; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3.5, hw * 2, th * 7);
+      }
+    }
+    if (lv >= 2) {
+      // a turning hexagon (two nested) that opens out, throwing six prism shards from its corners
+      const kh = Math.min(1, t / (f.max * 0.8)), rot = f.seed + t * 1.6, Rh = (lv >= 3 ? 170 : 135) * easeOut(kh);
+      if (kh < 1) {
+        ctx.globalAlpha = (1 - kh) * 0.85; ctx.strokeStyle = f.c2; ctx.lineWidth = 2.2 * (1 - kh) + 0.6; polyAt(x, y, Rh, 6, rot); ctx.stroke();
+        ctx.globalAlpha = (1 - kh) * 0.6; ctx.strokeStyle = f.c1; ctx.lineWidth = 1.2; polyAt(x, y, Rh * 0.62, 6, -rot * 0.8); ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = rot + i / 6 * Math.PI * 2, d = 26 + (lv >= 3 ? 250 : 190) * easeOut(Math.min(1, t / (f.max * 0.7))), sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, sz = 11 + lv * 3;
+          ctx.globalAlpha = (1 - kh) * 0.5; ctx.strokeStyle = i % 2 ? f.c1 : f.c2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * d * 0.35, y + Math.sin(a) * d * 0.35); ctx.lineTo(sx, sy); ctx.stroke();
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(a + t * 5 * (i % 2 ? 1 : -1));
+          const g = ctx.createLinearGradient(-sz, 0, sz, 0); g.addColorStop(0, f.c1); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, f.c2);
+          ctx.globalAlpha = (1 - kh) * 0.95; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.6, -sz * 0.55); ctx.lineTo(-sz * 0.35, 0); ctx.lineTo(-sz * 0.6, sz * 0.55); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+      // chromatic split rings
+      const kq = Math.min(1, Math.max(0, t - 0.05) / (f.max * 0.65));
+      if (kq > 0 && kq < 1) { const R = (lv >= 3 ? 330 : 250) * easeOut(kq), o = 4 * (1 - kq) + 1; ringAt(x - o, y, R, 2.4 * (1 - kq) + 0.5, '#ff2b6a', (1 - kq) * 0.7); ringAt(x + o, y, R, 2.4 * (1 - kq) + 0.5, '#00e5ff', (1 - kq) * 0.7); }
+      // a column of light through the break
+      const kv = Math.min(1, t / (f.max * 0.55));
+      if (kv < 1) {
+        const hh = VH, tw = (2 + lv) * (1 - kv) + 0.5; let g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kv) * 0.75; ctx.fillStyle = g; ctx.fillRect(x - tw / 2, y - hh, tw, hh * 2);
+        g = ctx.createLinearGradient(0, y - hh, 0, y + hh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kv) * 0.25; ctx.fillStyle = g; ctx.fillRect(x - tw * 4, y - hh, tw * 8, hh * 2);
+      }
+      // the screen's edges light up
+      const ea = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75);
+      if (ea > 0.01) {
         const top = -FOY, bot = VH - FOY, g = ctx.createLinearGradient(0, top, 0, bot);
-        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, TH.accent); g.addColorStop(1, TH.accent2); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
+        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, TH.css.gold); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
         ctx.strokeStyle = g;
-        for (const [lw, al] of [[14, 0.12], [6, 0.3], [2, 0.9]]) { ctx.globalAlpha = a * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+        for (const [lw, al] of [[16, 0.1], [6, 0.28], [2, 0.9]]) { ctx.globalAlpha = ea * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+      }
+    }
+    if (lv >= 3) {
+      // a rainbow nova ring (16 arcs round the hue wheel, turning) and three shock rings behind it
+      const kn = Math.min(1, Math.max(0, t - 0.06) / (f.max * 0.75));
+      if (kn > 0 && kn < 1) {
+        const R = 340 * easeOut(kn), lw = 12 * (1 - kn) + 1, spin = f.seed + t * 1.4;
+        for (let i = 0; i < 16; i++) { ctx.globalAlpha = (1 - kn) * 0.85; ctx.strokeStyle = RAINBOW[i % RAINBOW.length]; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, spin + i / 16 * Math.PI * 2, spin + (i + 1.05) / 16 * Math.PI * 2); ctx.stroke(); }
+        for (let i = 0; i < 3; i++) { const kk = Math.min(1, Math.max(0, t - 0.12 - i * 0.1) / (f.max * 0.6)); if (kk > 0 && kk < 1) ringAt(x, y, (200 + i * 70) * easeOut(kk), 2.5 * (1 - kk) + 0.5, [TH.css.gold, '#ffffff', f.c2][i], (1 - kk) * 0.8); }
       }
     }
   }
@@ -492,14 +573,32 @@ function drawCallout(bw) {
       ctx.globalAlpha = e * out; ctx.fillStyle = col; ctx.save(); ctx.translate(d * (half - 2), 0); ctx.rotate(Math.PI / 4); ctx.fillRect(-2.2, -2.2, 4.4, 4.4); ctx.restore();
     }
   }
-  const g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
+  let g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, col);
+  if (tier >= 3) { // ANNIHILATION: gold foil with a moving sheen
+    const off = ((age * 260) % (tw * 2 + 120)) - tw - 60;
+    g = ctx.createLinearGradient(off - 90, -size, off + 90, size);
+    g.addColorStop(0, '#ffd23f'); g.addColorStop(0.45, '#fff6d0'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#ff9f1a');
+  }
   if (tier >= 3 && age < 0.5) { // ANNIHILATION: the word arrives split into red and cyan
     const k = 1 - age / 0.5; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e * out * 0.55 * k;
     ctx.fillStyle = '#ff2b6a'; ctx.fillText(bw.s, sp / 2 - 3 * k - 1, 0); ctx.fillStyle = '#00e5ff'; ctx.fillText(bw.s, sp / 2 + 3 * k + 1, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = e * out;
   }
-  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  ctx.save();
+  if (tier === 1) { // SMASH: leans forward, with a short motion trail
+    ctx.transform(1, 0, -0.16, 1, 0, 0);
+    if (age < 0.3) { const k = 1 - age / 0.3; ctx.fillStyle = col; for (let i = 3; i >= 1; i--) { ctx.globalAlpha = e * out * 0.18 * k * (4 - i) / 3; ctx.fillText(bw.s, sp / 2 - i * 11 * k, 0); } ctx.globalAlpha = e * out; }
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g;
+  if (tier === 2 && age < 0.42) { // DEVASTATION: the word lands in three sliced bands that snap together
+    const k = 1 - age / 0.42, hh = size * TH.dsz;
+    [[-hh, -hh * 0.18, 7], [-hh * 0.18, hh * 0.22, -6], [hh * 0.22, hh, 5]].forEach(([y0, y1, dx], i) => {
+      ctx.save(); ctx.beginPath(); ctx.rect(-W, y0, W * 2, y1 - y0); ctx.clip(); ctx.fillText(bw.s, sp / 2 + dx * k * (i === 1 && age < 0.1 ? 1.6 : 1), 0); ctx.restore(); });
+  } else ctx.fillText(bw.s, sp / 2, 0);
+  ctx.shadowBlur = 0;
+  if (tier >= 3) { ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.strokeText(bw.s, sp / 2, 0); }
+  ctx.restore();
   if (tier >= 0) { // a band of light sweeps across the word once
     const p = (age - 0.14) / (0.5 + tier * 0.08);
     if (p > 0 && p < 1) {
@@ -994,6 +1093,7 @@ function draw(now) {
     } else outlined('COMBO ' + S.combo, 0, 0, col, size);
     ctx.restore();
   }
+  drawAcidLabel();
   for (const bw of bigWords) drawBigWord(bw, now);
   ctx.restore(); // end shake
 

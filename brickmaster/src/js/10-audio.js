@@ -1,12 +1,17 @@
 // Chiptune blips synthesized with WebAudio. Audio starts on the first tap.
 let AC = null, master = null, noiseBuf = null, muted = false;
+// Volume (v3.14): the settings slider (0-1, 5% steps) sets the master gain on a perceptual curve (gain ∝ v²).
+// The default 0.8 gives the old fixed gain of 0.7; 1 is a little louder.
+const VOL_MAX = 1.1, VOL_DEFAULT = 0.8;
+const volGain = () => VOL_MAX * Math.pow(SAVE.settings && SAVE.settings.vol != null ? SAVE.settings.vol : VOL_DEFAULT, 2);
+function applyVolume() { if (AC && master) master.gain.setTargetAtTime(volGain(), AC.currentTime, 0.03); }
 const lastSfx = {};
 function ensureAudio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       const comp = AC.createDynamicsCompressor();
-      master = AC.createGain(); master.gain.value = 0.7;
+      master = AC.createGain(); master.gain.value = volGain();
       master.connect(comp).connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -47,11 +52,15 @@ const sfx = {
   zap() { if (gate('zap', 60)) tone(1500, 0.09, 'sawtooth', 0.03, 0.25); },
   laser() { if (gate('laser', 50)) { tone(2200, 0.12, 'sawtooth', 0.035, 0.2); noise(0.08, 0.05, 4000); } },
   slime() { if (gate('slime', 60)) tone(200, 0.12, 'sine', 0.1, 2.2); },
+  sizzle(i) { if (!gate('sizzle', 26)) return; noise(0.08, 0.045, 5200); tone(300 * Math.pow(2, Math.min(i, 28) / 14), 0.07, 'sine', 0.05, 1.7); }, // acid bursts climb in pitch
   orb() { if (!gate('orb', 50)) return; tone(988, 0.05, 'square', 0.04); tone(1318, 0.08, 'square', 0.04, 0, 0.05); },
   lvl() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.1, 'square', 0.05, 0, i * 0.07)); },
   pick() { tone(784, 0.06, 'square', 0.05); tone(1175, 0.1, 'square', 0.05, 0, 0.06); },
   crunch(n) { if (!gate('crunch', 40)) return; noise(0.12, 0.07 + Math.min(n, 10) * 0.012, 5200); tone(95, 0.12, 'sine', 0.1, 0.5); },
-  slam(lv) { noise(0.4 + lv * 0.1, 0.22 + lv * 0.04, 1600); tone(80 - lv * 8, 0.45, 'sine', 0.3, 0.35); if (lv >= 2) tone(1400, 0.3, 'sawtooth', 0.03, 0.3, 0.05); },
+  slam(lv) {
+    noise(0.4 + lv * 0.1, 0.22 + lv * 0.04, 1600); tone(80 - lv * 8, 0.45, 'sine', 0.3, 0.35); if (lv >= 2) tone(1400, 0.3, 'sawtooth', 0.03, 0.3, 0.05);
+    if (lv >= 1) [659, 880, 1175, 1568, 2093].slice(0, 2 + lv).forEach((f, i) => tone(f, 0.16 + lv * 0.03, 'triangle', 0.035, 0, 0.06 + i * 0.055)); // a rising chime, longer each tier
+  },
   whoosh() { noise(0.5, 0.1, 700); tone(500, 0.5, 'sine', 0.04, 0.3); },
   beat() { if (!gate('beat', 300)) return; tone(62, 0.12, 'sine', 0.28); tone(55, 0.14, 'sine', 0.22, 0, 0.17); },
   tick() { if (gate('tick', 45)) tone(1760 + rnd() * 400, 0.03, 'square', 0.02); },

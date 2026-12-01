@@ -363,6 +363,17 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .toggle b{font-family:var(--disp);margin-left:calc(var(--s)*6px);font-size:calc(var(--s)*12px)}
 .toggle.on{color:#fff;border-color:var(--cool);box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--cool) 35%,transparent)}
 .toggle.on b{color:var(--cool)}
+.vol{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(var(--s)*14px);width:100%;max-width:calc(var(--s)*340px);padding:calc(var(--s)*10px) calc(var(--s)*16px);box-sizing:border-box;border-radius:calc(var(--s)*12px);
+  background:rgba(8,10,20,.85);border:1px solid color-mix(in srgb,var(--cool) 45%,transparent);outline:none}
+.vol:focus-visible{outline:calc(var(--s)*2px) solid var(--gold);outline-offset:calc(var(--s)*2px)}
+.volL{font-family:var(--ko);font-size:calc(var(--s)*16px);color:var(--ink)}
+.volT{position:relative;height:calc(var(--s)*6px);border-radius:999px;background:rgba(255,255,255,.14);cursor:pointer;touch-action:none}
+.volT::before{content:"";position:absolute;inset:calc(var(--s)*-16px) calc(var(--s)*-10px)} /* a finger-sized hit area */
+.volF{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--cool),var(--logo2));box-shadow:0 0 calc(var(--s)*8px) color-mix(in srgb,var(--cool) 60%,transparent);pointer-events:none}
+.volK{position:absolute;top:50%;width:calc(var(--s)*18px);height:calc(var(--s)*18px);margin:calc(var(--s)*-9px) 0 0 calc(var(--s)*-9px);border-radius:50%;background:#fff;box-shadow:0 0 calc(var(--s)*10px) var(--cool);pointer-events:none}
+.volV{font-family:var(--disp);font-size:calc(var(--s)*11px*var(--dsz));color:var(--cool);min-width:calc(var(--s)*42px);text-align:right}
+.vol.off .volF,.vol.off .volK{filter:grayscale(1);opacity:.45}
+.vol.off .volV{color:var(--dim)}
 @media (prefers-reduced-motion:reduce){.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
 </style>
 
@@ -459,11 +470,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <button id="pauseHome" class="btn ko" type="button" data-en="Home">홈으로</button>
     </div>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
+    <div class="vol" role="slider" tabindex="0" aria-label="음량" data-en-aria="Volume" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Volume">음량</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
   </div>
 
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optLang" type="button"></button></div>
+    <div class="vol" role="slider" tabindex="0" aria-label="음량" data-en-aria="Volume" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Volume">음량</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
     <p class="shopHead" data-en="Ball skins">공 스킨</p>
     <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
@@ -522,7 +535,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.13'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.14'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -637,13 +650,18 @@ const recallEl = $('recall'), pauseBtn = $('pauseBtn');
 // ---- 10-audio.js ----
 // Chiptune blips synthesized with WebAudio. Audio starts on the first tap.
 let AC = null, master = null, noiseBuf = null, muted = false;
+// Volume (v3.14): the settings slider (0-1, 5% steps) sets the master gain on a perceptual curve (gain ∝ v²).
+// The default 0.8 gives the old fixed gain of 0.7; 1 is a little louder.
+const VOL_MAX = 1.1, VOL_DEFAULT = 0.8;
+const volGain = () => VOL_MAX * Math.pow(SAVE.settings && SAVE.settings.vol != null ? SAVE.settings.vol : VOL_DEFAULT, 2);
+function applyVolume() { if (AC && master) master.gain.setTargetAtTime(volGain(), AC.currentTime, 0.03); }
 const lastSfx = {};
 function ensureAudio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       const comp = AC.createDynamicsCompressor();
-      master = AC.createGain(); master.gain.value = 0.7;
+      master = AC.createGain(); master.gain.value = volGain();
       master.connect(comp).connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -684,11 +702,15 @@ const sfx = {
   zap() { if (gate('zap', 60)) tone(1500, 0.09, 'sawtooth', 0.03, 0.25); },
   laser() { if (gate('laser', 50)) { tone(2200, 0.12, 'sawtooth', 0.035, 0.2); noise(0.08, 0.05, 4000); } },
   slime() { if (gate('slime', 60)) tone(200, 0.12, 'sine', 0.1, 2.2); },
+  sizzle(i) { if (!gate('sizzle', 26)) return; noise(0.08, 0.045, 5200); tone(300 * Math.pow(2, Math.min(i, 28) / 14), 0.07, 'sine', 0.05, 1.7); }, // acid bursts climb in pitch
   orb() { if (!gate('orb', 50)) return; tone(988, 0.05, 'square', 0.04); tone(1318, 0.08, 'square', 0.04, 0, 0.05); },
   lvl() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.1, 'square', 0.05, 0, i * 0.07)); },
   pick() { tone(784, 0.06, 'square', 0.05); tone(1175, 0.1, 'square', 0.05, 0, 0.06); },
   crunch(n) { if (!gate('crunch', 40)) return; noise(0.12, 0.07 + Math.min(n, 10) * 0.012, 5200); tone(95, 0.12, 'sine', 0.1, 0.5); },
-  slam(lv) { noise(0.4 + lv * 0.1, 0.22 + lv * 0.04, 1600); tone(80 - lv * 8, 0.45, 'sine', 0.3, 0.35); if (lv >= 2) tone(1400, 0.3, 'sawtooth', 0.03, 0.3, 0.05); },
+  slam(lv) {
+    noise(0.4 + lv * 0.1, 0.22 + lv * 0.04, 1600); tone(80 - lv * 8, 0.45, 'sine', 0.3, 0.35); if (lv >= 2) tone(1400, 0.3, 'sawtooth', 0.03, 0.3, 0.05);
+    if (lv >= 1) [659, 880, 1175, 1568, 2093].slice(0, 2 + lv).forEach((f, i) => tone(f, 0.16 + lv * 0.03, 'triangle', 0.035, 0, 0.06 + i * 0.055)); // a rising chime, longer each tier
+  },
   whoosh() { noise(0.5, 0.1, 700); tone(500, 0.5, 'sine', 0.04, 0.3); },
   beat() { if (!gate('beat', 300)) return; tone(62, 0.12, 'sine', 0.28); tone(55, 0.14, 'sine', 0.22, 0, 0.17); },
   tick() { if (gate('tick', 45)) tone(1760 + rnd() * 400, 0.03, 'square', 0.02); },
@@ -2051,7 +2073,7 @@ function inkFor(col) {
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -2086,6 +2108,7 @@ function loadSave() {
   if (+SAVE.prestigeP > SAVE.meta.power) SAVE.meta.power = Math.floor(+SAVE.prestigeP);
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
+  SAVE.settings.vol = Number.isFinite(+SAVE.settings.vol) && SAVE.settings.vol !== null ? clamp(+SAVE.settings.vol, 0, 1) : VOL_DEFAULT;
   muted = SAVE.settings.sound === false;
   LANG = SAVE.settings.lang === 'en' || SAVE.settings.lang === 'ko' ? SAVE.settings.lang : /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en';
 }
@@ -2250,7 +2273,7 @@ function newRun() {
     camZ: 0, camR: 0, chroma: 0, slowmo: 0, burstN: 0, burstT: 0, beat: 0, perfectDone: false, energy: 0, pulse: 0,
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
-    shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, cleared: false,
+    shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, acidSeq: null, acidLabel: null, cleared: false,
   };
   // star reward: every run opens with one random card already at level 1
   if (starPerk(2)) { const pool = Object.keys(UPG).filter(k => cardOpen(k) && k !== 'xp'); const k = pool[Math.floor(rnd() * pool.length)]; S.lv[k]++; UPG[k].apply(); S.starCard = k; }
@@ -2430,18 +2453,21 @@ function shockwave(cx, cy, rad, force) {
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
   }
 }
-// Several bricks broken within a quarter second escalate into slow motion, a camera punch and a
-// callout. v3.8: light centred on where they broke, growing with the tier (multiFx), and everything
-// lasts a little longer (callout `life`, light `fx`, slow motion).
+// Several bricks broken in quick succession (each within BURST_WINDOW of the last) escalate into slow
+// motion, a camera punch and a callout. v3.8: light centred on where they broke, growing with the tier
+// (multiFx). v3.14: new light for every tier (drawMultiFx), and tiers that show up in play: at 0.28 s and
+// 4/8/14/22 a bot saw 8-35 BREAKs a run but SMASH 1-13, DEVASTATION 0.1-3 and ANNIHILATION almost never
+// (0-0.4); at 0.45 s and 4/7/12/20 it sees 11-36 / 2-21 / 0.6-8 / 0-1.5 (13-1 wall to 7-1).
+const BURST_WINDOW = 0.45;
 const MULTI = [
-  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.8 },
-  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.34, chroma: 0.35, hap: 60, life: 1.7, fx: 1.0 },
-  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.55, chroma: 0.6, hap: 90, life: 1.95, fx: 1.25 },
-  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.2, fx: 1.55 },
+  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.75 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 1.7, fx: 1.05 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 1.95, fx: 1.35 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.3, fx: 1.75 },
 ];
 function countBurst(x, y) {
   if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; }
-  S.burstN++; S.burstT = 0.28; S.burstSX += x; S.burstSY += y;
+  S.burstN++; S.burstT = BURST_WINDOW; S.burstSX += x; S.burstSY += y;
   const lv = MULTI.findIndex(m => m.n === S.burstN);
   if (lv < 0) return;
   const m = MULTI[lv];
@@ -2454,9 +2480,8 @@ function countBurst(x, y) {
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
   multiFx(lv, S.burstSX / S.burstN, S.burstSY / S.burstN, m.fx);
 }
-// The light of a multi-break, centred on the bricks that broke. Every tier: rings and rays. SMASH
-// adds a flare across the field and a soft core; DEVASTATION a turning diamond, a glowing frame and
-// rising embers; ANNIHILATION all of it bigger, with gold glints raining from the top.
+// The light of a multi-break, centred on the bricks that broke (drawn by drawMultiFx), and its
+// particles: sparks every tier, rising embers from DEVASTATION, gold glints raining at ANNIHILATION.
 const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
 function multiFx(lv, x, y, dur) {
   const [c1, c2] = TIER_COL()[lv];
@@ -2630,20 +2655,33 @@ function voidBlast() {
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
-// Acid: stacks left by hits all burst at the end of the turn, then halve.
-function acidTick() {
-  let any = false;
-  for (const br of S.bricks) {
-    if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
-    texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
-    burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
-    br.acid = Math.floor(br.acid / 2);
+// Acid: stacks left by hits burst at the end of the turn, then halve. v3.14: the corroded bricks burst one
+// after another, top to bottom, with bubbles and a sizzle that climbs in pitch, and one ACID total counts
+// up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
+const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
+function startAcid() {
+  const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
+  if (!list.length) return false;
+  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06), total: 0 };
+  S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 };
+  return true;
+}
+function acidStep(dt) {
+  const q = S.acidSeq;
+  q.t += dt;
+  while (q.i < q.list.length && q.t >= q.i * q.gap) {
+    const br = q.list[q.i++];
+    if (br.dead || !br.acid) continue;
+    const d = acidDmg(br), cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
+    for (let k = 0; k < 7 && parts.length < 700; k++)
+      parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
+    if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
+    br.acid = Math.floor(br.acid / 2); br.acidVis = 0;
+    q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
+    sfx.sizzle(q.i);
     dealDamage(br, d, false);
-    any = true;
   }
-  if (any) { sfx.slime(); shake(2); }
-  return any;
+  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
 }
 
 // Laser items fire once per ball that passes through them.
@@ -2830,7 +2868,7 @@ function fire() {
   S.kick = 1; rings.push({ x: S.launchX, y: LY, r: 40, life: 0.25, max: 0.25, col: TH.accent });
   S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1;
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
-  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
+  S.encoreChecked = false; S.acidDone = false; S.acidSeq = null; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
@@ -3292,6 +3330,29 @@ function renderOptions() {
   for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `${L('소리', 'Sound')}<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
+  const v = SAVE.settings.vol, pct = Math.round(v * 100) + '%';
+  for (const el of document.querySelectorAll('.vol')) {
+    el.querySelector('.volF').style.width = pct; el.querySelector('.volK').style.left = pct; el.querySelector('.volV').textContent = pct;
+    el.classList.toggle('off', !SAVE.settings.sound || v === 0); el.setAttribute('aria-valuenow', Math.round(v * 100));
+  }
+}
+// Volume slider (v3.14): drag along the bar (or tap it), arrow keys too. Moving it while the sound is off
+// turns the sound on; a soft blip previews the level.
+let volBlip = 0;
+function setVolume(v) {
+  v = Math.round(clamp(v, 0, 1) * 20) / 20;
+  const was = SAVE.settings.vol; SAVE.settings.vol = v;
+  if (v > 0 && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; }
+  ensureAudio(); applyVolume(); renderOptions();
+  const t = performance.now(); if (v !== was && t - volBlip > 110) { volBlip = t; sfx.pick(); }
+}
+function bindVolume(el) {
+  const bar = el.querySelector('.volT'), at = e => { const r = bar.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; setVolume(at(e)); e.preventDefault(); e.stopPropagation(); });
+  bar.addEventListener('pointermove', e => { if (bar.dataset.drag) setVolume(at(e)); });
+  const end = () => { if (bar.dataset.drag) { delete bar.dataset.drag; writeSave(); } };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', e => { const d = /Right|Up/.test(e.key) ? 0.05 : /Left|Down/.test(e.key) ? -0.05 : 0; if (d) { setVolume(SAVE.settings.vol + d); writeSave(); e.preventDefault(); } });
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
@@ -3421,10 +3482,12 @@ function updateWorld(dt) {
     for (const b of S.movers) if (b.alive) moveBall(b, gdt);
     S.movers = S.movers.filter(b => b.alive);
     processBlasts(gdt);
+    if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it
     if (S.toFire === 0 && S.movers.length === 0 && S.blasts.length === 0) {
-      // end of a volley: maybe encore, then acid settles, then the turn ends
+      // end of a volley: maybe encore, then acid bursts (brick by brick), then the turn ends
       if (!S.encoreChecked && (S.encoreChecked = true) && S.lv.encore && S.encoreCount >= 4 - S.lv.encore) { S.encoreCount = 0; encore(); }
-      else if (S.lv.acid && !S.acidDone) { S.acidDone = true; acidTick(); }
+      else if (S.lv.acid && !S.acidDone) { S.acidDone = true; startAcid(); }
+      else if (S.acidSeq) { /* still bursting */ }
       else if (S.lv.void && !S.voidDone && S.voidCount >= 4 - S.lv.void) { S.voidDone = true; S.voidCount = 0; voidBlast(); }
       else endTurn();
     }
@@ -3444,6 +3507,7 @@ function updateFx(dt) {
   for (const p of pops) p.life -= dt; pops = pops.filter(p => p.life > 0);
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
+  if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
   for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max);
   // stage lights follow the combo: rise fast, fade slowly once the volley is over
@@ -4059,10 +4123,7 @@ function drawBrick(br, now) {
     ctx.save(); brickPath(0, 0, w, h); ctx.clip(); ctx.fillStyle = 'rgba(150,225,255,.22)'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) ctx.fillRect(i, 2, 4, 2); ctx.restore();
   }
-  if (br.acid) { // acid stacks as green drops
-    ctx.fillStyle = UPG.acid.col;
-    for (let i = 0; i < Math.min(3, 1 + Math.floor(br.acid / 4)); i++) { ctx.beginPath(); ctx.arc(w - 7 - i * 7, 7, 2.6, 0, Math.PI * 2); ctx.fill(); }
-  }
+  if (br.acid || br.acidVis > 0.02) drawAcid(br, w, h, now);
   if (br.r >= ROWS - 2) {
     ctx.strokeStyle = `rgba(255,60,90,${0.5 + 0.5 * Math.sin(now / 120)})`; ctx.lineWidth = 3; ctx.strokeRect(-1, -1, w + 2, h + 2);
   }
@@ -4144,6 +4205,42 @@ function drawShards() {
 }
 
 // ---------- particles ----------
+// 부식 (v3.14): the brick fills from below with acid, higher the more stacks it holds (1: about a quarter,
+// 7: two thirds, 14: four fifths), and right to the top, glowing, when the stacks will eat all of its HP
+// at the end of the turn; the surface sloshes and bubbles rise.
+function drawAcid(br, w, h, now) {
+  const ripe = br.acid && acidDmg(br) >= br.hp, target = !br.acid ? 0 : ripe ? 1 : 0.16 + 0.74 * (1 - Math.exp(-br.acid / 7));
+  br.acidVis = (br.acidVis || 0) + (target - (br.acidVis || 0)) * 0.16; // rises smoothly after each hit
+  if (br.acidVis < 0.02) return;
+  const lvl = br.acidVis, top = h * (1 - lvl), t = now / 1000 + br.id * 0.7, full = ripe && lvl > 0.97;
+  const surf = x => top + Math.sin(t * 3.1 + x / 8) * 1.5 + Math.sin(t * 5.7 + x / 4.6) * 0.7;
+  ctx.save(); brickPath(0, 0, w, h); ctx.clip();
+  ctx.beginPath(); ctx.moveTo(0, h); for (let x = 0; x <= w; x += 4) ctx.lineTo(x, surf(x)); ctx.lineTo(w, h); ctx.closePath();
+  const g = ctx.createLinearGradient(0, top, 0, h); g.addColorStop(0, full ? 'rgba(190,255,90,.62)' : 'rgba(166,255,61,.46)'); g.addColorStop(1, 'rgba(40,120,10,.3)');
+  ctx.fillStyle = g; ctx.fill();
+  if (full) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now / 110 + br.id); ctx.fillStyle = '#d8ff9a'; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; } // ripe: it will dissolve this turn
+  ctx.beginPath(); for (let x = 0; x <= w; x += 4) x ? ctx.lineTo(x, surf(x)) : ctx.moveTo(x, surf(x));
+  ctx.strokeStyle = full ? `rgba(235,255,190,${0.75 + 0.25 * Math.sin(now / 80)})` : 'rgba(200,255,120,.85)'; ctx.lineWidth = full ? 1.8 : 1.3; ctx.stroke();
+  ctx.fillStyle = 'rgba(232,255,200,.6)';
+  for (let i = 0; i < 3; i++) {
+    const ph = (t * (0.5 + i * 0.13) + i / 3) % 1, bx = w * (0.22 + 0.28 * i) + Math.sin(t * 2.3 + i * 2) * 2.5, by = h - 2 - (h - top) * ph;
+    if (by > top + 2.5) { ctx.beginPath(); ctx.arc(bx, by, 0.9 + ph * 1.3, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// The ACID total over the field while the corroded bricks burst (counts up, pops on each one).
+function drawAcidLabel() {
+  const A = S.acidLabel; if (!A || !A.total) return;
+  const a = Math.min(1, A.life / 0.35), sc = 1 + A.pop * 0.12, y = H * 0.22;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = DISP(7); if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+  ctx.fillStyle = UPG.acid.col; ctx.fillText('ACID', 2, -15);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.font = DISP(17); ctx.shadowColor = UPG.acid.col; ctx.shadowBlur = 14; ctx.fillStyle = '#efffd8'; ctx.fillText(fmtDmg(Math.round(A.total * 10) / 10), 0, 4);
+  ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.8; ctx.strokeStyle = UPG.acid.col; ctx.lineWidth = 1;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 46, -15); ctx.lineTo(d * 74, -15); ctx.stroke(); }
+  ctx.restore();
+}
 function drawParticles() {
   for (const p of parts) {
     const a = Math.min(1, p.life / p.max * 1.6), s = p.size;
@@ -4167,6 +4264,9 @@ function drawParticles() {
       ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
       ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'bubble') { // acid: a hollow bubble with a glint
+      ctx.strokeStyle = p.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#f2ffe0'; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, Math.max(0.5, s * 0.28), 0, Math.PI * 2); ctx.fill();
     } else if (p.kind === 'dust') {
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
       ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.6, 0, Math.PI * 2); ctx.fill();
@@ -4177,64 +4277,109 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-// ---------- multi-break light (v3.8), centred on the bricks that broke; see multiFx ----------
+// ---------- multi-break light (v3.14 redesign), centred on the bricks that broke; see multiFx ----------
+// One signature shape per tier, each adding to the one before:
+// BREAK        a lens star (tapered spikes with a white root) and one thin ring
+// SMASH        a shockwave: speed lines rush in, then a bright-rimmed bubble bursts out; a flare across the field
+// DEVASTATION  a turning hexagon throws six prism shards; red/cyan split rings; a column of light; lit frame
+// ANNIHILATION a white core, a rainbow nova ring, three shock rings, a slow 12-point star; the frame in gold
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+function lensStar(x, y, len, w, n, rot, col, a) {
+  for (let i = 0; i < n; i++) {
+    const t = rot + i / n * Math.PI * 2, L = len * (i % 2 ? 0.5 : 1), c = Math.cos(t), sn = Math.sin(t);
+    const g = ctx.createLinearGradient(x, y, x + c * L, y + sn * L);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(x - sn * w, y + c * w); ctx.lineTo(x + c * L, y + sn * L); ctx.lineTo(x + sn * w, y - c * w); ctx.closePath(); ctx.fill();
+  }
+}
+function ringAt(x, y, r, lw, col, a) { if (r <= 0 || a <= 0.01) return; ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
+function polyAt(x, y, r, n, rot) { ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = rot + i / n * Math.PI * 2; i ? ctx.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r) : ctx.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } }
 function drawMultiFx() {
   if (!mbFx.length) return;
-  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const f of mbFx) {
-    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y;
-    if (lv >= 1) { // soft core
-      const kc = Math.min(1, k / 0.45), rc = [0, 95, 125, 165][lv] * (0.6 + 0.4 * kc);
-      if (kc < 1) { ctx.globalAlpha = (1 - kc) * 0.42; ctx.drawImage(glow(f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y, t = f.t;
+    // every tier: a core glow and a lens star (4 / 6 / 8 / 12 points), longer each tier
+    const kc = Math.min(1, t / (0.32 + lv * 0.08));
+    if (kc < 1) { const rc = [46, 80, 110, 165][lv] * (0.55 + 0.45 * easeOut(kc)); ctx.globalAlpha = (1 - kc) * [0.5, 0.55, 0.6, 0.55][lv]; ctx.drawImage(glow(lv >= 3 ? '#fff4d6' : f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    const ks = Math.min(1, t / (0.42 + lv * 0.14));
+    if (ks < 1) {
+      const n = [8, 12, 16, 24][lv], len = [70, 120, 170, 300][lv] * Math.sin(Math.min(1, ks * 2.2) * Math.PI / 2);
+      lensStar(x, y, len, [1.6, 2.2, 2.8, 3.6][lv] * (1 - ks * 0.5), n, f.seed + (lv >= 3 ? t * 0.35 : t * 0.12), f.c2, (1 - ks) * 0.9);
     }
-    const R = [120, 175, 235, 310][lv]; // rings, one more per tier (up to three), staggered
-    for (let i = 0; i <= Math.min(lv, 2); i++) {
-      const ki = (f.t - i * 0.09) / (f.max * 0.75); if (ki <= 0 || ki >= 1) continue;
-      const r = R * (0.12 + 0.88 * (1 - Math.pow(1 - ki, 3)));
-      ctx.globalAlpha = (1 - ki) * (0.95 - i * 0.2); ctx.strokeStyle = i % 2 ? f.c2 : f.c1; ctx.lineWidth = (2 + lv) * (1 - ki) + 0.6;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-    }
-    const nr = [10, 16, 22, 30][lv], len = [100, 160, 220, 310][lv], kr = Math.min(1, k / 0.6); // rays
-    if (kr < 1) {
-      const rot = f.seed + (lv >= 2 ? f.t * 0.6 : 0), reach = Math.sin(Math.min(1, kr * 1.6) * Math.PI / 2);
-      for (let i = 0; i < nr; i++) {
-        const a = rot + i / nr * Math.PI * 2, v = 0.65 + 0.35 * (((i * 37) % 11) / 10), l0 = 14 + len * 0.25 * kr, l1 = l0 + len * reach * v;
-        const x0 = x + Math.cos(a) * l0, y0 = y + Math.sin(a) * l0, x1 = x + Math.cos(a) * l1, y1 = y + Math.sin(a) * l1;
-        const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, i % 3 ? f.c2 : '#ffffff'); g.addColorStop(0.35, i % 2 ? f.c1 : f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kr) * 0.8; ctx.strokeStyle = g; ctx.lineWidth = (1.4 + lv * 0.45) * (1 - kr * 0.6);
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      }
-    }
-    if (lv >= 1) { // a flare across the field, and from DEVASTATION a vertical one too
-      const kf = Math.min(1, k / 0.55);
-      if (kf < 1) {
-        const hw = W * (0.25 + 0.75 * Math.sqrt(kf)), th = (1.2 + lv * 0.9) * (1 - kf);
-        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
-        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kf) * 0.3; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3, hw * 2, th * 6);
-        if (lv >= 2) {
-          const hh = 160 + 140 * Math.sqrt(kf) + lv * 40; g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
-          g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.globalAlpha = (1 - kf) * 0.7; ctx.fillStyle = g; ctx.fillRect(x - th / 2, y - hh, th, hh * 2);
+    // every tier: a thin ring
+    { const kr = Math.min(1, t / (f.max * 0.7)), R = [92, 150, 205, 280][lv]; ringAt(x, y, R * easeOut(kr), 2.2 * (1 - kr) + 0.5, f.c1, (1 - kr) * 0.9); }
+    if (lv >= 1) {
+      // speed lines rush in for the first moment, then the shockwave bubble bursts out
+      if (t < 0.14) {
+        const ki = t / 0.14;
+        for (let i = 0; i < 14; i++) {
+          const a = f.seed + i / 14 * Math.PI * 2, r0 = 150 - 90 * ki, r1 = r0 + 34 * (1 - ki);
+          ctx.globalAlpha = 0.75 * (1 - ki * 0.6); ctx.strokeStyle = i % 2 ? f.c1 : '#ffffff'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
         }
       }
-    }
-    if (lv >= 2) { // a turning diamond (two at ANNIHILATION)
-      const kd = Math.min(1, k / 0.8);
-      if (kd < 1) {
-        const r = (lv >= 3 ? 150 : 110) * (0.2 + 0.8 * (1 - Math.pow(1 - kd, 2)));
-        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + f.t * 1.2); ctx.globalAlpha = (1 - kd) * 0.8; ctx.strokeStyle = f.c2; ctx.lineWidth = 2 * (1 - kd) + 0.6;
-        ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
-        if (lv >= 3) { ctx.rotate(Math.PI / 4); ctx.strokeStyle = f.c1; ctx.strokeRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.2); }
-        ctx.restore();
+      const kw = Math.min(1, Math.max(0, t - 0.08) / (f.max * 0.55));
+      if (kw > 0 && kw < 1) {
+        const R = [0, 175, 230, 300][lv] * easeOut(kw), g = ctx.createRadialGradient(x, y, R * 0.55, x, y, R);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, hexOf(f.c1) + '33'); g.addColorStop(1, hexOf(f.c1) + '99');
+        ctx.globalAlpha = (1 - kw); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+        ringAt(x, y, R, 3.2 * (1 - kw) + 0.8, '#ffffff', (1 - kw) * 0.95);
       }
-      const a = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75); // the screen's edges light up
-      if (a > 0.01) {
+      // an anamorphic flare across the field
+      const kf = Math.min(1, t / (f.max * 0.5));
+      if (kf < 1) {
+        const hw = W * (0.3 + 0.7 * Math.sqrt(kf)), th = (1.4 + lv * 0.8) * (1 - kf);
+        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
+        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.35; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3.5, hw * 2, th * 7);
+      }
+    }
+    if (lv >= 2) {
+      // a turning hexagon (two nested) that opens out, throwing six prism shards from its corners
+      const kh = Math.min(1, t / (f.max * 0.8)), rot = f.seed + t * 1.6, Rh = (lv >= 3 ? 170 : 135) * easeOut(kh);
+      if (kh < 1) {
+        ctx.globalAlpha = (1 - kh) * 0.85; ctx.strokeStyle = f.c2; ctx.lineWidth = 2.2 * (1 - kh) + 0.6; polyAt(x, y, Rh, 6, rot); ctx.stroke();
+        ctx.globalAlpha = (1 - kh) * 0.6; ctx.strokeStyle = f.c1; ctx.lineWidth = 1.2; polyAt(x, y, Rh * 0.62, 6, -rot * 0.8); ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = rot + i / 6 * Math.PI * 2, d = 26 + (lv >= 3 ? 250 : 190) * easeOut(Math.min(1, t / (f.max * 0.7))), sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, sz = 11 + lv * 3;
+          ctx.globalAlpha = (1 - kh) * 0.5; ctx.strokeStyle = i % 2 ? f.c1 : f.c2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * d * 0.35, y + Math.sin(a) * d * 0.35); ctx.lineTo(sx, sy); ctx.stroke();
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(a + t * 5 * (i % 2 ? 1 : -1));
+          const g = ctx.createLinearGradient(-sz, 0, sz, 0); g.addColorStop(0, f.c1); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, f.c2);
+          ctx.globalAlpha = (1 - kh) * 0.95; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.6, -sz * 0.55); ctx.lineTo(-sz * 0.35, 0); ctx.lineTo(-sz * 0.6, sz * 0.55); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+      // chromatic split rings
+      const kq = Math.min(1, Math.max(0, t - 0.05) / (f.max * 0.65));
+      if (kq > 0 && kq < 1) { const R = (lv >= 3 ? 330 : 250) * easeOut(kq), o = 4 * (1 - kq) + 1; ringAt(x - o, y, R, 2.4 * (1 - kq) + 0.5, '#ff2b6a', (1 - kq) * 0.7); ringAt(x + o, y, R, 2.4 * (1 - kq) + 0.5, '#00e5ff', (1 - kq) * 0.7); }
+      // a column of light through the break
+      const kv = Math.min(1, t / (f.max * 0.55));
+      if (kv < 1) {
+        const hh = VH, tw = (2 + lv) * (1 - kv) + 0.5; let g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kv) * 0.75; ctx.fillStyle = g; ctx.fillRect(x - tw / 2, y - hh, tw, hh * 2);
+        g = ctx.createLinearGradient(0, y - hh, 0, y + hh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kv) * 0.25; ctx.fillStyle = g; ctx.fillRect(x - tw * 4, y - hh, tw * 8, hh * 2);
+      }
+      // the screen's edges light up
+      const ea = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75);
+      if (ea > 0.01) {
         const top = -FOY, bot = VH - FOY, g = ctx.createLinearGradient(0, top, 0, bot);
-        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, TH.accent); g.addColorStop(1, TH.accent2); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
+        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, TH.css.gold); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
         ctx.strokeStyle = g;
-        for (const [lw, al] of [[14, 0.12], [6, 0.3], [2, 0.9]]) { ctx.globalAlpha = a * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+        for (const [lw, al] of [[16, 0.1], [6, 0.28], [2, 0.9]]) { ctx.globalAlpha = ea * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+      }
+    }
+    if (lv >= 3) {
+      // a rainbow nova ring (16 arcs round the hue wheel, turning) and three shock rings behind it
+      const kn = Math.min(1, Math.max(0, t - 0.06) / (f.max * 0.75));
+      if (kn > 0 && kn < 1) {
+        const R = 340 * easeOut(kn), lw = 12 * (1 - kn) + 1, spin = f.seed + t * 1.4;
+        for (let i = 0; i < 16; i++) { ctx.globalAlpha = (1 - kn) * 0.85; ctx.strokeStyle = RAINBOW[i % RAINBOW.length]; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, spin + i / 16 * Math.PI * 2, spin + (i + 1.05) / 16 * Math.PI * 2); ctx.stroke(); }
+        for (let i = 0; i < 3; i++) { const kk = Math.min(1, Math.max(0, t - 0.12 - i * 0.1) / (f.max * 0.6)); if (kk > 0 && kk < 1) ringAt(x, y, (200 + i * 70) * easeOut(kk), 2.5 * (1 - kk) + 0.5, [TH.css.gold, '#ffffff', f.c2][i], (1 - kk) * 0.8); }
       }
     }
   }
@@ -4269,14 +4414,32 @@ function drawCallout(bw) {
       ctx.globalAlpha = e * out; ctx.fillStyle = col; ctx.save(); ctx.translate(d * (half - 2), 0); ctx.rotate(Math.PI / 4); ctx.fillRect(-2.2, -2.2, 4.4, 4.4); ctx.restore();
     }
   }
-  const g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
+  let g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, col);
+  if (tier >= 3) { // ANNIHILATION: gold foil with a moving sheen
+    const off = ((age * 260) % (tw * 2 + 120)) - tw - 60;
+    g = ctx.createLinearGradient(off - 90, -size, off + 90, size);
+    g.addColorStop(0, '#ffd23f'); g.addColorStop(0.45, '#fff6d0'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#ff9f1a');
+  }
   if (tier >= 3 && age < 0.5) { // ANNIHILATION: the word arrives split into red and cyan
     const k = 1 - age / 0.5; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e * out * 0.55 * k;
     ctx.fillStyle = '#ff2b6a'; ctx.fillText(bw.s, sp / 2 - 3 * k - 1, 0); ctx.fillStyle = '#00e5ff'; ctx.fillText(bw.s, sp / 2 + 3 * k + 1, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = e * out;
   }
-  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  ctx.save();
+  if (tier === 1) { // SMASH: leans forward, with a short motion trail
+    ctx.transform(1, 0, -0.16, 1, 0, 0);
+    if (age < 0.3) { const k = 1 - age / 0.3; ctx.fillStyle = col; for (let i = 3; i >= 1; i--) { ctx.globalAlpha = e * out * 0.18 * k * (4 - i) / 3; ctx.fillText(bw.s, sp / 2 - i * 11 * k, 0); } ctx.globalAlpha = e * out; }
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g;
+  if (tier === 2 && age < 0.42) { // DEVASTATION: the word lands in three sliced bands that snap together
+    const k = 1 - age / 0.42, hh = size * TH.dsz;
+    [[-hh, -hh * 0.18, 7], [-hh * 0.18, hh * 0.22, -6], [hh * 0.22, hh, 5]].forEach(([y0, y1, dx], i) => {
+      ctx.save(); ctx.beginPath(); ctx.rect(-W, y0, W * 2, y1 - y0); ctx.clip(); ctx.fillText(bw.s, sp / 2 + dx * k * (i === 1 && age < 0.1 ? 1.6 : 1), 0); ctx.restore(); });
+  } else ctx.fillText(bw.s, sp / 2, 0);
+  ctx.shadowBlur = 0;
+  if (tier >= 3) { ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.strokeText(bw.s, sp / 2, 0); }
+  ctx.restore();
   if (tier >= 0) { // a band of light sweeps across the word once
     const p = (age - 0.14) / (0.5 + tier * 0.08);
     if (p > 0 && p < 1) {
@@ -4771,6 +4934,7 @@ function draw(now) {
     } else outlined('COMBO ' + S.combo, 0, 0, col, size);
     ctx.restore();
   }
+  drawAcidLabel();
   for (const bw of bigWords) drawBigWord(bw, now);
   ctx.restore(); // end shake
 
@@ -5055,6 +5219,7 @@ $('confirmNo').onclick = () => closeConfirm(false);
 for (const el of document.querySelectorAll('.optSound')) el.onclick = () => toggleOption('sound');
 for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggleOption('vibe');
 for (const el of document.querySelectorAll('.optLang')) el.onclick = () => setLang(LANG === 'ko' ? 'en' : 'ko');
+for (const el of document.querySelectorAll('.vol')) bindVolume(el);
 // Android back button (from the Expo app): close the top-most thing, pause a run, leave from home.
 window.__bmPause = pauseGame;
 window.__bmBack = () => {

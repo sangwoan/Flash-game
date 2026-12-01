@@ -363,6 +363,17 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .toggle b{font-family:var(--disp);margin-left:calc(var(--s)*6px);font-size:calc(var(--s)*12px)}
 .toggle.on{color:#fff;border-color:var(--cool);box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--cool) 35%,transparent)}
 .toggle.on b{color:var(--cool)}
+.vol{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(var(--s)*14px);width:100%;max-width:calc(var(--s)*340px);padding:calc(var(--s)*10px) calc(var(--s)*16px);box-sizing:border-box;border-radius:calc(var(--s)*12px);
+  background:rgba(8,10,20,.85);border:1px solid color-mix(in srgb,var(--cool) 45%,transparent);outline:none}
+.vol:focus-visible{outline:calc(var(--s)*2px) solid var(--gold);outline-offset:calc(var(--s)*2px)}
+.volL{font-family:var(--ko);font-size:calc(var(--s)*16px);color:var(--ink)}
+.volT{position:relative;height:calc(var(--s)*6px);border-radius:999px;background:rgba(255,255,255,.14);cursor:pointer;touch-action:none}
+.volT::before{content:"";position:absolute;inset:calc(var(--s)*-16px) calc(var(--s)*-10px)} /* a finger-sized hit area */
+.volF{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--cool),var(--logo2));box-shadow:0 0 calc(var(--s)*8px) color-mix(in srgb,var(--cool) 60%,transparent);pointer-events:none}
+.volK{position:absolute;top:50%;width:calc(var(--s)*18px);height:calc(var(--s)*18px);margin:calc(var(--s)*-9px) 0 0 calc(var(--s)*-9px);border-radius:50%;background:#fff;box-shadow:0 0 calc(var(--s)*10px) var(--cool);pointer-events:none}
+.volV{font-family:var(--disp);font-size:calc(var(--s)*11px*var(--dsz));color:var(--cool);min-width:calc(var(--s)*42px);text-align:right}
+.vol.off .volF,.vol.off .volK{filter:grayscale(1);opacity:.45}
+.vol.off .volV{color:var(--dim)}
 @media (prefers-reduced-motion:reduce){.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
 </style>
 
@@ -459,11 +470,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
       <button id="pauseHome" class="btn ko" type="button" data-en="Home">홈으로</button>
     </div>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button></div>
+    <div class="vol" role="slider" tabindex="0" aria-label="음량" data-en-aria="Volume" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Volume">음량</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
   </div>
 
   <div id="settings" class="ov" hidden>
     <h2>SETTINGS</h2>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optLang" type="button"></button></div>
+    <div class="vol" role="slider" tabindex="0" aria-label="음량" data-en-aria="Volume" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Volume">음량</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
     <p class="shopHead" data-en="Ball skins">공 스킨</p>
     <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>

@@ -1,7 +1,7 @@
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -36,6 +36,7 @@ function loadSave() {
   if (+SAVE.prestigeP > SAVE.meta.power) SAVE.meta.power = Math.floor(+SAVE.prestigeP);
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
+  SAVE.settings.vol = Number.isFinite(+SAVE.settings.vol) && SAVE.settings.vol !== null ? clamp(+SAVE.settings.vol, 0, 1) : VOL_DEFAULT;
   muted = SAVE.settings.sound === false;
   LANG = SAVE.settings.lang === 'en' || SAVE.settings.lang === 'ko' ? SAVE.settings.lang : /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en';
 }

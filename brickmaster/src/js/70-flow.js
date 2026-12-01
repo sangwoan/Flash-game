@@ -5,7 +5,7 @@ function fire() {
   S.kick = 1; rings.push({ x: S.launchX, y: LY, r: 40, life: 0.25, max: 0.25, col: TH.accent });
   S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1;
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
-  S.encoreChecked = false; S.acidDone = false; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
+  S.encoreChecked = false; S.acidDone = false; S.acidSeq = null; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
@@ -467,6 +467,29 @@ function renderOptions() {
   for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `${L('소리', 'Sound')}<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
+  const v = SAVE.settings.vol, pct = Math.round(v * 100) + '%';
+  for (const el of document.querySelectorAll('.vol')) {
+    el.querySelector('.volF').style.width = pct; el.querySelector('.volK').style.left = pct; el.querySelector('.volV').textContent = pct;
+    el.classList.toggle('off', !SAVE.settings.sound || v === 0); el.setAttribute('aria-valuenow', Math.round(v * 100));
+  }
+}
+// Volume slider (v3.14): drag along the bar (or tap it), arrow keys too. Moving it while the sound is off
+// turns the sound on; a soft blip previews the level.
+let volBlip = 0;
+function setVolume(v) {
+  v = Math.round(clamp(v, 0, 1) * 20) / 20;
+  const was = SAVE.settings.vol; SAVE.settings.vol = v;
+  if (v > 0 && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; }
+  ensureAudio(); applyVolume(); renderOptions();
+  const t = performance.now(); if (v !== was && t - volBlip > 110) { volBlip = t; sfx.pick(); }
+}
+function bindVolume(el) {
+  const bar = el.querySelector('.volT'), at = e => { const r = bar.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; setVolume(at(e)); e.preventDefault(); e.stopPropagation(); });
+  bar.addEventListener('pointermove', e => { if (bar.dataset.drag) setVolume(at(e)); });
+  const end = () => { if (bar.dataset.drag) { delete bar.dataset.drag; writeSave(); } };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', e => { const d = /Right|Up/.test(e.key) ? 0.05 : /Left|Down/.test(e.key) ? -0.05 : 0; if (d) { setVolume(SAVE.settings.vol + d); writeSave(); e.preventDefault(); } });
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
@@ -596,10 +619,12 @@ function updateWorld(dt) {
     for (const b of S.movers) if (b.alive) moveBall(b, gdt);
     S.movers = S.movers.filter(b => b.alive);
     processBlasts(gdt);
+    if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it
     if (S.toFire === 0 && S.movers.length === 0 && S.blasts.length === 0) {
-      // end of a volley: maybe encore, then acid settles, then the turn ends
+      // end of a volley: maybe encore, then acid bursts (brick by brick), then the turn ends
       if (!S.encoreChecked && (S.encoreChecked = true) && S.lv.encore && S.encoreCount >= 4 - S.lv.encore) { S.encoreCount = 0; encore(); }
-      else if (S.lv.acid && !S.acidDone) { S.acidDone = true; acidTick(); }
+      else if (S.lv.acid && !S.acidDone) { S.acidDone = true; startAcid(); }
+      else if (S.acidSeq) { /* still bursting */ }
       else if (S.lv.void && !S.voidDone && S.voidCount >= 4 - S.lv.void) { S.voidDone = true; S.voidCount = 0; voidBlast(); }
       else endTurn();
     }
@@ -619,6 +644,7 @@ function updateFx(dt) {
   for (const p of pops) p.life -= dt; pops = pops.filter(p => p.life > 0);
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
+  if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
   for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max);
   // stage lights follow the combo: rise fast, fade slowly once the volley is over

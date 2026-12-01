@@ -80,18 +80,21 @@ function shockwave(cx, cy, rad, force) {
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
   }
 }
-// Several bricks broken within a quarter second escalate into slow motion, a camera punch and a
-// callout. v3.8: light centred on where they broke, growing with the tier (multiFx), and everything
-// lasts a little longer (callout `life`, light `fx`, slow motion).
+// Several bricks broken in quick succession (each within BURST_WINDOW of the last) escalate into slow
+// motion, a camera punch and a callout. v3.8: light centred on where they broke, growing with the tier
+// (multiFx). v3.14: new light for every tier (drawMultiFx), and tiers that show up in play: at 0.28 s and
+// 4/8/14/22 a bot saw 8-35 BREAKs a run but SMASH 1-13, DEVASTATION 0.1-3 and ANNIHILATION almost never
+// (0-0.4); at 0.45 s and 4/7/12/20 it sees 11-36 / 2-21 / 0.6-8 / 0-1.5 (13-1 wall to 7-1).
+const BURST_WINDOW = 0.45;
 const MULTI = [
-  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.8 },
-  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.34, chroma: 0.35, hap: 60, life: 1.7, fx: 1.0 },
-  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.55, chroma: 0.6, hap: 90, life: 1.95, fx: 1.25 },
-  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.2, fx: 1.55 },
+  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.75 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 1.7, fx: 1.05 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 1.95, fx: 1.35 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.3, fx: 1.75 },
 ];
 function countBurst(x, y) {
   if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; }
-  S.burstN++; S.burstT = 0.28; S.burstSX += x; S.burstSY += y;
+  S.burstN++; S.burstT = BURST_WINDOW; S.burstSX += x; S.burstSY += y;
   const lv = MULTI.findIndex(m => m.n === S.burstN);
   if (lv < 0) return;
   const m = MULTI[lv];
@@ -104,9 +107,8 @@ function countBurst(x, y) {
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
   multiFx(lv, S.burstSX / S.burstN, S.burstSY / S.burstN, m.fx);
 }
-// The light of a multi-break, centred on the bricks that broke. Every tier: rings and rays. SMASH
-// adds a flare across the field and a soft core; DEVASTATION a turning diamond, a glowing frame and
-// rising embers; ANNIHILATION all of it bigger, with gold glints raining from the top.
+// The light of a multi-break, centred on the bricks that broke (drawn by drawMultiFx), and its
+// particles: sparks every tier, rising embers from DEVASTATION, gold glints raining at ANNIHILATION.
 const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
 function multiFx(lv, x, y, dur) {
   const [c1, c2] = TIER_COL()[lv];
@@ -280,20 +282,33 @@ function voidBlast() {
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
-// Acid: stacks left by hits all burst at the end of the turn, then halve.
-function acidTick() {
-  let any = false;
-  for (const br of S.bricks) {
-    if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
-    texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
-    burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
-    br.acid = Math.floor(br.acid / 2);
+// Acid: stacks left by hits burst at the end of the turn, then halve. v3.14: the corroded bricks burst one
+// after another, top to bottom, with bubbles and a sizzle that climbs in pitch, and one ACID total counts
+// up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
+const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
+function startAcid() {
+  const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
+  if (!list.length) return false;
+  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06), total: 0 };
+  S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 };
+  return true;
+}
+function acidStep(dt) {
+  const q = S.acidSeq;
+  q.t += dt;
+  while (q.i < q.list.length && q.t >= q.i * q.gap) {
+    const br = q.list[q.i++];
+    if (br.dead || !br.acid) continue;
+    const d = acidDmg(br), cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
+    for (let k = 0; k < 7 && parts.length < 700; k++)
+      parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
+    if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
+    br.acid = Math.floor(br.acid / 2); br.acidVis = 0;
+    q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
+    sfx.sizzle(q.i);
     dealDamage(br, d, false);
-    any = true;
   }
-  if (any) { sfx.slime(); shake(2); }
-  return any;
+  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
 }
 
 // Laser items fire once per ball that passes through them.

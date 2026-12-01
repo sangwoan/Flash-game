@@ -65,6 +65,7 @@ $('confirmNo').onclick = () => closeConfirm(false);
 for (const el of document.querySelectorAll('.optSound')) el.onclick = () => toggleOption('sound');
 for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggleOption('vibe');
 for (const el of document.querySelectorAll('.optLang')) el.onclick = () => setLang(LANG === 'ko' ? 'en' : 'ko');
+for (const el of document.querySelectorAll('.vol')) bindVolume(el);
 // Android back button (from the Expo app): close the top-most thing, pause a run, leave from home.
 window.__bmPause = pauseGame;
 window.__bmBack = () => {
