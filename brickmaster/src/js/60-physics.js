@@ -21,7 +21,7 @@ function touchItem(b, br, r, c) {
 // true when the ball overlaps any solid brick other than `skip`
 function overlapsOther(b, skip) {
   const c0 = Math.max(0, Math.floor((b.x - b.r) / CW)), c1 = Math.min(COLS - 1, Math.floor((b.x + b.r) / CW));
-  const r0 = Math.max(0, Math.floor((b.y - b.r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const o = grid[r * COLS + c];
     if (o && o !== skip && !o.dead && !isItem(o) && !b.ghost.has(o) && overlaps(b, o)) return true;
@@ -30,7 +30,7 @@ function overlapsOther(b, skip) {
 }
 function collide(b, axis, prev) {
   const c0 = Math.max(0, Math.floor((b.x - b.r) / CW)), c1 = Math.min(COLS - 1, Math.floor((b.x + b.r) / CW));
-  const r0 = Math.max(0, Math.floor((b.y - b.r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const br = grid[r * COLS + c];
     if (!br || br.dead) continue;
@@ -92,7 +92,7 @@ function moveBall(b, dt) {
 // Aim guide: trace the shot through its first bounce, using the same collision rules.
 function hitTest(x, y, r) {
   const c0 = Math.max(0, Math.floor((x - r) / CW)), c1 = Math.min(COLS - 1, Math.floor((x + r) / CW));
-  const r0 = Math.max(0, Math.floor((y - r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((y - r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - GY) / RH));
   for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) {
     const br = grid[rr * COLS + c];
     if (br && !br.dead && !isItem(br) && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;

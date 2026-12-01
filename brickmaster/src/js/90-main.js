@@ -1,7 +1,8 @@
 // Screen fit, input, buttons and the main loop.
-// The 420x780 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
+// The 420x816 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
 // VH is the canvas height in field units. The HUD sits just below the safe area (camera cutout, notch)
-// at HOY; the field moves down to FOY, so the spare height is split above and below it.
+// at HOY and covers the field's top band, as on any screen; spare height goes below the field (v3.8,
+// before that it was split above and below, which looked like an empty row under the HUD).
 let scale = 1, dpr = 1, VH = H, FOY = 0, HOY = 0;
 function resize() {
   // safe area in CSS px: what the browser reports, or what the Android app passes in (__BM_SAFE)
@@ -14,7 +15,7 @@ function resize() {
   VH = Math.min(ah / scale, H * 1.45); // past this a very tall screen keeps thin bars
   const off = (ah - VH * scale) / 2, safeT = Math.max(0, sT - off) / scale, safeB = Math.max(0, sB - off) / scale;
   const free = Math.max(0, VH - H - safeT - safeB);
-  HOY = safeT; FOY = safeT + free * 0.5;
+  HOY = safeT; FOY = safeT; // field top-aligned under the HUD: its empty top lane sits right below it, spare height goes below
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   stage.style.width = W * scale + 'px'; stage.style.height = VH * scale + 'px';
   stage.style.setProperty('--s', scale);
@@ -133,6 +134,8 @@ requestAnimationFrame(frame);
 // Debug and balance-simulation hook (used by the headless balance bot).
 window.__bm = {
   get state() { return S; },
+  geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
+  rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   get save() { return SAVE; },
   BAL,
   tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },

@@ -47,7 +47,7 @@ function newRun() {
 const ballR = () => 6;
 const IRON_R = 10;
 
-function setRect(br) { br.X = br.c * CW + 2; br.Y = TOP + br.r * RH + 2; br.Wd = br.span * CW - 4; br.Ht = RH - 4; }
+function setRect(br) { br.X = br.c * CW + 2; br.Y = GY + br.r * RH + 2; br.Wd = br.span * CW - 4; br.Ht = RH - 4; }
 function addBrick(o, slide) {
   const br = Object.assign({ maxHp: o.hp, dead: false, flash: 0, oy: slide ? -RH : 0, id: ++uid }, o);
   setRect(br); S.bricks.push(br);

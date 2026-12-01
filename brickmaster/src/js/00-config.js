@@ -1,9 +1,12 @@
 'use strict';
 // Field geometry (logical units; the canvas is scaled to the screen).
-const W = 420, H = 780, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
-const GAME_VER = '3.7'; // shown in settings, with the Android app's version when inside the app
-const FB = TOP + ROWS * RH;   // red line (688): a brick reaching it costs HP
-const LY = 716;               // launcher line
+const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
+// TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
+// grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
+const GY = TOP + RH;
+const GAME_VER = '3.8'; // shown in settings, with the Android app's version when inside the app
+const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
+const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

@@ -451,10 +451,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 // ---- 00-config.js ----
 'use strict';
 // Field geometry (logical units; the canvas is scaled to the screen).
-const W = 420, H = 780, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
-const GAME_VER = '3.7'; // shown in settings, with the Android app's version when inside the app
-const FB = TOP + ROWS * RH;   // red line (688): a brick reaching it costs HP
-const LY = 716;               // launcher line
+const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
+// TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
+// grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
+const GY = TOP + RH;
+const GAME_VER = '3.8'; // shown in settings, with the Android app's version when inside the app
+const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
+const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1591,7 +1594,7 @@ function newRun() {
 const ballR = () => 6;
 const IRON_R = 10;
 
-function setRect(br) { br.X = br.c * CW + 2; br.Y = TOP + br.r * RH + 2; br.Wd = br.span * CW - 4; br.Ht = RH - 4; }
+function setRect(br) { br.X = br.c * CW + 2; br.Y = GY + br.r * RH + 2; br.Wd = br.span * CW - 4; br.Ht = RH - 4; }
 function addBrick(o, slide) {
   const br = Object.assign({ maxHp: o.hp, dead: false, flash: 0, oy: slide ? -RH : 0, id: ++uid }, o);
   setRect(br); S.bricks.push(br);
@@ -2024,7 +2027,7 @@ function touchItem(b, br, r, c) {
 // true when the ball overlaps any solid brick other than `skip`
 function overlapsOther(b, skip) {
   const c0 = Math.max(0, Math.floor((b.x - b.r) / CW)), c1 = Math.min(COLS - 1, Math.floor((b.x + b.r) / CW));
-  const r0 = Math.max(0, Math.floor((b.y - b.r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const o = grid[r * COLS + c];
     if (o && o !== skip && !o.dead && !isItem(o) && !b.ghost.has(o) && overlaps(b, o)) return true;
@@ -2033,7 +2036,7 @@ function overlapsOther(b, skip) {
 }
 function collide(b, axis, prev) {
   const c0 = Math.max(0, Math.floor((b.x - b.r) / CW)), c1 = Math.min(COLS - 1, Math.floor((b.x + b.r) / CW));
-  const r0 = Math.max(0, Math.floor((b.y - b.r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const br = grid[r * COLS + c];
     if (!br || br.dead) continue;
@@ -2095,7 +2098,7 @@ function moveBall(b, dt) {
 // Aim guide: trace the shot through its first bounce, using the same collision rules.
 function hitTest(x, y, r) {
   const c0 = Math.max(0, Math.floor((x - r) / CW)), c1 = Math.min(COLS - 1, Math.floor((x + r) / CW));
-  const r0 = Math.max(0, Math.floor((y - r - TOP) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - TOP) / RH));
+  const r0 = Math.max(0, Math.floor((y - r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - GY) / RH));
   for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) {
     const br = grid[rr * COLS + c];
     if (br && !br.dead && !isItem(br) && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;
@@ -3933,9 +3936,10 @@ function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp
 
 // ---- 90-main.js ----
 // Screen fit, input, buttons and the main loop.
-// The 420x780 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
+// The 420x816 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
 // VH is the canvas height in field units. The HUD sits just below the safe area (camera cutout, notch)
-// at HOY; the field moves down to FOY, so the spare height is split above and below it.
+// at HOY and covers the field's top band, as on any screen; spare height goes below the field (v3.8,
+// before that it was split above and below, which looked like an empty row under the HUD).
 let scale = 1, dpr = 1, VH = H, FOY = 0, HOY = 0;
 function resize() {
   // safe area in CSS px: what the browser reports, or what the Android app passes in (__BM_SAFE)
@@ -3948,7 +3952,7 @@ function resize() {
   VH = Math.min(ah / scale, H * 1.45); // past this a very tall screen keeps thin bars
   const off = (ah - VH * scale) / 2, safeT = Math.max(0, sT - off) / scale, safeB = Math.max(0, sB - off) / scale;
   const free = Math.max(0, VH - H - safeT - safeB);
-  HOY = safeT; FOY = safeT + free * 0.5;
+  HOY = safeT; FOY = safeT; // field top-aligned under the HUD: its empty top lane sits right below it, spare height goes below
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   stage.style.width = W * scale + 'px'; stage.style.height = VH * scale + 'px';
   stage.style.setProperty('--s', scale);
@@ -4067,6 +4071,8 @@ requestAnimationFrame(frame);
 // Debug and balance-simulation hook (used by the headless balance bot).
 window.__bm = {
   get state() { return S; },
+  geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
+  rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   get save() { return SAVE; },
   BAL,
   tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },
