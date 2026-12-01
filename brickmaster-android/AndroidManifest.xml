@@ -4,6 +4,9 @@
     package="com.brickmaster.game">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- updating the app itself from the repository (AppUpdate) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -23,5 +26,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".AppUpdate$Done" android:exported="false" />
     </application>
 </manifest>

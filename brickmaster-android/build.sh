@@ -22,4 +22,16 @@ javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" $(find
 "$BT/zipalign" -f -p 4 "$OUT/app.unsigned.apk" "$OUT/app.aligned.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KS_PASS --out brickmaster.apk "$OUT/app.aligned.apk"
 "$BT/apksigner" verify --print-certs brickmaster.apk | head -3
+# version.json: what installed apps compare against to offer this APK (see AppUpdate.java).
+# NOTE_KO / NOTE_EN: one line on what changed, shown in the update prompt.
+VERSION_CODE=$VERSION_CODE VERSION_NAME=$VERSION_NAME NOTE_KO=${NOTE_KO:-} NOTE_EN=${NOTE_EN:-} python3 - <<'PY'
+import hashlib, json, os
+apk = open('brickmaster.apk', 'rb').read()
+v = {'versionCode': int(os.environ['VERSION_CODE']), 'versionName': os.environ['VERSION_NAME'],
+     'size': len(apk), 'sha256': hashlib.sha256(apk).hexdigest()}
+if os.environ['NOTE_KO'] or os.environ['NOTE_EN']:
+    v['note'] = {'ko': os.environ['NOTE_KO'], 'en': os.environ['NOTE_EN']}
+open('version.json', 'w', encoding='utf-8').write(json.dumps(v, ensure_ascii=False, indent=1) + '\n')
+PY
+cat version.json
 ls -la brickmaster.apk

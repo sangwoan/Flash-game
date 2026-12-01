@@ -25,6 +25,20 @@ time it opens. GitHub's raw server caches for up to about 5 minutes; the app add
 skip that cache. Changing the branch means changing `GAME_URL` in `MainActivity.java` and
 installing a new APK once.
 
+## How the app itself updates (icon, native code)
+
+The launcher icon and this code live in the APK, which the game update above cannot change. So
+`build.sh` also writes `version.json` (versionCode, versionName, size, SHA-256, a one-line note in
+Korean and English from `NOTE_KO` / `NOTE_EN`). Each launch the app reads it from the same branch;
+if it names a newer versionCode, the app downloads `brickmaster.apk`, checks size, SHA-256, package
+name and version code, and, when the game is on its home screen, asks whether to update. The
+install goes through PackageInstaller: Android shows its confirmation (the first time it also asks
+to allow installs from this app; on Android 12+ it may skip the confirmation for a self-update).
+The app closes as the new version replaces it; the save stays because the signature is the same.
+
+To ship an app update: raise `VERSION_CODE`, build, and commit `brickmaster.apk` together with
+`version.json`. Apps from before v3.5 (versionCode 4) do not have this and need one manual install.
+
 Saves live in the WebView's local storage and are also mirrored to the app's own storage on every
 save (`window.__BM_SAVE`, as the Expo shell did), so they survive updates of the game.
 
@@ -33,7 +47,8 @@ save (`window.__BM_SAVE`, as the Expo shell did), so they survive updates of the
 Needs the Android SDK (build-tools 35.0.0, platform android-35) and a JDK; no Gradle.
 
 ```
-KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... ./build.sh     # -> brickmaster.apk
+VERSION_CODE=5 VERSION_NAME=3.6 NOTE_KO=... NOTE_EN=... KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... ./build.sh
+# -> brickmaster.apk and version.json
 ```
 
 The keystore is not in the repository. Every later APK must be signed with the same key, or phones
@@ -55,10 +70,12 @@ still opens offline. It needs a web host. With GitHub Pages:
 
 | Path | What |
 |---|---|
-| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet and vibration |
-| `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode, camera cutout insets (`__BM_SAFE`) |
+| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet, vibration, installing its own updates |
+| `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode, camera cutout insets (`__BM_SAFE`), app update prompt |
+| `src/com/brickmaster/game/AppUpdate.java` | app (APK) update: read `version.json`, download and verify, install through PackageInstaller |
 | `res/` | launcher icons (adaptive, round, themed monochrome), splash logo, theme |
 | `build.sh` | aapt2 -> javac -> d8 -> zipalign -> apksigner |
 | `brickmaster.apk` | the signed build to install |
+| `version.json` | what installed apps compare against to offer `brickmaster.apk` (written by `build.sh`) |
 
-The icons come from `brickmaster/art/logo.js` (SVG) and `brickmaster/art/render.js` (PNG).
+The icons come from `brickmaster/art/logo.js` with `glossy.js` (SVG) and `brickmaster/art/render.js` (PNG).

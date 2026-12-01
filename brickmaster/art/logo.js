@@ -1,9 +1,10 @@
-// Brickmaster app icon: a neon sign on a dark brick wall. Since v3.4 it is a shot from the game: the
-// ball's aim line bounces off the right wall at a true mirror angle and hits the top-right brick of a
-// row, framed by the side walls and the floor line. Other concepts stay below (SIGNS) for comparison:
-// node logo.js --options.
-// node logo.js -> writes the SVGs (full icon, adaptive foreground/background, monochrome, wordmark).
+// Brickmaster app icon. Since v3.5 it is 'smash' from glossy.js: a stream of balls breaks into a wall
+// of numbered bricks, drawn as solid glossy shapes so it reads at launcher size. The earlier neon-tube
+// signs on a dark brick wall stay below (SIGNS: v3.2 'b', v3.3 'crack', v3.4 'ricochet', and two
+// unused drafts). LOGO=<name> picks any of them; node logo.js --options writes one SVG per concept.
+// node logo.js -> writes the SVGs (full icon, adaptive foreground/background, monochrome, maskable).
 const fs = require('fs');
+const G = require('./glossy.js');
 const C = { cyan: '#38f2ff', magenta: '#ff3ea5', gold: '#ffd23f', wall: '#0b0716' };
 
 // One neon tube: wide soft glow, tighter glow, the coloured tube, and a hot white core.
@@ -139,16 +140,30 @@ const svg = (body, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" view
 
 // node logo.js            -> icons for LOGO (below)
 // node logo.js --options  -> options/<concept>.svg, one full icon per concept, to compare
-const LOGO = process.env.LOGO || 'ricochet'; // v3.4: the ricochet shot (v3.3 'crack', v3.2 'b')
+const LOGO = process.env.LOGO || 'smash'; // v3.5 'smash' (glossy), v3.4 'ricochet', v3.3 'crack', v3.2 'b'
+if (process.argv.includes('--options')) {
+  fs.mkdirSync('options', { recursive: true });
+  for (const [k, f] of Object.entries(SIGNS)) fs.writeFileSync(`options/${k}.svg`, svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${f()}</g>`));
+  for (const [k, c] of Object.entries(G.CONCEPTS)) fs.writeFileSync(`options/${k}.svg`, G.svg(c.bg(0) + c.fg()));
+  console.log('options written'); process.exit(0);
+}
+if (G.CONCEPTS[LOGO]) {
+  // Glossy: the foreground fits a circle of radius 460 on the 1024 board. An Android adaptive layer
+  // is 108dp of which 72dp show, so both layers draw the board with 256 extra on every side (the
+  // background really paints there, for launcher motion) and the foreground lands in the 66dp safe
+  // circle. The maskable PWA icon needs its foreground in the middle 80%: 64 extra.
+  const c = G.CONCEPTS[LOGO];
+  fs.writeFileSync('icon.svg', G.svg(c.bg(0) + c.fg()));
+  fs.writeFileSync('adaptive-bg.svg', G.svg(c.bg(256), 256));
+  fs.writeFileSync('adaptive-fg.svg', G.svg(c.fg(), 256));
+  fs.writeFileSync('mono.svg', G.svg(c.mono(), 256));
+  fs.writeFileSync('maskable.svg', G.svg(c.bg(64) + c.fg(), 64));
+  console.log('svgs written (' + LOGO + ')'); process.exit(0);
+}
 // How big the sign is drawn in each icon. The ricochet reaches into the corners (walls, brick row),
 // so it is smaller where a launcher may cut a circle out of the icon.
 const FIT = { ricochet: { icon: 0.86, fg: 0.68, mono: 0.68, mask: 0.8 } }[LOGO] || { icon: 0.86, fg: 0.8, mono: 0.8, mask: 0.9 };
 const place = (k, body) => `<g transform="translate(512 512) scale(${FIT[k]}) translate(-512 -512)">${body}</g>`;
-if (process.argv.includes('--options')) {
-  fs.mkdirSync('options', { recursive: true });
-  for (const [k, f] of Object.entries(SIGNS)) fs.writeFileSync(`options/${k}.svg`, svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${f()}</g>`));
-  console.log('options written'); process.exit(0);
-}
 const sign = SIGNS[LOGO];
 // full icon (iOS, PWA, legacy Android): wall + sign, the sign a little smaller to breathe
 fs.writeFileSync('icon.svg', svg(wall() + place('icon', sign())));
