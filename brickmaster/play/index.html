@@ -15,7 +15,8 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:#0a0c1c;overflow:hidden;overscroll-behavior:none}
 body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#wrap{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);display:flex;align-items:center;justify-content:center}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#safeProbe{position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 #stage{position:relative;--s:1;touch-action:none;overflow:hidden;color:var(--ink);font-family:var(--ko);background:var(--bg)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .btn{font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));line-height:1;color:var(--ink);background:var(--panel);
@@ -26,9 +27,10 @@ body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-selec
 .btn.big:active{transform:translate(calc(var(--s)*2px),calc(var(--s)*2px));box-shadow:calc(var(--s)*2px) calc(var(--s)*2px) 0 var(--hot)}
 .btn.ad{border-color:var(--cool);color:var(--cool)}
 .btn.ad::after{content:"AD";font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));margin-left:calc(var(--s)*8px);padding:calc(var(--s)*3px);background:var(--cool);color:var(--bg);vertical-align:middle}
-#recall{position:absolute;right:calc(var(--s)*14px);bottom:calc(var(--s)*12px);font-family:var(--ko);font-size:calc(var(--s)*15px);padding:calc(var(--s)*7px) calc(var(--s)*12px)}
+#recall{position:absolute;right:calc(var(--s)*14px);bottom:calc(var(--fieldB,0px) + var(--s)*12px);font-family:var(--ko);font-size:calc(var(--s)*15px);padding:calc(var(--s)*7px) calc(var(--s)*12px)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*13px);
-  background:var(--ov);padding:calc(var(--s)*24px);text-align:center;box-sizing:border-box}
+  background:var(--ov);padding:calc(var(--s)*24px);text-align:center;box-sizing:border-box;
+  border-top:var(--safeT,0px) solid transparent;border-bottom:var(--safeB,0px) solid transparent} /* keep content off the camera cutout and home bar */
 #title{background:linear-gradient(var(--ov) 0 30%,transparent 46%,transparent 54%,var(--ov) 72%)}
 .logo{font-family:var(--disp);font-size:calc(var(--s)*30px*var(--dsz));line-height:1.15;color:var(--gold);text-shadow:calc(var(--s)*3px) calc(var(--s)*3px) 0 var(--hot),calc(var(--s)*6px) calc(var(--s)*6px) 0 var(--logo2);margin:0;animation:bob 2.4s ease-in-out infinite}
 .sub{font-size:calc(var(--s)*20px);color:var(--cool);margin:0}
@@ -140,7 +142,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .newNote{margin:0;font-size:calc(var(--s)*17px);color:var(--cool)}
 #over.win h2{animation:numPop .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes starPop{from{transform:scale(0) rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
-#shieldOffer{position:absolute;left:calc(var(--s)*12px);right:calc(var(--s)*12px);bottom:calc(var(--s)*92px);display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:calc(var(--s)*10px);
+#shieldOffer{position:absolute;left:calc(var(--s)*12px);right:calc(var(--s)*12px);bottom:calc(var(--fieldB,0px) + var(--s)*92px);display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:calc(var(--s)*10px);
   padding:calc(var(--s)*10px) calc(var(--s)*12px);background:color-mix(in srgb,var(--panel) 92%,transparent);border:calc(var(--s)*2px) solid #6ec8ff;border-radius:calc(var(--s)*14px);
   box-shadow:0 0 calc(var(--s)*24px) rgba(110,200,255,.5);color:var(--ink);overflow:hidden;z-index:5}
 #shieldOffer.go{animation:offerIn .35s cubic-bezier(.2,1.6,.4,1) both}
@@ -203,7 +205,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .iconBtn{display:grid;place-items:center;width:calc(var(--s)*40px);height:calc(var(--s)*40px);padding:0;border-radius:calc(var(--s)*12px);cursor:pointer;
   background:rgba(8,10,20,.78);border:1px solid color-mix(in srgb,var(--cool) 55%,transparent);color:#fff;box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--cool) 30%,transparent)}
 .iconBtn svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#pauseBtn{position:absolute;right:calc(var(--s)*10px);top:calc(var(--s)*12px);z-index:4}
+#pauseBtn{position:absolute;right:calc(var(--s)*10px);top:calc(var(--safeT,0px) + var(--s)*12px);z-index:4}
 #pauseBtn svg{fill:currentColor;stroke:none}
 .iconBtn:active{transform:scale(.94)}
 .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*10px);min-height:0}
@@ -303,6 +305,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 @media (prefers-reduced-motion:reduce){.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
 </style>
 
+<div id="safeProbe" aria-hidden="true"></div>
 <div id="wrap"><div id="stage">
   <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
   <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
@@ -3576,9 +3579,11 @@ function drawHud(now, ch) {
 
 function draw(now) {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  ctx.fillStyle = TH.css.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = TH.css.bg; ctx.fillRect(0, 0, W, VH);
   const sx = S.shake ? (rnd() - 0.5) * 2 * S.shake : 0, sy = S.shake ? (rnd() - 0.5) * 2 * S.shake : 0;
   const ch = chapterOf(S.turn);
+  // everything on the field is drawn in field units, FOY lower on tall screens (see resize)
+  ctx.save(); ctx.translate(0, FOY);
   ctx.save(); ctx.translate(sx, sy);
   if (S.camZ > 0.001) { // camera punch on big breaks
     ctx.translate(W / 2, H * 0.45); ctx.scale(1 + S.camZ, 1 + S.camZ); ctx.rotate(S.camR); ctx.translate(-W / 2, -H * 0.45);
@@ -3724,7 +3729,7 @@ function draw(now) {
   }
   // coins flying to the HUD gold counter
   for (const c of flyers) {
-    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * 50;
+    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); // into the HUD gold
     ctx.drawImage(glow(TH.css.gold), x - 9, y - 9, 18, 18);
     ctx.beginPath(); ctx.ellipse(x, y, 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8, 4.5, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
@@ -3790,12 +3795,10 @@ function draw(now) {
   if (S.wipe > 0) {
     const k = 1 - S.wipe;
     ctx.save(); ctx.globalAlpha = S.wipe;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.rect(0, -FOY, W, VH); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2, true); ctx.fill('evenodd');
     ctx.strokeStyle = TH.accent; ctx.lineWidth = 10 * S.wipe; ctx.beginPath(); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
-
-  if (S.phase !== 'title') drawHud(now, ch);
 
   if (S.phase === 'fire' && S.timeScale > 1) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3804,7 +3807,10 @@ function draw(now) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300);
     outlined('HOLD & AIM', W / 2, H - 22, TH.css.dim, 8); ctx.globalAlpha = 1;
   }
-  if (S.flash > 0) { ctx.fillStyle = `rgba(${S.flashCol},${S.flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+  ctx.restore(); // end field
+  // the HUD stays at the top of the screen, just under the camera cutout
+  if (S.phase !== 'title') { ctx.save(); ctx.translate(0, HOY); drawHud(now, ch); ctx.restore(); }
+  if (S.flash > 0) { ctx.fillStyle = `rgba(${S.flashCol},${S.flash * 0.5})`; ctx.fillRect(0, 0, W, VH); }
 }
 
 // ---- 85-rank.js ----
@@ -3920,19 +3926,35 @@ function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp
 
 // ---- 90-main.js ----
 // Screen fit, input, buttons and the main loop.
-let scale = 1, dpr = 1;
+// The 420x780 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
+// VH is the canvas height in field units. The HUD sits just below the safe area (camera cutout, notch)
+// at HOY; the field moves down to FOY, so the spare height is split above and below it.
+let scale = 1, dpr = 1, VH = H, FOY = 0, HOY = 0;
 function resize() {
-  scale = Math.min(wrap.clientWidth / W, wrap.clientHeight / H);
+  // safe area in CSS px: what the browser reports, or what the Android app passes in (__BM_SAFE)
+  const cs = getComputedStyle($('safeProbe'));
+  let sT = parseFloat(cs.paddingTop) || 0, sB = parseFloat(cs.paddingBottom) || 0;
+  const app = window.__BM_SAFE;
+  if (app) { sT = Math.max(sT, +app.top || 0); sB = Math.max(sB, +app.bottom || 0); }
+  const aw = wrap.clientWidth, ah = wrap.clientHeight;
+  scale = Math.min(aw / W, Math.max(1, ah - sT - sB) / H);
+  VH = Math.min(ah / scale, H * 1.45); // past this a very tall screen keeps thin bars
+  const off = (ah - VH * scale) / 2, safeT = Math.max(0, sT - off) / scale, safeB = Math.max(0, sB - off) / scale;
+  const free = Math.max(0, VH - H - safeT - safeB);
+  HOY = safeT; FOY = safeT + free * 0.5;
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  stage.style.width = W * scale + 'px'; stage.style.height = H * scale + 'px';
+  stage.style.width = W * scale + 'px'; stage.style.height = VH * scale + 'px';
   stage.style.setProperty('--s', scale);
-  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  stage.style.setProperty('--safeT', safeT * scale + 'px'); stage.style.setProperty('--safeB', safeB * scale + 'px');
+  stage.style.setProperty('--fieldB', (VH - FOY - H) * scale + 'px'); // stage bottom to field bottom
+  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(VH * scale * dpr);
 }
 addEventListener('resize', resize);
+window.__bmResize = resize; // the Android app calls this when the cutout insets arrive
 resize();
 
 // Aim by pointing where the shot should go; drag below the launcher line to cancel.
-function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; }
+function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - FOY }; }
 function setAim(e) {
   const p = toLocal(e);
   if (p.y > LY - 8) { S.aimOk = false; return; }

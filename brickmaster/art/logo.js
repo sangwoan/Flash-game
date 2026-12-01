@@ -1,6 +1,7 @@
-// Brickmaster app icon: a neon sign on a dark brick wall. Since v3.3 it is one big neon brick split
-// along a lightning crack (cyan and magenta halves), light and the ball bursting out of the gap.
-// Other concepts stay below (SIGNS) for comparison: node logo.js --options.
+// Brickmaster app icon: a neon sign on a dark brick wall. Since v3.4 it is a shot from the game: the
+// ball's aim line bounces off the right wall at a true mirror angle and hits the top-right brick of a
+// row, framed by the side walls and the floor line. Other concepts stay below (SIGNS) for comparison:
+// node logo.js --options.
 // node logo.js -> writes the SVGs (full icon, adaptive foreground/background, monochrome, wordmark).
 const fs = require('fs');
 const C = { cyan: '#38f2ff', magenta: '#ff3ea5', gold: '#ffd23f', wall: '#0b0716' };
@@ -71,16 +72,34 @@ function signCrown() {
   </g>
   ${ball(262, 278, 22, NEON.gold, '#fff3c4')}${ball(762, 278, 22, NEON.gold, '#fff3c4')}${ball(512, 216, 44, NEON.magenta, '#ffb3dc')}</g>`;
 }
-// 3 RICOCHET: the aim line from the game - the ball's path bounces off the wall into a brick.
+// 3 RICOCHET: a shot from the game. The ball's aim line goes up to the right wall and reflects at
+// the same angle it came in (about 58 degrees, a narrow V, not a right angle), then hits the bottom
+// of the top-right brick. Walls, a row of bricks and the floor line frame it like the playfield.
 function signRicochet() {
+  const wl = 180, wr = 844, top = 196, bh = 100, bw = 200, gap = 22, floor = 936;
+  const bx = i => wl + 10 + i * (bw + gap);
+  const start = [600, 880], hit = [720, top + bh];
+  // equal angles on both sides of the wall: one slope for the whole path
+  const k = (start[1] - hit[1]) / ((wr - start[0]) + (wr - hit[0])), bounce = [wr, start[1] - k * (wr - start[0])];
+  const dashes = (a, b, on = 44, off = 24) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len; let d = '';
+    for (let t = 0; t < len; t += on + off) { const e = Math.min(len, t + on); d += `M${(a[0] + ux * t).toFixed(1)} ${(a[1] + uy * t).toFixed(1)} L${(a[0] + ux * e).toFixed(1)} ${(a[1] + uy * e).toFixed(1)} `; }
+    return d;
+  };
+  const from = [start[0] + 30, start[1] - 30 * k], path = dashes(from, bounce) + dashes(bounce, [hit[0] + 6, hit[1] + 6 * k]);
+  const [bx0, by0] = bounce, [hx, hy] = hit;
+  const flash = `M${bx0 - 14} ${by0} L${bx0 - 52} ${by0} M${bx0 - 12} ${by0 - 12} L${bx0 - 40} ${by0 - 40} M${bx0 - 12} ${by0 + 12} L${bx0 - 40} ${by0 + 40}`;
+  const sparks = `M${hx - 20} ${hy + 18} L${hx - 58} ${hy + 46} M${hx + 22} ${hy + 18} L${hx + 50} ${hy + 50} M${hx} ${hy + 22} L${hx} ${hy + 62}`;
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    ${tube('M220 170 V860', NEON.violet, 12)}
-    ${tube(R(600, 190, 270, 140, 30), NEON.magenta, 18)}
-    ${tube(R(600, 364, 270, 140, 30), NEON.blue, 14)}
-    ${tube('M474 790 L432 718 M410 680 L368 608 M346 570 L304 498 M282 460 L240 388 M250 352 L300 322 M334 302 L384 272 M418 252 L468 222 M502 202 L552 172', NEON.cyan, 13)}
-    ${tube('M220 376 L184 356 M220 376 L180 394 M220 376 L196 414', NEON.gold, 9)}
-    ${tube('M600 232 L556 208 M600 264 L552 276 M628 190 L610 146', NEON.gold, 10)}
-  </g>${ball(500, 840, 48, NEON.cyan, '#d9fbff')}`;
+    ${tube(`M${wl} 150 V${floor} M${wr} 150 V${floor}`, NEON.violet, 11)}
+    ${tube(`M${wl} ${floor} H${wr}`, NEON.cyan, 7)}
+    ${tube(R(bx(0), top, bw, bh, 26), NEON.blue, 14)}
+    ${tube(R(bx(1), top, bw, bh, 26), NEON.violet, 14)}
+    ${tube(R(bx(2), top, bw, bh, 26), NEON.magenta, 18)}
+    ${tube(path, NEON.white, 11)}
+    ${tube(flash, NEON.gold, 9)}
+    ${tube(sparks, NEON.gold, 10)}
+  </g>${ball(start[0], start[1], 46, NEON.cyan, '#d9fbff')}`;
 }
 // 4 CRACK: one big neon brick splitting along a lightning crack, light pouring out of the gap.
 function signCrack() {
@@ -120,7 +139,11 @@ const svg = (body, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" view
 
 // node logo.js            -> icons for LOGO (below)
 // node logo.js --options  -> options/<concept>.svg, one full icon per concept, to compare
-const LOGO = process.env.LOGO || 'crack'; // v3.3: the cracked brick (v3.2 was 'b')
+const LOGO = process.env.LOGO || 'ricochet'; // v3.4: the ricochet shot (v3.3 'crack', v3.2 'b')
+// How big the sign is drawn in each icon. The ricochet reaches into the corners (walls, brick row),
+// so it is smaller where a launcher may cut a circle out of the icon.
+const FIT = { ricochet: { icon: 0.86, fg: 0.68, mono: 0.68, mask: 0.8 } }[LOGO] || { icon: 0.86, fg: 0.8, mono: 0.8, mask: 0.9 };
+const place = (k, body) => `<g transform="translate(512 512) scale(${FIT[k]}) translate(-512 -512)">${body}</g>`;
 if (process.argv.includes('--options')) {
   fs.mkdirSync('options', { recursive: true });
   for (const [k, f] of Object.entries(SIGNS)) fs.writeFileSync(`options/${k}.svg`, svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${f()}</g>`));
@@ -128,15 +151,15 @@ if (process.argv.includes('--options')) {
 }
 const sign = SIGNS[LOGO];
 // full icon (iOS, PWA, legacy Android): wall + sign, the sign a little smaller to breathe
-fs.writeFileSync('icon.svg', svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${sign()}</g>`));
+fs.writeFileSync('icon.svg', svg(wall() + place('icon', sign())));
 // Android adaptive icon: background = wall, foreground = sign inside the 66/108 safe circle
 fs.writeFileSync('adaptive-bg.svg', svg(wall()));
-fs.writeFileSync('adaptive-fg.svg', svg(`<g transform="translate(512 512) scale(.8) translate(-512 -512)">${sign()}</g>`));
+fs.writeFileSync('adaptive-fg.svg', svg(place('fg', sign())));
 // Android 13 themed icon: the same shapes in one flat colour, no glow
 const flat = sign().replace(/<(path|circle|ellipse)\b[^>]*filter="[^"]*"[^>]*\/>/g, '')
   .replace(/stroke="#ffffff" stroke-width="[\d.]+" opacity="[^"]*"/g, 'stroke="none"').replace(/(stroke|fill)="#(?!ffffff)[0-9a-fA-F]{6}"/g, '$1="#ffffff"')
   ;
-fs.writeFileSync('mono.svg', svg(`<g transform="translate(512 512) scale(.8) translate(-512 -512)">${flat}</g>`.replace(/<svg[^>]*>|<\/svg>/g, '')).replace(defs, ''));
+fs.writeFileSync('mono.svg', svg(place('mono', flat)).replace(defs, ''));
 // maskable PWA icon: like the full icon with the sign inside the 80% safe zone
-fs.writeFileSync('maskable.svg', svg(wall() + `<g transform="translate(512 512) scale(.9) translate(-512 -512)">${sign()}</g>`));
+fs.writeFileSync('maskable.svg', svg(wall() + place('mask', sign())));
 console.log('svgs written');

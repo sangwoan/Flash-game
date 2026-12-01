@@ -56,7 +56,7 @@ still opens offline. It needs a web host. With GitHub Pages:
 | Path | What |
 |---|---|
 | `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet and vibration |
-| `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode |
+| `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode, camera cutout insets (`__BM_SAFE`) |
 | `res/` | launcher icons (adaptive, round, themed monochrome), splash logo, theme |
 | `build.sh` | aapt2 -> javac -> d8 -> zipalign -> apksigner |
 | `brickmaster.apk` | the signed build to install |

@@ -767,9 +767,11 @@ function drawHud(now, ch) {
 
 function draw(now) {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  ctx.fillStyle = TH.css.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = TH.css.bg; ctx.fillRect(0, 0, W, VH);
   const sx = S.shake ? (rnd() - 0.5) * 2 * S.shake : 0, sy = S.shake ? (rnd() - 0.5) * 2 * S.shake : 0;
   const ch = chapterOf(S.turn);
+  // everything on the field is drawn in field units, FOY lower on tall screens (see resize)
+  ctx.save(); ctx.translate(0, FOY);
   ctx.save(); ctx.translate(sx, sy);
   if (S.camZ > 0.001) { // camera punch on big breaks
     ctx.translate(W / 2, H * 0.45); ctx.scale(1 + S.camZ, 1 + S.camZ); ctx.rotate(S.camR); ctx.translate(-W / 2, -H * 0.45);
@@ -915,7 +917,7 @@ function draw(now) {
   }
   // coins flying to the HUD gold counter
   for (const c of flyers) {
-    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * 50;
+    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); // into the HUD gold
     ctx.drawImage(glow(TH.css.gold), x - 9, y - 9, 18, 18);
     ctx.beginPath(); ctx.ellipse(x, y, 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8, 4.5, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
@@ -981,12 +983,10 @@ function draw(now) {
   if (S.wipe > 0) {
     const k = 1 - S.wipe;
     ctx.save(); ctx.globalAlpha = S.wipe;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.rect(0, -FOY, W, VH); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2, true); ctx.fill('evenodd');
     ctx.strokeStyle = TH.accent; ctx.lineWidth = 10 * S.wipe; ctx.beginPath(); ctx.arc(W / 2, H * 0.45, k * 700, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
-
-  if (S.phase !== 'title') drawHud(now, ch);
 
   if (S.phase === 'fire' && S.timeScale > 1) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -995,5 +995,8 @@ function draw(now) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300);
     outlined('HOLD & AIM', W / 2, H - 22, TH.css.dim, 8); ctx.globalAlpha = 1;
   }
-  if (S.flash > 0) { ctx.fillStyle = `rgba(${S.flashCol},${S.flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+  ctx.restore(); // end field
+  // the HUD stays at the top of the screen, just under the camera cutout
+  if (S.phase !== 'title') { ctx.save(); ctx.translate(0, HOY); drawHud(now, ch); ctx.restore(); }
+  if (S.flash > 0) { ctx.fillStyle = `rgba(${S.flashCol},${S.flash * 0.5})`; ctx.fillRect(0, 0, W, VH); }
 }

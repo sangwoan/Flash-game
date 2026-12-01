@@ -1,17 +1,33 @@
 // Screen fit, input, buttons and the main loop.
-let scale = 1, dpr = 1;
+// The 420x780 field keeps its size; a taller screen gets a taller canvas instead of black bars (v3.4).
+// VH is the canvas height in field units. The HUD sits just below the safe area (camera cutout, notch)
+// at HOY; the field moves down to FOY, so the spare height is split above and below it.
+let scale = 1, dpr = 1, VH = H, FOY = 0, HOY = 0;
 function resize() {
-  scale = Math.min(wrap.clientWidth / W, wrap.clientHeight / H);
+  // safe area in CSS px: what the browser reports, or what the Android app passes in (__BM_SAFE)
+  const cs = getComputedStyle($('safeProbe'));
+  let sT = parseFloat(cs.paddingTop) || 0, sB = parseFloat(cs.paddingBottom) || 0;
+  const app = window.__BM_SAFE;
+  if (app) { sT = Math.max(sT, +app.top || 0); sB = Math.max(sB, +app.bottom || 0); }
+  const aw = wrap.clientWidth, ah = wrap.clientHeight;
+  scale = Math.min(aw / W, Math.max(1, ah - sT - sB) / H);
+  VH = Math.min(ah / scale, H * 1.45); // past this a very tall screen keeps thin bars
+  const off = (ah - VH * scale) / 2, safeT = Math.max(0, sT - off) / scale, safeB = Math.max(0, sB - off) / scale;
+  const free = Math.max(0, VH - H - safeT - safeB);
+  HOY = safeT; FOY = safeT + free * 0.5;
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  stage.style.width = W * scale + 'px'; stage.style.height = H * scale + 'px';
+  stage.style.width = W * scale + 'px'; stage.style.height = VH * scale + 'px';
   stage.style.setProperty('--s', scale);
-  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  stage.style.setProperty('--safeT', safeT * scale + 'px'); stage.style.setProperty('--safeB', safeB * scale + 'px');
+  stage.style.setProperty('--fieldB', (VH - FOY - H) * scale + 'px'); // stage bottom to field bottom
+  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(VH * scale * dpr);
 }
 addEventListener('resize', resize);
+window.__bmResize = resize; // the Android app calls this when the cutout insets arrive
 resize();
 
 // Aim by pointing where the shot should go; drag below the launcher line to cancel.
-function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; }
+function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - FOY }; }
 function setAim(e) {
   const p = toLocal(e);
   if (p.y > LY - 8) { S.aimOk = false; return; }

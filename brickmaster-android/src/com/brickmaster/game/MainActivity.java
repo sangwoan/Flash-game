@@ -14,6 +14,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -62,6 +63,7 @@ public class MainActivity extends Activity {
     private View splash;
     private TextView status;
     private boolean shown = false;
+    private float safeTop = 0, safeBottom = 0; // camera cutout, in CSS px
 
     @Override
     protected void onCreate(Bundle state) {
@@ -89,6 +91,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 hideSplash();
+                pushSafeArea();
             }
 
             @Override
@@ -106,6 +109,25 @@ public class MainActivity extends Activity {
         splash = buildSplash();
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // draw under the camera cutout too; the game keeps its HUD below it (see pushSafeArea)
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    DisplayCutout cut = insets.getDisplayCutout();
+                    float d = getResources().getDisplayMetrics().density;
+                    safeTop = cut == null ? 0 : cut.getSafeInsetTop() / d;
+                    safeBottom = cut == null ? 0 : cut.getSafeInsetBottom() / d;
+                    pushSafeArea();
+                }
+                return insets;
+            }
+        });
         immersive();
         load();
     }
@@ -196,8 +218,15 @@ public class MainActivity extends Activity {
         String save = prefs.getString("save", "");
         String head = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no\">"
                 + "<script>window.ReactNativeWebView={postMessage:function(m){BMNative.post(String(m))}};"
-                + "window.__BM_SAVE=" + JSONObject.quote(save) + ";window.__BM_APP=1;</script>";
+                + "window.__BM_SAVE=" + JSONObject.quote(save) + ";window.__BM_APP=1;"
+                + "window.__BM_SAFE={top:" + safeTop + ",bottom:" + safeBottom + "};</script>";
         web.loadDataWithBaseURL(BASE_URL, head + html, "text/html", "utf-8", null);
+    }
+
+    // The cutout size can arrive after the page: hand it over and let the game re-fit.
+    private void pushSafeArea() {
+        if (web == null || !shown) return;
+        web.evaluateJavascript("window.__BM_SAFE={top:" + safeTop + ",bottom:" + safeBottom + "};window.__bmResize&&window.__bmResize();", null);
     }
 
     private static String readAll(InputStream in) throws java.io.IOException {

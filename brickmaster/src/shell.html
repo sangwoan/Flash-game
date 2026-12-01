@@ -15,7 +15,8 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:#0a0c1c;overflow:hidden;overscroll-behavior:none}
 body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#wrap{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);display:flex;align-items:center;justify-content:center}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#safeProbe{position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 #stage{position:relative;--s:1;touch-action:none;overflow:hidden;color:var(--ink);font-family:var(--ko);background:var(--bg)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .btn{font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));line-height:1;color:var(--ink);background:var(--panel);
@@ -26,9 +27,10 @@ body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-selec
 .btn.big:active{transform:translate(calc(var(--s)*2px),calc(var(--s)*2px));box-shadow:calc(var(--s)*2px) calc(var(--s)*2px) 0 var(--hot)}
 .btn.ad{border-color:var(--cool);color:var(--cool)}
 .btn.ad::after{content:"AD";font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));margin-left:calc(var(--s)*8px);padding:calc(var(--s)*3px);background:var(--cool);color:var(--bg);vertical-align:middle}
-#recall{position:absolute;right:calc(var(--s)*14px);bottom:calc(var(--s)*12px);font-family:var(--ko);font-size:calc(var(--s)*15px);padding:calc(var(--s)*7px) calc(var(--s)*12px)}
+#recall{position:absolute;right:calc(var(--s)*14px);bottom:calc(var(--fieldB,0px) + var(--s)*12px);font-family:var(--ko);font-size:calc(var(--s)*15px);padding:calc(var(--s)*7px) calc(var(--s)*12px)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*13px);
-  background:var(--ov);padding:calc(var(--s)*24px);text-align:center;box-sizing:border-box}
+  background:var(--ov);padding:calc(var(--s)*24px);text-align:center;box-sizing:border-box;
+  border-top:var(--safeT,0px) solid transparent;border-bottom:var(--safeB,0px) solid transparent} /* keep content off the camera cutout and home bar */
 #title{background:linear-gradient(var(--ov) 0 30%,transparent 46%,transparent 54%,var(--ov) 72%)}
 .logo{font-family:var(--disp);font-size:calc(var(--s)*30px*var(--dsz));line-height:1.15;color:var(--gold);text-shadow:calc(var(--s)*3px) calc(var(--s)*3px) 0 var(--hot),calc(var(--s)*6px) calc(var(--s)*6px) 0 var(--logo2);margin:0;animation:bob 2.4s ease-in-out infinite}
 .sub{font-size:calc(var(--s)*20px);color:var(--cool);margin:0}
@@ -140,7 +142,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .newNote{margin:0;font-size:calc(var(--s)*17px);color:var(--cool)}
 #over.win h2{animation:numPop .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes starPop{from{transform:scale(0) rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
-#shieldOffer{position:absolute;left:calc(var(--s)*12px);right:calc(var(--s)*12px);bottom:calc(var(--s)*92px);display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:calc(var(--s)*10px);
+#shieldOffer{position:absolute;left:calc(var(--s)*12px);right:calc(var(--s)*12px);bottom:calc(var(--fieldB,0px) + var(--s)*92px);display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:calc(var(--s)*10px);
   padding:calc(var(--s)*10px) calc(var(--s)*12px);background:color-mix(in srgb,var(--panel) 92%,transparent);border:calc(var(--s)*2px) solid #6ec8ff;border-radius:calc(var(--s)*14px);
   box-shadow:0 0 calc(var(--s)*24px) rgba(110,200,255,.5);color:var(--ink);overflow:hidden;z-index:5}
 #shieldOffer.go{animation:offerIn .35s cubic-bezier(.2,1.6,.4,1) both}
@@ -203,7 +205,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .iconBtn{display:grid;place-items:center;width:calc(var(--s)*40px);height:calc(var(--s)*40px);padding:0;border-radius:calc(var(--s)*12px);cursor:pointer;
   background:rgba(8,10,20,.78);border:1px solid color-mix(in srgb,var(--cool) 55%,transparent);color:#fff;box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--cool) 30%,transparent)}
 .iconBtn svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#pauseBtn{position:absolute;right:calc(var(--s)*10px);top:calc(var(--s)*12px);z-index:4}
+#pauseBtn{position:absolute;right:calc(var(--s)*10px);top:calc(var(--safeT,0px) + var(--s)*12px);z-index:4}
 #pauseBtn svg{fill:currentColor;stroke:none}
 .iconBtn:active{transform:scale(.94)}
 .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*10px);min-height:0}
@@ -303,6 +305,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 @media (prefers-reduced-motion:reduce){.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
 </style>
 
+<div id="safeProbe" aria-hidden="true"></div>
 <div id="wrap"><div id="stage">
   <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
   <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
