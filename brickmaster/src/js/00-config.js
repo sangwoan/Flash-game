@@ -1,7 +1,7 @@
 'use strict';
 // Field geometry (logical units; the canvas is scaled to the screen).
 const W = 420, H = 780, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
-const GAME_VER = '3.6'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.7'; // shown in settings, with the Android app's version when inside the app
 const FB = TOP + ROWS * RH;   // red line (688): a brick reaching it costs HP
 const LY = 716;               // launcher line
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
