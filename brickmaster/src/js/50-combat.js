@@ -319,7 +319,7 @@ function hitBrick(br, b) {
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
   if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron;
-  if (b.splitKid) d *= S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
+  if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
     d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
     b.rush = Math.min(20, b.rush + 1);
@@ -334,12 +334,15 @@ function hitBrick(br, b) {
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
   if (S.lv.split > 0 && !b.temp && !b.split) {
     b.split = true;
-    const sp = Math.hypot(b.vx, b.vy);
+    const sp = Math.hypot(b.vx, b.vy), col = UPG.split.col;
+    // a soft pink ring where it splits; the copies peel off the ball (they fade in, see drawBalls)
+    rings.push({ x: b.x, y: b.y, r: 22, life: 0.24, max: 0.24, col });
     for (let k = 1; k <= S.lv.split; k++) {
       const a = Math.atan2(b.vy, b.vx) + (k % 2 ? 1 : -1) * 0.32 * Math.ceil(k / 2);
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
-      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; S.movers.push(kid);
+      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; kid.age = 0; S.movers.push(kid);
+      if (parts.length < 650) parts.push({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 });
     }
   }
 }

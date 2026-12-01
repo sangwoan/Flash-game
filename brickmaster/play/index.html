@@ -455,7 +455,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.8'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.9'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -484,6 +484,9 @@ const $ = id => document.getElementById(id);
 // Balance knobs. Every tuning number lives here; t = turn number.
 const BAL = {
   startBalls: 5,
+  // 분열 (v3.9): the split-off balls deal half damage (they used to deal full damage, so one level
+  // felt like doubling the damage) and are drawn as see-through copies of the ball.
+  splitDmg: 0.5,
   ballSpeed: 760, fireGap: 0.055,
   hp: t => Math.max(1, Math.round(t * (1 + t / 12) * Math.pow(1.045, t))), // exponential tail ends runaway builds
   density: t => Math.min(0.82, 0.48 + t * 0.012),
@@ -528,9 +531,11 @@ const BAL = {
   // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~150 runs to 20-5.
   // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
   // v3.8: the empty top lane lets balls work the wall from above, which the bot turns into ~15% faster
-  // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brings it back to ~148 (1.03: ~188).
+  // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brought it back to ~148 (1.03: ~188).
+  // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gives ~151
+  // (1.025: ~140).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.0275,
+  hpRamp: 1.026,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -636,7 +641,7 @@ const UPG = {
   fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, `Broken bricks burst into fire (×${n + 1.5} power, wider each level)`), apply() {} },
   chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
   pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${10 * n}% 확률로 벽돌을 뚫고 지나감`, `${10 * n}% chance to pass through a brick`), apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
-  split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐`, `Balls split in ${n + 1} on their first hit`), apply() {} },
+  split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
   rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, `Each hit gives that ball +${30 * n}% damage and more speed`), apply() {} },
   iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to iron: pierces every brick, ×${ironMul(n)} damage`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
@@ -1435,6 +1440,9 @@ function loadSave() {
   } catch (e) {}
   if (!SAVE.champSeasons || typeof SAVE.champSeasons !== 'object') SAVE.champSeasons = {};
   SAVE.unlocked = clamp(Math.floor(+SAVE.unlocked) || 0, 0, 999);
+  // numbers stay numbers even in a damaged save (null, text): fall back to the fresh value (v3.9)
+  { const fresh = freshSave(); for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number' && k !== 'layout') SAVE[k] = SAVE[k] !== null && Number.isFinite(+SAVE[k]) ? +SAVE[k] : fresh[k]; }
+  SAVE.gold = Math.max(0, SAVE.gold);
   if (!SAVE.stars || typeof SAVE.stars !== 'object') SAVE.stars = {};
   // v0.7 removed the armour upgrade (one life only): refund what was spent on it
   // v0.9: stages became 5-level stages; earlier progress maps onto the new levels by count
@@ -2001,7 +2009,7 @@ function hitBrick(br, b) {
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
   if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron;
-  if (b.splitKid) d *= S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
+  if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
     d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
     b.rush = Math.min(20, b.rush + 1);
@@ -2016,12 +2024,15 @@ function hitBrick(br, b) {
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
   if (S.lv.split > 0 && !b.temp && !b.split) {
     b.split = true;
-    const sp = Math.hypot(b.vx, b.vy);
+    const sp = Math.hypot(b.vx, b.vy), col = UPG.split.col;
+    // a soft pink ring where it splits; the copies peel off the ball (they fade in, see drawBalls)
+    rings.push({ x: b.x, y: b.y, r: 22, life: 0.24, max: 0.24, col });
     for (let k = 1; k <= S.lv.split; k++) {
       const a = Math.atan2(b.vy, b.vx) + (k % 2 ? 1 : -1) * 0.32 * Math.ceil(k / 2);
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
-      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; S.movers.push(kid);
+      const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; kid.age = 0; S.movers.push(kid);
+      if (parts.length < 650) parts.push({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 });
     }
   }
 }
@@ -2116,6 +2127,7 @@ function moveBall(b, dt) {
   }
   b.trail.push(b.x, b.y);
   if (b.trail.length > 10) b.trail.splice(0, 2);
+  if (b.splitKid) b.age += dt; // fade-in of a split-off ball
 }
 
 // Aim guide: trace the shot through its first bounce, using the same collision rules.
@@ -3617,13 +3629,15 @@ function drawBalls(now) {
   const fever = S.fever;
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (const b of S.movers) {
+    // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
+    const kid = b.splitKid, ka = kid ? 0.5 * Math.min(1, b.age / 0.12) : 1, own = b.temp && !kid;
     const t = b.trail;
     for (let i = 0; i < t.length; i += 2) {
-      ctx.globalAlpha = (TH.light ? 0.05 : 0.07) + 0.05 * i; const s = b.r * (1.4 + i * 0.12);
-      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : b.temp ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d') : gl;
+      ctx.globalAlpha = ((TH.light ? 0.05 : 0.07) + 0.05 * i) * ka; const s = b.r * (1.4 + i * 0.12);
+      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : own ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d') : gl;
       ctx.drawImage(g, t[i] - s, t[i + 1] - s, s * 2, s * 2);
     }
-    ctx.globalAlpha = TH.light ? 0.55 : 0.9; ctx.drawImage(b.temp ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
+    ctx.globalAlpha = (TH.light ? 0.55 : 0.9) * ka; ctx.drawImage(own ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const outline = TH.brick === 'comic' || TH.light;
@@ -3631,9 +3645,15 @@ function drawBalls(now) {
   for (const b of S.movers) if (!b.temp && !b.iron) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
   for (const h of homers) { ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
   ctx.fill(); if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
-  ctx.fillStyle = TH.ball.temp; ctx.beginPath();
-  for (const b of S.movers) if (b.temp) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
+  ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
+  for (const b of S.movers) if (b.temp && !b.splitKid) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
   ctx.fill(); if (outline) ctx.stroke();
+  for (const b of S.movers) if (b.splitKid) { // split-off balls: the ball's colour at half strength, with a faint rim
+    const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   // iron balls: heavy steel spheres
   for (const b of S.movers) if (b.iron) {
     const g = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.4, 1, b.x, b.y, b.r);

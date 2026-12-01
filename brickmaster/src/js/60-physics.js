@@ -87,6 +87,7 @@ function moveBall(b, dt) {
   }
   b.trail.push(b.x, b.y);
   if (b.trail.length > 10) b.trail.splice(0, 2);
+  if (b.splitKid) b.age += dt; // fade-in of a split-off ball
 }
 
 // Aim guide: trace the shot through its first bounce, using the same collision rules.

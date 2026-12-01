@@ -771,13 +771,15 @@ function drawBalls(now) {
   const fever = S.fever;
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (const b of S.movers) {
+    // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
+    const kid = b.splitKid, ka = kid ? 0.5 * Math.min(1, b.age / 0.12) : 1, own = b.temp && !kid;
     const t = b.trail;
     for (let i = 0; i < t.length; i += 2) {
-      ctx.globalAlpha = (TH.light ? 0.05 : 0.07) + 0.05 * i; const s = b.r * (1.4 + i * 0.12);
-      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : b.temp ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d') : gl;
+      ctx.globalAlpha = ((TH.light ? 0.05 : 0.07) + 0.05 * i) * ka; const s = b.r * (1.4 + i * 0.12);
+      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : own ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d') : gl;
       ctx.drawImage(g, t[i] - s, t[i + 1] - s, s * 2, s * 2);
     }
-    ctx.globalAlpha = TH.light ? 0.55 : 0.9; ctx.drawImage(b.temp ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
+    ctx.globalAlpha = (TH.light ? 0.55 : 0.9) * ka; ctx.drawImage(own ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const outline = TH.brick === 'comic' || TH.light;
@@ -785,9 +787,15 @@ function drawBalls(now) {
   for (const b of S.movers) if (!b.temp && !b.iron) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
   for (const h of homers) { ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
   ctx.fill(); if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
-  ctx.fillStyle = TH.ball.temp; ctx.beginPath();
-  for (const b of S.movers) if (b.temp) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
+  ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
+  for (const b of S.movers) if (b.temp && !b.splitKid) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
   ctx.fill(); if (outline) ctx.stroke();
+  for (const b of S.movers) if (b.splitKid) { // split-off balls: the ball's colour at half strength, with a faint rim
+    const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   // iron balls: heavy steel spheres
   for (const b of S.movers) if (b.iron) {
     const g = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.4, 1, b.x, b.y, b.r);

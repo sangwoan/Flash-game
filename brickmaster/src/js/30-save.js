@@ -14,6 +14,9 @@ function loadSave() {
   } catch (e) {}
   if (!SAVE.champSeasons || typeof SAVE.champSeasons !== 'object') SAVE.champSeasons = {};
   SAVE.unlocked = clamp(Math.floor(+SAVE.unlocked) || 0, 0, 999);
+  // numbers stay numbers even in a damaged save (null, text): fall back to the fresh value (v3.9)
+  { const fresh = freshSave(); for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number' && k !== 'layout') SAVE[k] = SAVE[k] !== null && Number.isFinite(+SAVE[k]) ? +SAVE[k] : fresh[k]; }
+  SAVE.gold = Math.max(0, SAVE.gold);
   if (!SAVE.stars || typeof SAVE.stars !== 'object') SAVE.stars = {};
   // v0.7 removed the armour upgrade (one life only): refund what was spent on it
   // v0.9: stages became 5-level stages; earlier progress maps onto the new levels by count
