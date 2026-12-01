@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.11'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.12'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -86,8 +86,14 @@ const BAL = {
   // 1.0276 -> 139/161/150/145/158 (~151).
   // v3.11: card rebalance (학습 lost its free pick; 공 추가, 화염탄, 연쇄 번개, 치명타, 부식 got stronger),
   // a stronger bot overall: 1.029 -> 164/131, 1.030 -> 145/143/146/129, 1.031 -> 153/150.
-  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.031,
+  // v3.12: the campaign is 40 stages (200 levels). The ramp grows HP x1.2 a level by 19-1 and would run
+  // away past it, so from level hpLateFrom HP grows by a flat hpLate a level. Bot runs to 40-5 (to 20-5):
+  // from 100 at 1.105 a wall at 21-x (~4.6 runs a level) and then every level first try; from 100 at
+  // 1.12 the same wall and ~3 a level after; from 90 at 1.12-1.1225 ~1.2-2.3 a level, 20-5 at ~140 runs
+  // and 40-5 at ~310 (290/327 at 1.12, 309/308 at 1.1225); from 95 at 1.125 walls of 15-27 runs (502).
+  levelHp: g => g <= BAL.hpLateFrom ? BAL.hpCurve(g) : BAL.hpCurve(BAL.hpLateFrom) * Math.pow(BAL.hpLate, g - BAL.hpLateFrom),
+  hpCurve: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
+  hpRamp: 1.031, hpLateFrom: 90, hpLate: 1.1225,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.

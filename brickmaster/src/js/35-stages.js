@@ -4,9 +4,9 @@
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
 // Each stage also gets its own brick mix (GIMMICKS) on top of the base chances in BAL.
 const LEVELS_PER_STAGE = 5;
-// One brick mix per stage of the main campaign (20 stages, four zones). Every 5th stage pays
-// double gold. Past stage 20 the list repeats on tougher numbers.
-const MAIN_STAGES = 20;
+// One brick mix per stage of the main campaign (40 stages in eight zones since v3.12; it was 20).
+// Every 5th stage pays double gold. Past stage 40 the list repeats on tougher numbers.
+const MAIN_STAGES = 40;
 const GIMMICKS = [
   { get text() { return L('기본 규칙', 'Standard rules'); }, mod: {} },
   { get text() { return L('레이저 아이템과 강철 벽돌이 많음', 'Lots of lasers and steel bricks'); }, mod: { laser: 0.12, steel: 0.05 } },
@@ -28,6 +28,27 @@ const GIMMICKS = [
   { get text() { return L('체력 2배 벽돌과 강철', 'Double-HP bricks and steel'); }, mod: { doubleHp: 0.3, steel: 0.08 } },
   { get text() { return L('폭탄 연쇄와 +1 공', 'Chain blasts and +1 balls'); }, mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
   { get text() { return L('최후의 요새: 강철·체력 2배·레이저, 골드 2배', 'Last fortress: steel, double HP, lasers, double gold'); }, mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
+  // stages 21-40 (v3.12)
+  { get text() { return L('별빛 초원: 듬성듬성한 벽돌과 +1 공', 'Starlit steppe: sparse bricks and +1 balls'); }, mod: { orb: 0.15, density: -0.06 } },
+  { get text() { return L('관측소: 레이저와 강철', 'Observatory: lasers and steel'); }, mod: { laser: 0.2, steel: 0.06 } },
+  { get text() { return L('모래 폭풍: 폭탄과 슬라임', 'Sandstorm: bombs and slimes'); }, mod: { bomb: 0.1, slime: 0.1 } },
+  { get text() { return L('거대한 바위: 강철과 체력 2배', 'The great rock: steel and double HP'); }, mod: { steel: 0.12, doubleHp: 0.15 } },
+  { get text() { return L('마른 나무 숲: XP 상자, 골드 2배', 'Dead trees: XP chests, double gold'); }, mod: { chest: 0.025, density: 0.04 }, gold: 2 },
+  { get text() { return L('정글 덩굴: 슬라임이 빽빽함', 'Jungle vines: packed slimes'); }, mod: { slime: 0.18, density: 0.06 } },
+  { get text() { return L('폭포: +1 공과 레이저', 'Waterfalls: +1 balls and lasers'); }, mod: { orb: 0.25, laser: 0.1 } },
+  { get text() { return L('사원의 수호자: 강철과 폭탄', 'Temple guardians: steel and bombs'); }, mod: { steel: 0.12, bomb: 0.1 } },
+  { get text() { return L('화산 폭발: 폭탄 연쇄', 'Eruption: chain blasts'); }, mod: { bomb: 0.22, density: -0.04 } },
+  { get text() { return L('백워터: 체력 2배와 +1 공, 골드 2배', 'Backwaters: double HP and +1 balls, double gold'); }, mod: { doubleHp: 0.2, orb: 0.2 }, gold: 2 },
+  { get text() { return L('네온 거리: 레이저가 아주 많음', 'Neon streets: lasers everywhere'); }, mod: { laser: 0.3 } },
+  { get text() { return L('러시아워: 빽빽한 벽돌과 체력 2배', 'Rush hour: packed, double-HP bricks'); }, mod: { density: 0.1, doubleHp: 0.1 } },
+  { get text() { return L('항구의 밤: 슬라임과 레이저', 'Harbour night: slimes and lasers'); }, mod: { slime: 0.14, laser: 0.14 } },
+  { get text() { return L('마천루: 강철 성벽', 'Skyscrapers: steel wall'); }, mod: { steel: 0.2, density: 0.04 } },
+  { get text() { return L('사막의 도시: XP 상자와 폭탄, 골드 2배', 'Desert city: XP chests and bombs, double gold'); }, mod: { chest: 0.03, bomb: 0.12 }, gold: 2 },
+  { get text() { return L('피라미드: 체력 2배와 강철', 'Pyramids: double HP and steel'); }, mod: { doubleHp: 0.3, steel: 0.1 } },
+  { get text() { return L('바위 협곡: 폭탄과 강철', 'Rock canyon: bombs and steel'); }, mod: { bomb: 0.15, steel: 0.12 } },
+  { get text() { return L('구름 위 도시: 슬라임과 +1 공', 'City in the clouds: slimes and +1 balls'); }, mod: { slime: 0.15, orb: 0.2 } },
+  { get text() { return L('대리석 궁전: 레이저와 체력 2배', 'Marble palace: lasers and double HP'); }, mod: { laser: 0.18, doubleHp: 0.2 } },
+  { get text() { return L('최후의 장벽: 강철·체력 2배·레이저·폭탄, 골드 2배', 'The last wall: steel, double HP, lasers, bombs, double gold'); }, mod: { steel: 0.18, doubleHp: 0.25, laser: 0.1, bomb: 0.08, density: 0.08 }, gold: 2 },
 ];
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];

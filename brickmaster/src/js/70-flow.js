@@ -240,7 +240,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -397,52 +397,12 @@ function refreshTitle() {
   $('tRank').textContent = L('매주 1위 보상', 'Weekly prize for #1');
 }
 
-// ---------- stage map: one card per stage (its landscape), five level nodes each ----------
+// ---------- stage map (drawn in 72-worldmap.js) ----------
 let mapSel = 0, mapReturn = null;
 function openMap(from) {
   mapReturn = from; if (from) from.hidden = true;
   mapSel = nextLevelIndex();
-  renderMap(); $('map').hidden = false;
-  const sel = document.querySelector('#mapList .node.sel');
-  if (sel) sel.closest('.world').scrollIntoView({ block: 'center' });
-}
-function renderMap() {
-  const list = $('mapList'); list.innerHTML = '';
-  $('mapInfo').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
-  renderStarStrip();
-  // the whole main campaign (stages 1-20) is always on the map; past it, a little of what's ahead
-  const lastStage = Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
-  for (let st = 0; st <= lastStage; st++) {
-    const L = landOf(st), R = L.R, open = st * LEVELS_PER_STAGE <= SAVE.unlocked, G = GIMMICKS[st % GIMMICKS.length];
-    if (st % STAGES_PER_ZONE === 0) {
-      const Z = zoneOf(st), hd = document.createElement('div');
-      hd.className = 'zoneHead'; hd.style.cssText = `--wa:${Z.pals[0][0]};--wb:${Z.pals[0][1]}`;
-      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${LANG === 'ko' ? Z.ko : ''}</em>`; // (L is the stage here)
-      list.appendChild(hd);
-    }
-    const sec = document.createElement('section');
-    sec.className = 'world' + (open ? '' : ' locked');
-    sec.style.cssText = `--wa:${R.accent};--thumb:url(${landThumb(st)})`;
-    sec.innerHTML = `<header><b>STAGE ${st + 1}</b><span>${L.name}</span></header><p>${R.place} · ${G.text}</p>`;
-    const path = document.createElement('div'); path.className = 'path';
-    for (let l = 0; l < LEVELS_PER_STAGE; l++) {
-      const lv = levelInfo(st * LEVELS_PER_STAGE + l), lock = lv.g > SAVE.unlocked, stars = SAVE.stars[lv.g] || 0;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'node' + (lock ? ' lock' : '') + (lv.g === SAVE.unlocked && !lock ? ' cur' : '') + (lv.g === mapSel ? ' sel' : '') + (lv.stageBoss ? ' boss' : '');
-      b.innerHTML = `<span class="dot">${lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : lv.id}</span>`
-        + `<span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span>`;
-      b.onclick = () => { mapSel = lv.g; sfx.pick(); renderMap(); };
-      path.appendChild(b);
-    }
-    sec.appendChild(path); list.appendChild(sec);
-  }
-  const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
-  applyTheme(lv.land);
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`, ` (~turn ${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]})`)}`).join(' → ')}<br>`
-    + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
-  $('mapPlay').disabled = lock;
-  $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
+  $('map').hidden = false; renderMap(); // shown first: the map is sized to the space it gets
 }
 // Star rewards: what each star total gives and how far the next one is.
 function renderStarStrip() {

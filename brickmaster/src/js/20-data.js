@@ -71,7 +71,7 @@ const META = {
   goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})`, `+20% gold per level, on top of other bonuses (now ×${fmtMul(1 + 0.2 * l)})`) },
   bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +15% (지금 +${15 * l}%)`, `+15% damage to bosses (now +${15 * l}%)`) },
 };
-// Rewards for total stars (300 in the main campaign). They apply on their own once reached.
+// Rewards for total stars (600 in the 40-stage campaign since v3.12). They apply on their own once reached.
 const STAR_REWARDS = [
   { at: 15, get text() { return L('시작 공 +1', '+1 starting ball'); } },
   { at: 40, get text() { return L('판마다 카드 다시 뽑기 +1번', '+1 card reroll every run'); } },
@@ -80,6 +80,9 @@ const STAR_REWARDS = [
   { at: 160, get text() { return L('골드 +20%', '+20% gold'); } },
   { at: 220, get text() { return L('공격력 ×1.3', 'Damage ×1.3'); } },
   { at: 300, get text() { return L('황금 공 스킨', 'Golden ball skin'); } },
+  { at: 400, get text() { return L('공격력 ×1.25', 'Damage ×1.25'); } },
+  { at: 500, get text() { return L('골드 +25%', '+25% gold'); } },
+  { at: 600, get text() { return L('다이아몬드 공 스킨', 'Diamond ball skin'); } },
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
@@ -120,6 +123,12 @@ const SKINS = [
   { id: 'crystal', get name() { return L('결정', 'Crystal'); },   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      get req() { return L('20-5 클리어', 'Clear 20-5'); } },
   { id: 'rainbow', get name() { return L('무지개', 'Rainbow'); }, col: 'rainbow', open: () => totalStars() >= 150,      get req() { return L('별 150개', '150 stars'); } },
   { id: 'gold',    get name() { return L('황금', 'Gold'); },   col: '#ffd23f', open: () => totalStars() >= 300,      get req() { return L('별 300개', '300 stars'); } },
+  // v3.12: the second half of the campaign
+  { id: 'aurora',  get name() { return L('오로라', 'Aurora'); }, col: '#6ff2c6', open: () => SAVE.unlocked >= 125,      get req() { return L('25-5 클리어', 'Clear 25-5'); } },
+  { id: 'jade',    get name() { return L('비취', 'Jade'); },   col: '#39ff88', open: () => SAVE.unlocked >= 150,      get req() { return L('30-5 클리어', 'Clear 30-5'); } },
+  { id: 'neon2',   get name() { return L('네온 핑크', 'Neon Pink'); }, col: '#ff2bd6', open: () => SAVE.unlocked >= 175, get req() { return L('35-5 클리어', 'Clear 35-5'); } },
+  { id: 'legend',  get name() { return L('전설', 'Legend'); }, col: '#ffb000', open: () => SAVE.unlocked >= 200,      get req() { return L('40-5 클리어', 'Clear 40-5'); } },
+  { id: 'diamond', get name() { return L('다이아몬드', 'Diamond'); }, col: '#e8fbff', open: () => totalStars() >= 600, get req() { return L('별 600개', '600 stars'); } },
 ];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));

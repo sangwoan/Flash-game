@@ -8,14 +8,19 @@
 // so the layers still read in depth. The static art is cached; the game dims or brightens it
 // with combo energy (see drawBackdrop in 80-render.js).
 // Zones: every 5 stages the mood changes (palettes, backdrop light show, brick shape).
-// Stages 1-5 NEON DAWN, 6-10 DEEP BLUE, 11-15 INFERNO, 16-20 AURORA, 21-25 COSMOS, then again
-// as remixes. The 25 places in LANDS are grouped to suit their zone.
+// Stages 1-5 NEON DAWN, 6-10 DEEP BLUE, 11-15 INFERNO, 16-20 AURORA, 21-25 COSMOS, 26-30 VERDANT,
+// 31-35 CITY LIGHTS, 36-40 LEGENDS, then again as remixes. The places in LANDS are grouped to suit
+// their zone; each has its landmarks (23-landmarks.js).
 const ZONES = [
   { key: 'dawn', name: 'NEON DAWN', ko: '네온 새벽', style: 'grid', shape: 'round', pals: [['#00e5ff', '#ff2bd6'], ['#7c4dff', '#00f0ff'], ['#00ffd5', '#ff4dc4']] },
   { key: 'blue', name: 'DEEP BLUE', ko: '딥 블루', style: 'waves', shape: 'pill', pals: [['#00d9ff', '#7c4dff'], ['#00ffc8', '#3d7bff'], ['#4dd6ff', '#b14dff']] },
   { key: 'inferno', name: 'INFERNO', ko: '인페르노', style: 'embers', shape: 'chamfer', pals: [['#ff6a3d', '#ffd000'], ['#ff2b6a', '#ffb000'], ['#ff4d1a', '#ff2bd6']] },
   { key: 'aurora', name: 'AURORA', ko: '오로라', style: 'crystal', shape: 'facet', pals: [['#39ff88', '#b14dff'], ['#00ffd5', '#7c4dff'], ['#a6ff3d', '#00b3ff']] },
   { key: 'cosmos', name: 'COSMOS', ko: '코스모스', style: 'warp', shape: 'orb', pals: [['#b14dff', '#ffd000'], ['#ff4dc4', '#4d7cff'], ['#9b4dff', '#00e5ff']] },
+  // v3.12: the campaign doubled to 40 stages
+  { key: 'jungle', name: 'VERDANT', ko: '정글', style: 'embers', shape: 'pill', pals: [['#39ff88', '#ffd000'], ['#00ffc8', '#a6ff3d'], ['#7dff4d', '#ff6a3d']] },
+  { key: 'city', name: 'CITY LIGHTS', ko: '시티 라이트', style: 'grid', shape: 'chamfer', pals: [['#ff2bd6', '#00e5ff'], ['#ffd000', '#3d7bff'], ['#ff4dc4', '#7c4dff']] },
+  { key: 'legends', name: 'LEGENDS', ko: '전설의 유산', style: 'crystal', shape: 'facet', pals: [['#ffd000', '#ff6a3d'], ['#ffb000', '#00d9ff'], ['#ffe066', '#b14dff']] },
 ];
 const STAGES_PER_ZONE = 5;
 // zone of stage s (classic) or of endless level s, with a roman numeral once the cycle repeats
@@ -129,6 +134,14 @@ function treePath(kind, x, y, s) {
 }
 
 function extraPaint(g, e, pal) {
+  if (e.k === 'mark') { // a landmark (23-landmarks.js): silhouette, glowing outline, coloured parts, lit windows
+    const M = markPath(e);
+    g.fillStyle = SHADE; g.fill(M.fill);
+    neonStroke(g, M.edge, e.edge || M.col || pal[0], e.w || 1.3);
+    for (const [p, col] of M.acc || []) neonStroke(g, p, col, 1.1);
+    for (const [lx, ly, lr] of M.lights || []) neonDot(g, lx, ly, lr, M.lightCol || e.lc || '#ffe3a0', 0.95);
+    return;
+  }
   const P = new Path2D();
   if (e.k === 'waterfall') { for (let i = 0; i < 4; i++) { const x = e.x * W - e.w / 2 + (i + 0.5) * e.w / 4; P.moveTo(x, e.y0 * H); P.lineTo(x, e.y1 * H); } neonStroke(g, P, '#bff6ff', 1.2); return; }
   if (e.k === 'rainbow') { ['#ff2b6a', '#ffb000', '#ffe600', '#39ff88', '#00b3ff', '#b14dff'].forEach((c, i) => { const A = new Path2D(); A.arc(e.x * W, e.y * H, e.r - i * 7, Math.PI, 0); neonStroke(g, A, c, 1.2); }); return; }
@@ -410,15 +423,17 @@ function sceneShapes(g, R, pal) {
     g.fillStyle = fg; g.fill(P.fill);
   };
   const fillTrees = front => { for (const T of R.trees || []) if (!!T.front === front) for (const [x, y, sc] of T.items) { g.fillStyle = '#06070e'; g.fill(treePath(T.k, x * W, y * H, sc)); } };
+  // landmarks hide what is behind them too; their windows glow even at rest
+  const fillMarks = front => { for (const e of R.extras || []) if (e.k === 'mark' && !!e.front === front) { const M = markPath(e); g.fillStyle = '#06070e'; g.fill(M.fill); for (const [lx, ly, lr] of M.lights || []) neonDot(g, lx, ly, lr * 0.8, M.lightCol || e.lc || '#ffe3a0', 0.7); } };
   stops.forEach((L, i) => { if (!L.front) fillLayer(L, i); });
-  fillTrees(false);
+  fillTrees(false); fillMarks(false);
   if (R.water) {
     const wy = R.water.y * H, wg = g.createLinearGradient(0, wy, 0, H);
     wg.addColorStop(0, mixC('#05060c', pal[1], 0.16)); wg.addColorStop(0.35, mixC('#05060c', pal[0], 0.06)); wg.addColorStop(1, '#05060c');
     g.globalAlpha = R.water.mirror ? 0.45 : 0.94; g.fillStyle = wg; g.fillRect(0, wy, W, H - wy); g.globalAlpha = 1;
   }
   stops.forEach((L, i) => { if (L.front) fillLayer(L, i); });
-  fillTrees(true);
+  fillTrees(true); fillMarks(true);
 }
 // In front of the silhouettes: a synthwave floor grid, the sun's reflection, drifting mist,
 // swaying seaweed and rolling surf (lighter blend).
@@ -455,119 +470,212 @@ function sceneFront(g, R, pal, Z, now, E = 0) {
   g.restore();
 }
 
-// ---------- 25 places (name, sky, light, layers, details) ----------
+// ---------- 42 places (name, sky, light, layers, details): 40 for the campaign, then 2 more ----------
 const LANDS = [
   // zone 1: NEON DAWN
-  { key: 'moraine', name: '모레인 호수의 새벽', place: 'CANADA', pal: 'cool', accent: '#7a8cf0', accent2: '#f29ac2',
+  { key: 'moraine', cardY: 0.44, name: '모레인 호수의 새벽', place: 'CANADA', pal: 'cool', accent: '#7a8cf0', accent2: '#f29ac2',
     sky: ['#9fb7f0', '#d9c6ee', '#ffe0c8'], skyEnd: 0.6, sun: { x: 0.68, y: 0.56, r: 22 }, clouds: [[0.2, 0.17, 120, 24, 0.5], [0.75, 0.26, 100, 20, 0.4]],
     layers: [{ k: 'peaks', b: 0.5, a: 0.18, f: 5, p: 1, c: '#b9b4e4', snow: '#f4f1ff' }, { k: 'peaks', b: 0.57, a: 0.08, f: 8, p: 4, c: '#9a95d2' }],
     water: { y: 0.58, c: ['#cfe0f5', '#8fb6e0'], shimmer: true }, trees: [{ k: 'pine', c: '#5d6aa8', front: true, items: [[0.04, 0.62, 1], [0.1, 0.64, 0.8], [0.88, 0.62, 1.1], [0.95, 0.63, 0.8]] }],
-    particles: { k: 'motes', n: 20 } },
+    extras: [{ k: 'mark', m: 'canoe', x: 0.36, y: 0.67, s: 1.6, front: true }], particles: { k: 'motes', n: 20 } },
   { key: 'kyoto', name: '교토 벚꽃 언덕', place: 'JAPAN', pal: 'bloom', accent: '#ef7fa6', accent2: '#7fc4ea',
     sky: ['#ffdbe7', '#fff0e4', '#fff7ee'], clouds: [[0.3, 0.16, 160, 40, 0.7], [0.8, 0.3, 120, 30, 0.6]],
     layers: [{ k: 'smooth', b: 0.58, a: 0.03, f: 0.012, p: 0.5, c: '#d6eed8' }, { k: 'smooth', b: 0.67, a: 0.025, f: 0.016, p: 2, c: '#bfe5c6' }, { k: 'smooth', b: 0.79, a: 0.02, f: 0.02, p: 4, c: '#a7dab3' }],
-    trees: [{ k: 'blossom', items: [[0.12, 0.66, 1], [0.3, 0.7, 0.8], [0.82, 0.64, 1.1], [0.62, 0.76, 0.9]] }], particles: { k: 'petals', n: 34 } },
+    trees: [{ k: 'blossom', items: [[0.12, 0.66, 1], [0.3, 0.7, 0.8], [0.82, 0.64, 1.1], [0.62, 0.76, 0.9]] }],
+    extras: [{ k: 'mark', m: 'pagoda', x: 0.7, y: 0.6, s: 1.25 }, { k: 'mark', m: 'torii', x: 0.28, y: 0.8, s: 1.15, front: true }], particles: { k: 'petals', n: 34 } },
   { key: 'provence', name: '프로방스 라벤더 들판', place: 'FRANCE', pal: 'bloom', accent: '#9b7fd4', accent2: '#f7a982',
     sky: ['#a8c6f5', '#ffe1c2', '#ffd29a'], skyEnd: 0.6, sun: { x: 0.3, y: 0.5, r: 20 },
     layers: [{ k: 'smooth', b: 0.52, a: 0.02, f: 0.01, p: 2, c: '#c9b8d8' }, { k: 'rows', b: 0.57, n: 8, c: '#9b7fd4', c2: '#c7b2ec' }],
-    trees: [{ k: 'cypress', c: '#4f6b5a', items: [[0.18, 0.56, 0.9], [0.22, 0.56, 0.7], [0.84, 0.55, 1]] }], particles: { k: 'butterflies', n: 10 } },
+    trees: [{ k: 'cypress', c: '#4f6b5a', items: [[0.18, 0.56, 0.9], [0.22, 0.56, 0.7], [0.84, 0.55, 1]] }], extras: [{ k: 'mark', m: 'farmhouse', x: 0.62, y: 0.566, s: 1.55 }], particles: { k: 'butterflies', n: 10 } },
   { key: 'bali', name: '발리 계단식 논', place: 'INDONESIA', pal: 'earth', accent: '#6fb86a', accent2: '#f6a57e',
     sky: ['#bde3f2', '#e9f6e6'],
     layers: [{ k: 'canopy', b: 0.44, r: 20, p: 2, c: '#7cbf8a' }, { k: 'terraces', b: 0.5, n: 9, cols: ['#b8e08a', '#9fd47a', '#c9e89c'] }],
-    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.08, 0.6, 1], [0.9, 0.56, 1.2], [0.75, 0.62, 0.8]] }], particles: { k: 'butterflies', n: 10 } },
+    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.08, 0.6, 1], [0.9, 0.56, 1.2], [0.75, 0.62, 0.8]] }], extras: [{ k: 'mark', m: 'splitgate', x: 0.46, y: 0.535, s: 1.3 }], particles: { k: 'butterflies', n: 10 } },
   { key: 'newzealand', name: '뉴질랜드 초원 언덕', place: 'NEW ZEALAND', pal: 'green', accent: '#5fbf7a', accent2: '#8ab0f0',
     sky: ['#a9d4f5', '#e6f3fb'], clouds: [[0.25, 0.15, 110, 34, 0.85], [0.7, 0.22, 90, 28, 0.8]],
     layers: [{ k: 'peaks', b: 0.5, a: 0.1, f: 4, p: 2, c: '#b9cbe6', snow: '#f4f8ff' }, { k: 'smooth', b: 0.6, a: 0.04, f: 0.01, p: 1, c: '#b6e3a0' }, { k: 'smooth', b: 0.72, a: 0.035, f: 0.014, p: 3, c: '#93d18a' }, { k: 'smooth', b: 0.84, a: 0.03, f: 0.02, p: 5, c: '#78c07a' }],
-    extras: [{ k: 'sheep', y0: 0.66, y1: 0.8, front: true }], particles: { k: 'birds', n: 4 } },
+    extras: [{ k: 'mark', m: 'church', x: 0.66, y: 0.605, s: 1.9 }, { k: 'sheep', y0: 0.66, y1: 0.8, front: true }], particles: { k: 'birds', n: 4 } },
   // zone 2: DEEP BLUE
-  { key: 'maldives', name: '몰디브 산호 바다', place: 'MALDIVES', pal: 'sea', accent: '#2fb5c8', accent2: '#f48fb8',
+  { key: 'maldives', cardY: 0.71, name: '몰디브 산호 바다', place: 'MALDIVES', pal: 'sea', accent: '#2fb5c8', accent2: '#f48fb8',
     sky: ['#c8f4ef', '#86d8dc', '#4fa9c4', '#2f7aa8'],
     layers: [{ k: 'smooth', b: 0.88, a: 0.012, f: 0.018, p: 1, c: '#f1ddb4' }, { k: 'smooth', b: 0.92, a: 0.01, f: 0.025, p: 3, c: '#e8cf9f' }],
-    extras: [{ k: 'coral', items: [[0.12, 0.9, 1, '#ff9fb8'], [0.36, 0.92, 0.8, '#ffb48a'], [0.7, 0.9, 1, '#c7a0ff'], [0.9, 0.92, 0.7, '#ff9fb8']] }, { k: 'rays' }, { k: 'seaweed', xs: [0.05, 0.35, 0.65, 0.95] }],
+    extras: [{ k: 'coral', items: [[0.12, 0.9, 1, '#ff9fb8'], [0.36, 0.92, 0.8, '#ffb48a'], [0.7, 0.9, 1, '#c7a0ff'], [0.9, 0.92, 0.7, '#ff9fb8']] }, { k: 'rays' }, { k: 'seaweed', xs: [0.05, 0.35, 0.65, 0.95] }, { k: 'mark', m: 'turtle', x: 0.6, y: 0.7, s: 1.5, front: true, edge: '#7ff5d8' }],
     particles: { k: 'bubbles', n: 22 } },
   { key: 'halong', name: '하롱베이 에메랄드 바다', place: 'VIETNAM', pal: 'sea', accent: '#3fb8a8', accent2: '#ffad7a',
     sky: ['#b9e2f0', '#e8f4ee', '#fff3df'],
     layers: [{ k: 'pillars', b: 0.62, a: 0.14, f: 7, p: 3, c: '#9cc8b8', w: 2.2 }, { k: 'pillars', b: 0.64, a: 0.2, f: 4, p: 8, c: '#6fae9a', w: 2.6 }],
-    water: { y: 0.63, c: ['#9fe0d0', '#4fb3a8'] }, extras: [{ k: 'boat', x: 0.7, y: 0.72, c: '#b06a5a', front: true }], particles: { k: 'birds', n: 4 } },
+    water: { y: 0.63, c: ['#9fe0d0', '#4fb3a8'] }, extras: [{ k: 'mark', m: 'junk', x: 0.66, y: 0.74, s: 1.35, front: true, c: '#ffb36b' }], particles: { k: 'birds', n: 4 } },
   { key: 'boracay', name: '보라카이 하얀 해변', place: 'PHILIPPINES', pal: 'sea', accent: '#2fb8c8', accent2: '#ffad7a',
     sky: ['#9fdcf5', '#dff4fb'], clouds: [[0.3, 0.2, 100, 26, 0.8], [0.75, 0.14, 90, 22, 0.7]],
     water: { y: 0.6, c: ['#7fe0e0', '#3fb7c9'] },
     layers: [{ k: 'smooth', b: 0.8, a: 0.015, f: 0.012, p: 2, c: '#fbe8c8', front: true }],
-    trees: [{ k: 'palm', c: '#3f8d65', front: true, items: [[0.1, 0.82, 1.2], [0.88, 0.8, 1.1]] }], extras: [{ k: 'waves', y: 0.77 }], particles: { k: 'sparkles', n: 16, c: '#ffffff' } },
-  { key: 'uyuni', name: '우유니 하늘 거울', place: 'BOLIVIA', pal: 'cool', accent: '#6fa8ff', accent2: '#f59ab8',
+    trees: [{ k: 'palm', c: '#3f8d65', front: true, items: [[0.1, 0.82, 1.2], [0.88, 0.8, 1.1]] }], extras: [{ k: 'waves', y: 0.77 }, { k: 'mark', m: 'paraw', x: 0.56, y: 0.69, s: 1.3, front: true }], particles: { k: 'sparkles', n: 16, c: '#ffffff' } },
+  { key: 'uyuni', cardY: 0.49, name: '우유니 하늘 거울', place: 'BOLIVIA', pal: 'cool', accent: '#6fa8ff', accent2: '#f59ab8',
     sky: ['#8fc3ff', '#c9dcff', '#ffe9f2'], skyEnd: 0.5,
     clouds: [[0.2, 0.18, 90, 36, 0.9], [0.55, 0.12, 110, 40, 0.9], [0.85, 0.24, 80, 30, 0.85], [0.4, 0.33, 70, 22, 0.8]],
     layers: [{ k: 'smooth', b: 0.495, a: 0.008, f: 0.02, p: 1, c: '#b9c3e8' }],
-    water: { y: 0.5, c: ['#d7e4ff', '#f5e4f0'], mirror: true }, particles: { k: 'sparkles', n: 18, c: '#ffffff' } },
+    water: { y: 0.5, c: ['#d7e4ff', '#f5e4f0'], mirror: true }, extras: [{ k: 'mark', m: 'jeep', x: 0.64, y: 0.5, s: 1.7 }], particles: { k: 'sparkles', n: 18, c: '#ffffff' } },
   { key: 'fjord', name: '노르웨이 피오르', place: 'NORWAY', pal: 'cool', accent: '#5f9fc0', accent2: '#f29ac2',
     sky: ['#9cc4e8', '#d5e7f2', '#f3efe6'],
     layers: [{ k: 'cliffs', b: 0.66, top: 0.22, w: 0.42, c: '#9ab3c6' }, { k: 'cliffs', b: 0.7, top: 0.34, w: 0.3, c: '#6f8fa6' }],
-    water: { y: 0.66, c: ['#9fc6d6', '#5f97ad'] }, extras: [{ k: 'waterfall', x: 0.2, y0: 0.38, y1: 0.66, w: 8 }, { k: 'boat', x: 0.58, y: 0.74, front: true }], particles: { k: 'mist', n: 4 } },
+    water: { y: 0.66, c: ['#9fc6d6', '#5f97ad'] }, extras: [{ k: 'waterfall', x: 0.2, y0: 0.38, y1: 0.66, w: 8 }, { k: 'mark', m: 'cabins', x: 0.74, y: 0.662, s: 1.45 }, { k: 'boat', x: 0.5, y: 0.75, front: true }], particles: { k: 'mist', n: 4 } },
   // zone 3: INFERNO
   { key: 'sahara', name: '사하라 사막의 별밤', place: 'MOROCCO', pal: 'night', accent: '#f6b26b', accent2: '#8a9cff', dark: true,
     sky: ['#141a3d', '#3a2f6b', '#c47a8a'], stars: 130, milky: true, moon: { x: 0.76, y: 0.16, r: 15 },
     layers: [{ k: 'dunes', b: 0.72, a: 0.05, f: 0.008, p: 1, c: '#c98a6a' }, { k: 'dunes', b: 0.8, a: 0.05, f: 0.011, p: 3, c: '#a96c56' }, { k: 'dunes', b: 0.9, a: 0.04, f: 0.015, p: 6, c: '#8a5446' }],
-    particles: { k: 'sparkles', n: 30 } },
+    extras: [{ k: 'mark', m: 'camels', x: 0.5, y: 0.77, s: 1.35, n: 3 }], particles: { k: 'sparkles', n: 30 } },
   { key: 'canyon', name: '그랜드 캐니언 노을', place: 'USA', pal: 'warm', accent: '#e9895f', accent2: '#8a8ee8',
     sky: ['#6d7fd6', '#f2a07b', '#ffd8a0'], skyEnd: 0.6, sun: { x: 0.72, y: 0.46, r: 18 },
     layers: [{ k: 'mesa', b: 0.6, a: 0.12, p: 1, c: '#e3a585' }, { k: 'mesa', b: 0.72, a: 0.14, p: 4, c: '#c97a5e' }, { k: 'mesa', b: 0.86, a: 0.12, p: 7, c: '#a85a48' }],
-    particles: { k: 'birds', n: 4 } },
+    extras: [{ k: 'mark', m: 'watchtower', x: 0.84, y: 0.75, s: 1.6, front: true }], particles: { k: 'birds', n: 4 } },
   { key: 'baobab', name: '마다가스카르 바오밥 길', place: 'MADAGASCAR', pal: 'warm', accent: '#e9895f', accent2: '#8a8ee8',
     sky: ['#7d8ae0', '#f5a98a', '#ffd9a3'], skyEnd: 0.8, sun: { x: 0.55, y: 0.7, r: 36, glow: 160, halo: '#ffe2b0' },
     layers: [{ k: 'smooth', b: 0.79, a: 0.006, f: 0.01, p: 1, c: '#c98b6b' }],
     trees: [{ k: 'baobab', c: '#6b4a5e', items: [[0.1, 0.8, 1.3], [0.28, 0.8, 1], [0.46, 0.8, 1.2], [0.72, 0.8, 1.1], [0.9, 0.8, 1.4]] }], particles: { k: 'birds', n: 5 } },
-  { key: 'haleakala', name: '할레아칼라 구름 위 노을', place: 'HAWAII', pal: 'warm', accent: '#f2789a', accent2: '#9d8cf5',
+  { key: 'haleakala', cardY: 0.6, name: '할레아칼라 구름 위 노을', place: 'HAWAII', pal: 'warm', accent: '#f2789a', accent2: '#9d8cf5',
     sky: ['#7b73ea', '#c98bd9', '#ff9fb0', '#ffd49c'], skyEnd: 0.75, sun: { x: 0.5, y: 0.62, r: 34, glow: 150, halo: '#fff0c8' },
     clouds: [[0.25, 0.2, 140, 22, 0.6], [0.78, 0.34, 120, 18, 0.6]],
-    layers: [{ k: 'canopy', b: 0.68, r: 26, p: 3, c: '#ffd8cc' }, { k: 'canopy', b: 0.76, r: 30, p: 7, c: '#ffc2cf' }, { k: 'canopy', b: 0.86, r: 34, p: 11, c: '#f4aacb' }],
-    particles: { k: 'birds', n: 5 } },
+    layers: [{ k: 'peaks', b: 0.66, a: 0.05, f: 3, p: 5, c: '#8f7fb8' }, { k: 'canopy', b: 0.68, r: 26, p: 3, c: '#ffd8cc' }, { k: 'canopy', b: 0.76, r: 30, p: 7, c: '#ffc2cf' }, { k: 'canopy', b: 0.86, r: 34, p: 11, c: '#f4aacb' }],
+    extras: [{ k: 'mark', m: 'observatory', x: 0.2, y: 0.64, s: 1.5 }, { k: 'mark', m: 'observatory', x: 0.34, y: 0.645, s: 1.05 }], particles: { k: 'birds', n: 5 } },
   { key: 'aegean', name: '에게해 노을 바다', place: 'GREECE', pal: 'warm', accent: '#e9789a', accent2: '#8a8ee8',
     sky: ['#7f86e6', '#f39fb5', '#ffd29e'], skyEnd: 0.6, sun: { x: 0.5, y: 0.57, r: 28, glow: 140 },
     layers: [{ k: 'smooth', b: 0.59, a: 0.015, f: 0.02, p: 2, c: '#8e7fb8' }],
-    water: { y: 0.6, c: ['#f6b9b0', '#9a8fd8'], shimmer: true }, extras: [{ k: 'boat', x: 0.25, y: 0.7, c: '#6a5a8a', front: true }], particles: { k: 'birds', n: 5 } },
+    water: { y: 0.6, c: ['#f6b9b0', '#9a8fd8'], shimmer: true }, extras: [{ k: 'mark', m: 'santorini', x: 0.17, y: 0.64, s: 1, front: true, edge: '#e9e4ff' }, { k: 'boat', x: 0.72, y: 0.72, c: '#6a5a8a', front: true }], particles: { k: 'birds', n: 5 } },
   // zone 4: AURORA
   { key: 'iceland', name: '아이슬란드 오로라', place: 'ICELAND', pal: 'night', accent: '#6ff2c6', accent2: '#c38cff', dark: true,
     sky: ['#0a1430', '#172c58', '#2b4a7c'], stars: 90, aurora: ['#6ff2c6', '#62cdf5', '#c38cff'],
     layers: [{ k: 'smooth', b: 0.8, a: 0.018, f: 0.014, p: 2, c: '#cfdcf2' }, { k: 'smooth', b: 0.86, a: 0.013, f: 0.02, p: 5, c: '#e6eefa' }],
     trees: [{ k: 'pine', c: '#132a48', items: [[0.03, 0.82, 0.9], [0.12, 0.82, 1.1], [0.22, 0.83, 0.8], [0.7, 0.82, 1], [0.8, 0.82, 1.2], [0.9, 0.83, 0.8], [0.97, 0.82, 1]] }],
-    particles: { k: 'snow', n: 40 } },
+    extras: [{ k: 'mark', m: 'church', x: 0.46, y: 0.815, s: 1.7, edge: '#e6eefa' }], particles: { k: 'snow', n: 40 } },
   { key: 'antarctica', name: '남극 빙산의 바다', place: 'ANTARCTICA', pal: 'cool', accent: '#5f9fd8', accent2: '#c69cf0',
     sky: ['#9fc0ea', '#d8e7f8', '#f4f8ff'],
     layers: [{ k: 'peaks', b: 0.61, a: 0.06, f: 6, p: 3, c: '#e9f2fc', snow: '#ffffff' }],
-    water: { y: 0.62, c: ['#8fc0e6', '#5a92c4'] }, extras: [{ k: 'icebergs', front: true, items: [[0.22, 0.7, 1.3], [0.62, 0.67, 0.8], [0.84, 0.78, 1.6]] }],
+    water: { y: 0.62, c: ['#8fc0e6', '#5a92c4'] }, extras: [{ k: 'icebergs', front: true, items: [[0.22, 0.7, 1.3], [0.62, 0.67, 0.8], [0.84, 0.78, 1.6]] }, { k: 'mark', m: 'penguins', x: 0.42, y: 0.8, s: 1.9, n: 5, front: true, edge: '#cfe6ff' }],
     particles: { k: 'snow', n: 24 } },
   { key: 'patagonia', name: '파타고니아 분홍 봉우리', place: 'ARGENTINA', pal: 'cool', accent: '#e98aa0', accent2: '#7f9fd0',
     sky: ['#9fb1ea', '#f3bfd0', '#ffd9b8'], skyEnd: 0.7,
     layers: [{ k: 'peaks', b: 0.6, a: 0.34, f: 3, p: 7, c: '#e9a6b8', snow: '#fff0f4' }, { k: 'peaks', b: 0.68, a: 0.1, f: 6, p: 2, c: '#8b88b8' }],
-    water: { y: 0.7, c: ['#a6c3e6', '#7f9fd0'] }, particles: { k: 'motes', n: 16, c: '#ffe8f0' } },
+    water: { y: 0.7, c: ['#a6c3e6', '#7f9fd0'] }, extras: [{ k: 'mark', m: 'llama', x: 0.76, y: 0.7, s: 1.6 }], particles: { k: 'motes', n: 16, c: '#ffe8f0' } },
   { key: 'zhangjiajie', name: '장가계 구름 기둥', place: 'CHINA', pal: 'green', accent: '#6f9f96', accent2: '#c69cf0',
     sky: ['#cfdcec', '#eef2f5'],
     layers: [{ k: 'pillars', b: 0.7, a: 0.45, f: 10, p: 4, c: '#a9bcb8', cap: '#b9d4b0' }, { k: 'pillars', b: 0.8, a: 0.42, f: 6, p: 9, c: '#6f8f88', cap: '#8fbf86', w: 1.3 }],
-    extras: [{ k: 'mistband', y: 0.62 }, { k: 'mistband', y: 0.78 }], particles: { k: 'mist', n: 6 } },
-  { key: 'guilin', name: '계림 안개 산수', place: 'CHINA', pal: 'green', accent: '#5fae95', accent2: '#f59ab8',
+    extras: [{ k: 'mistband', y: 0.62 }, { k: 'mistband', y: 0.78 }, { k: 'mark', m: 'pavilion', x: 0.22, y: 0.5, s: 1.3, pillar: true, front: true }], particles: { k: 'mist', n: 6 } },
+  { key: 'guilin', cardY: 0.44, name: '계림 안개 산수', place: 'CHINA', pal: 'green', accent: '#5fae95', accent2: '#f59ab8',
     sky: ['#d7e6e0', '#eef3ea', '#f6f1e6'],
     layers: [{ k: 'pillars', b: 0.62, a: 0.3, f: 9, p: 2, c: '#b8cfc5' }, { k: 'pillars', b: 0.7, a: 0.26, f: 6, p: 5, c: '#8fb3a5', w: 1.6 }],
-    water: { y: 0.72, c: ['#cfe3dc', '#a7c9bf'] }, extras: [{ k: 'boat', x: 0.4, y: 0.78, front: true }, { k: 'mistband', y: 0.55 }], particles: { k: 'mist', n: 5 } },
-  // zone 5: COSMOS
+    water: { y: 0.72, c: ['#cfe3dc', '#a7c9bf'] }, extras: [{ k: 'mark', m: 'raft', x: 0.42, y: 0.79, s: 1.15, front: true }, { k: 'mistband', y: 0.55 }], particles: { k: 'mist', n: 5 } },
+  // zone 5: COSMOS (night skies over steppes and deserts)
   { key: 'mongolia', name: '몽골 초원의 은하수', place: 'MONGOLIA', pal: 'night', accent: '#8a9cff', accent2: '#ffd27a', dark: true,
     sky: ['#0b1030', '#1c2a5a', '#3b4f7a'], stars: 160, milky: true,
     layers: [{ k: 'smooth', b: 0.8, a: 0.012, f: 0.01, p: 2, c: '#2f4d4a' }, { k: 'smooth', b: 0.88, a: 0.008, f: 0.015, p: 4, c: '#26403d' }],
-    extras: [{ k: 'yurt', x: 0.7, y: 0.81 }], particles: { k: 'sparkles', n: 30 } },
+    extras: [{ k: 'yurt', x: 0.7, y: 0.81 }, { k: 'yurt', x: 0.8, y: 0.815 }, { k: 'mark', m: 'camels', x: 0.32, y: 0.835, s: 0.8, n: 2, edge: '#8a9cff' }], particles: { k: 'sparkles', n: 30 } },
+  { key: 'atacama', name: '아타카마 별의 사막', place: 'CHILE', pal: 'night', accent: '#8a9cff', accent2: '#ff9e7a', dark: true,
+    sky: ['#0b1030', '#2a2350', '#6a4a6a'], stars: 170, milky: true,
+    layers: [{ k: 'peaks', b: 0.64, a: 0.12, f: 4, p: 3, c: '#4a4060', snow: '#e9e4ff' }, { k: 'dunes', b: 0.8, a: 0.03, f: 0.01, p: 2, c: '#3a2f40' }],
+    extras: [{ k: 'mark', m: 'observatory', x: 0.24, y: 0.625, s: 1.2 }, { k: 'mark', m: 'dish', x: 0.52, y: 0.8, s: 1.2 }, { k: 'mark', m: 'dish', x: 0.66, y: 0.805, s: 1.05 }, { k: 'mark', m: 'dish', x: 0.79, y: 0.8, s: 0.95 }],
+    particles: { k: 'sparkles', n: 30 } },
+  { key: 'wadirum', name: '와디럼 붉은 협곡', place: 'JORDAN', pal: 'night', accent: '#ff9e6b', accent2: '#8a9cff', dark: true,
+    sky: ['#120e2a', '#3a2440', '#7a3a3a'], stars: 150,
+    layers: [{ k: 'mesa', b: 0.68, a: 0.16, p: 3, c: '#7a3a34' }, { k: 'dunes', b: 0.84, a: 0.03, f: 0.012, p: 5, c: '#5a2a26' }],
+    extras: [{ k: 'mark', m: 'arch', x: 0.7, y: 0.84, s: 1 }, { k: 'mark', m: 'tent', x: 0.24, y: 0.865, s: 1, front: true }, { k: 'mark', m: 'camels', x: 0.47, y: 0.885, s: 0.75, n: 2, front: true }],
+    particles: { k: 'sparkles', n: 26 } },
+  { key: 'uluru', name: '울루루 붉은 바위', place: 'AUSTRALIA', pal: 'night', accent: '#ff7a4d', accent2: '#8ab0ff', dark: true,
+    sky: ['#0b0f2a', '#2a1f48', '#6a2f3a'], stars: 160, milky: true,
+    layers: [{ k: 'smooth', b: 0.8, a: 0.008, f: 0.01, p: 2, c: '#5a2a26' }],
+    trees: [{ k: 'round', items: [[0.08, 0.84, 0.8], [0.9, 0.85, 0.9], [0.2, 0.86, 0.6]] }],
+    extras: [{ k: 'mark', m: 'monolith', x: 0.52, y: 0.8, s: 1.25 }], particles: { k: 'sparkles', n: 26 } },
+  { key: 'namib', name: '나미브 데드블레이', place: 'NAMIBIA', pal: 'night', accent: '#ff8a5c', accent2: '#8ab0ff', dark: true,
+    sky: ['#0c0f28', '#2f2048', '#7a3a3a'], stars: 150,
+    layers: [{ k: 'dunes', b: 0.62, a: 0.16, f: 0.006, p: 1, c: '#8a3a2a' }, { k: 'dunes', b: 0.74, a: 0.08, f: 0.009, p: 4, c: '#6a2a20' }, { k: 'field', b: 0.84, p: 3, c: '#f2e6d0', dot: '#e8dccb' }],
+    extras: [{ k: 'mark', m: 'deadtree', x: 0.2, y: 0.88, s: 1.4, front: true }, { k: 'mark', m: 'deadtree', x: 0.46, y: 0.86, s: 1, front: true }, { k: 'mark', m: 'deadtree', x: 0.74, y: 0.89, s: 1.6, front: true }],
+    particles: { k: 'sparkles', n: 24 } },
+  // zone 6: VERDANT (rainforests, rivers and temples)
   { key: 'amazon', name: '아마존 열대우림 안개', place: 'PERU', pal: 'green', accent: '#4fae7a', accent2: '#ffd166',
     sky: ['#cfe8d8', '#eef6ea'],
     layers: [{ k: 'canopy', b: 0.5, r: 26, p: 1, c: '#9cc9a0' }, { k: 'canopy', b: 0.64, r: 30, p: 5, c: '#76b083' }, { k: 'canopy', b: 0.8, r: 34, p: 9, c: '#559a6b' }],
-    extras: [{ k: 'mistband', y: 0.56 }, { k: 'mistband', y: 0.72 }], particles: { k: 'butterflies', n: 12 } },
+    water: { y: 0.86, c: ['#bfe3c8', '#6fa88a'], shimmer: true },
+    extras: [{ k: 'mistband', y: 0.56 }, { k: 'mistband', y: 0.72 }, { k: 'mark', m: 'canoe', x: 0.5, y: 0.885, s: 1.5, front: true }], particles: { k: 'butterflies', n: 12 } },
   { key: 'iguazu', name: '이구아수 폭포와 무지개', place: 'BRAZIL', pal: 'green', accent: '#45b38c', accent2: '#ff9ec7',
     sky: ['#bfe4ef', '#e6f5ee'],
     layers: [{ k: 'canopy', b: 0.34, r: 18, p: 4, c: '#7fbf8f' }, { k: 'cliffs', b: 0.78, top: 0.36, w: 0.5, c: '#5f9b7a' }],
     water: { y: 0.8, c: ['#bfe3e0', '#7fbfbd'] },
     extras: [{ k: 'waterfall', x: 0.36, y0: 0.4, y1: 0.8, w: 22 }, { k: 'waterfall', x: 0.5, y0: 0.38, y1: 0.8, w: 30 }, { k: 'waterfall', x: 0.64, y0: 0.42, y1: 0.8, w: 18 }, { k: 'rainbow', x: 0.5, y: 0.82, r: 120 }],
     particles: { k: 'mist', n: 5 } },
-  { key: 'maple', name: '캐나다 단풍 숲', place: 'QUEBEC', pal: 'earth', accent: '#e7804f', accent2: '#8ab0f0',
+  { key: 'angkor', name: '앙코르와트 연꽃 연못', place: 'CAMBODIA', pal: 'warm', accent: '#ffb84d', accent2: '#39ff88',
+    sky: ['#2a1a3a', '#6a3a4a', '#ffb07a'], sun: { x: 0.5, y: 0.5, r: 30, glow: 140 },
+    layers: [{ k: 'canopy', b: 0.66, r: 18, p: 3, c: '#2f5a3a' }],
+    water: { y: 0.7, c: ['#ffd2a0', '#6a8a5a'] },
+    trees: [{ k: 'palm', c: '#2f6a45', front: true, items: [[0.06, 0.86, 1.3], [0.92, 0.84, 1.2], [0.8, 0.88, 0.9]] }],
+    extras: [{ k: 'mark', m: 'angkor', x: 0.5, y: 0.7, s: 1.1 }], particles: { k: 'butterflies', n: 10 } },
+  { key: 'arenal', cardY: 0.6, name: '아레날 화산과 운무림', place: 'COSTA RICA', pal: 'green', accent: '#39ff88', accent2: '#ff6a3d',
+    sky: ['#cfe8d8', '#eef6ea'],
+    layers: [{ k: 'canopy', b: 0.74, r: 26, p: 4, c: '#3f7a52', front: true }, { k: 'canopy', b: 0.86, r: 32, p: 8, c: '#2f6a45', front: true }],
+    extras: [{ k: 'mark', m: 'volcano', x: 0.56, y: 0.74, s: 1 }, { k: 'mistband', y: 0.6 }, { k: 'mistband', y: 0.7 }], particles: { k: 'butterflies', n: 12 } },
+  { key: 'kerala', name: '케랄라 백워터', place: 'INDIA', pal: 'green', accent: '#7dff4d', accent2: '#ffb84d',
+    sky: ['#cfe8d8', '#fff0d8'], sun: { x: 0.3, y: 0.58, r: 24 },
+    layers: [{ k: 'smooth', b: 0.64, a: 0.01, f: 0.02, p: 2, c: '#3f7a52' }],
+    water: { y: 0.66, c: ['#bfe3c8', '#6fa88a'], shimmer: true },
+    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.06, 0.645, 0.9], [0.16, 0.64, 1.1], [0.62, 0.645, 0.8], [0.74, 0.64, 1], [0.86, 0.645, 0.9]] }, { k: 'palm', c: '#2f6a45', front: true, items: [[0.95, 0.9, 1.5]] }],
+    extras: [{ k: 'mark', m: 'houseboat', x: 0.46, y: 0.765, s: 1.15, front: true }], particles: { k: 'birds', n: 4 } },
+  // zone 7: CITY LIGHTS (skylines at night)
+  { key: 'seoul', name: '서울 남산과 한강', place: 'KOREA', pal: 'night', accent: '#ff4dc4', accent2: '#00e5ff', dark: true,
+    sky: ['#0b1030', '#20204a', '#3a2a5a'], stars: 40, moon: { x: 0.8, y: 0.14 },
+    layers: [{ k: 'peaks', b: 0.6, a: 0.1, f: 5, p: 2, c: '#2a2a4a' }],
+    water: { y: 0.71, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'namsan', x: 0.66, y: 0.665, s: 0.95 }, { k: 'mark', m: 'skyline', x: 0.5, y: 0.71, s: 1, n: 18, seed: 2, hmax: 70 }, { k: 'mark', m: 'bridge', x: 0.5, y: 0.8, s: 1, kind: 'beam', front: true, lc: '#ff7ad9' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'tokyo', name: '도쿄 타워와 후지산', place: 'JAPAN', pal: 'night', accent: '#ff6a3d', accent2: '#00e5ff', dark: true,
+    sky: ['#0b1030', '#1a2450', '#4a3a6a'], stars: 50, moon: { x: 0.2, y: 0.14 },
+    layers: [{ k: 'smooth', b: 0.76, a: 0.004, f: 0.01, p: 1, c: '#1a1a30' }],
+    extras: [{ k: 'mark', m: 'fuji', x: 0.68, y: 0.62, s: 1, edge: '#9fb6ff' }, { k: 'mark', m: 'skyline', x: 0.5, y: 0.76, s: 1, n: 16, seed: 3, hmax: 100 }, { k: 'mark', m: 'tokyotower', x: 0.3, y: 0.765, s: 1.05 }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'hongkong', name: '홍콩 빅토리아 하버', place: 'HONG KONG', pal: 'night', accent: '#ff2bd6', accent2: '#ffd000', dark: true,
+    sky: ['#0b1030', '#24204a', '#4a2a5a'], stars: 30, moon: { x: 0.18, y: 0.12 },
+    layers: [{ k: 'peaks', b: 0.5, a: 0.1, f: 4, p: 5, c: '#2a2448' }],
+    water: { y: 0.66, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.66, s: 1, n: 20, seed: 4, hmax: 150 }, { k: 'mark', m: 'junk', x: 0.64, y: 0.765, s: 1.05, front: true, c: '#ff4d4d' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'newyork', name: '뉴욕 맨해튼 야경', place: 'USA', pal: 'night', accent: '#ffd000', accent2: '#3d7bff', dark: true,
+    sky: ['#0b1030', '#1a2040', '#3a3060'], stars: 30, moon: { x: 0.82, y: 0.14 },
+    water: { y: 0.66, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.66, s: 1, n: 22, seed: 5, hmax: 130 }, { k: 'mark', m: 'empire', x: 0.36, y: 0.66, s: 1.05 }, { k: 'mark', m: 'bridge', x: 0.5, y: 0.8, s: 1, front: true, c: '#9fd8ff' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'dubai', name: '두바이 부르즈 칼리파', place: 'UAE', pal: 'night', accent: '#ffd000', accent2: '#ff6a3d', dark: true,
+    sky: ['#0b1030', '#2a2048', '#6a3a4a'], stars: 40, moon: { x: 0.2, y: 0.12 },
+    layers: [{ k: 'dunes', b: 0.74, a: 0.03, f: 0.01, p: 3, c: '#3a2a30' }],
+    water: { y: 0.78, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.75, s: 1, n: 16, seed: 6, hmax: 95 }, { k: 'mark', m: 'burj', x: 0.6, y: 0.755, s: 1.05 }, { k: 'mark', m: 'dhow', x: 0.26, y: 0.85, s: 1, front: true }],
+    particles: { k: 'sparkles', n: 14 } },
+  // zone 8: LEGENDS (wonders of the old world)
+  { key: 'giza', name: '기자의 피라미드', place: 'EGYPT', pal: 'warm', accent: '#ffd000', accent2: '#ff6a3d',
+    sky: ['#3a2a5a', '#c47a6a', '#ffd29e'], sun: { x: 0.74, y: 0.58, r: 30, glow: 150 },
+    layers: [{ k: 'dunes', b: 0.72, a: 0.02, f: 0.008, p: 1, c: '#c98a5e' }, { k: 'dunes', b: 0.86, a: 0.03, f: 0.012, p: 4, c: '#a86a48', front: true }],
+    trees: [{ k: 'palm', c: '#4a5a3a', front: true, items: [[0.06, 0.88, 1.3], [0.94, 0.9, 1.1]] }],
+    extras: [{ k: 'mark', m: 'pyramids', x: 0.56, y: 0.72, s: 1 }, { k: 'mark', m: 'camels', x: 0.34, y: 0.87, s: 0.85, n: 3, front: true }], particles: { k: 'motes', n: 16 } },
+  { key: 'petra', name: '페트라 보물창고', place: 'JORDAN', pal: 'warm', accent: '#ff9e7a', accent2: '#ffd000',
+    sky: ['#2a1a3a', '#8a4a4a', '#ffb07a'],
+    layers: [{ k: 'cliffs', b: 0.88, top: 0.06, w: 0.36, c: '#8a4a3a', front: true }],
+    extras: [{ k: 'mark', m: 'petra', x: 0.5, y: 0.86, s: 1.15 }], particles: { k: 'motes', n: 18, c: '#ffd29e' } },
+  { key: 'machupicchu', name: '마추픽추 공중 도시', place: 'PERU', pal: 'green', accent: '#39ff88', accent2: '#ffd000',
+    sky: ['#9fc6d6', '#e6f0ea'],
+    layers: [{ k: 'peaks', b: 0.6, a: 0.36, f: 2, p: 9, c: '#3f6a5a' }, { k: 'peaks', b: 0.7, a: 0.12, f: 6, p: 2, c: '#2f5a4a' }],
+    extras: [{ k: 'mark', m: 'ruins', x: 0.5, y: 0.76, s: 1 }, { k: 'mistband', y: 0.62 }, { k: 'mark', m: 'llama', x: 0.8, y: 0.86, s: 1.1, front: true }], particles: { k: 'mist', n: 5 } },
+  { key: 'tajmahal', name: '타지마할의 반영', place: 'INDIA', pal: 'warm', accent: '#fff1d6', accent2: '#ff6a9a',
+    sky: ['#3a2a6a', '#c47aa0', '#ffd0b0'], sun: { x: 0.5, y: 0.4, r: 24 },
+    layers: [{ k: 'smooth', b: 0.68, a: 0.004, f: 0.01, p: 1, c: '#3a2a4a' }],
+    water: { y: 0.72, c: ['#f6c9d0', '#9a8fd8'] },
+    trees: [{ k: 'cypress', c: '#2f4a3a', front: true, items: [[0.08, 0.92, 1.4], [0.2, 0.86, 1.1], [0.8, 0.86, 1.1], [0.92, 0.92, 1.4]] }],
+    extras: [{ k: 'mark', m: 'tajmahal', x: 0.5, y: 0.7, s: 1.05 }], particles: { k: 'birds', n: 4 } },
+  { key: 'greatwall', name: '만리장성 능선', place: 'CHINA', pal: 'earth', accent: '#ffd000', accent2: '#ff6a3d',
+    sky: ['#3a2a5a', '#c47a6a', '#ffd29e'], sun: { x: 0.22, y: 0.5, r: 26 },
+    layers: [{ k: 'peaks', b: 0.56, a: 0.1, f: 6, p: 4, c: '#5a4a6a' }, { k: 'smooth', b: 0.86, a: 0.03, f: 0.012, p: 2, c: '#3a3048', front: true }],
+    extras: [{ k: 'mark', m: 'greatwall', x: 0.5, y: 0.74, s: 1 }, { k: 'mistband', y: 0.6 }], particles: { k: 'birds', n: 4 } },
+  // past the main campaign
+  { key: 'maple', cardY: 0.6, name: '캐나다 단풍 숲', place: 'QUEBEC', pal: 'earth', accent: '#e7804f', accent2: '#8ab0f0',
     sky: ['#c7d8f0', '#f5e2cf'],
     layers: [{ k: 'smooth', b: 0.6, a: 0.03, f: 0.01, p: 1, c: '#e8b08a' }, { k: 'smooth', b: 0.75, a: 0.02, f: 0.015, p: 3, c: '#d98a5e' }],
     trees: [{ k: 'maple', items: [[0.08, 0.66, 1], [0.24, 0.7, 0.9], [0.42, 0.66, 0.8], [0.6, 0.71, 1], [0.78, 0.66, 0.9], [0.94, 0.7, 1.1]] }], particles: { k: 'leaves', n: 26 } },
-  { key: 'jeju', name: '제주 유채꽃과 한라산', place: 'KOREA', pal: 'earth', accent: '#f2b632', accent2: '#6fa8ff',
+  { key: 'jeju', cardY: 0.43, name: '제주 유채꽃과 한라산', place: 'KOREA', pal: 'earth', accent: '#f2b632', accent2: '#6fa8ff',
     sky: ['#a7d0f5', '#e6f3fb'], clouds: [[0.3, 0.15, 120, 30, 0.8], [0.78, 0.25, 90, 24, 0.7]],
     layers: [{ k: 'smooth', b: 0.5, a: 0.07, f: 0.006, p: 4.2, c: '#8fb5a6' }, { k: 'smooth', b: 0.62, a: 0.015, f: 0.012, p: 1, c: '#a9d39a' }, { k: 'field', b: 0.66, c: '#ffe680', dot: '#f2b400' }, { k: 'smooth', b: 0.78, a: 0.012, f: 0.02, p: 3, c: 'rgba(120,180,100,.55)' }, { k: 'field', b: 0.8, c: '#ffdf5a', dot: '#e9a800' }],
     particles: { k: 'butterflies', n: 12 } },
@@ -579,7 +687,20 @@ const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', 
   maldives: 'Maldives Coral Sea', halong: 'Ha Long Bay Emerald Sea', boracay: 'Boracay White Beach', uyuni: 'Uyuni Sky Mirror', fjord: 'Norwegian Fjord',
   sahara: 'Sahara Starry Night', canyon: 'Grand Canyon Sunset', baobab: 'Avenue of the Baobabs', haleakala: 'Haleakala Above the Clouds', aegean: 'Aegean Sunset Sea',
   iceland: 'Iceland Aurora', antarctica: 'Antarctic Iceberg Sea', patagonia: 'Patagonia Pink Peaks', zhangjiajie: 'Zhangjiajie Cloud Pillars', guilin: 'Guilin Misty Hills',
-  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan' };
+  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan',
+  atacama: 'Atacama Star Desert', wadirum: 'Wadi Rum Red Canyon', uluru: 'Uluru Red Rock', namib: 'Namib Deadvlei', angkor: 'Angkor Wat Lotus Pond', arenal: 'Arenal Volcano Cloud Forest',
+  kerala: 'Kerala Backwaters', seoul: 'Seoul Namsan and Han River', tokyo: 'Tokyo Tower and Mt Fuji', hongkong: 'Hong Kong Victoria Harbour', newyork: 'Manhattan at Night',
+  dubai: 'Dubai Burj Khalifa', giza: 'Pyramids of Giza', petra: 'Petra Treasury', machupicchu: 'Machu Picchu', tajmahal: 'Taj Mahal Reflection', greatwall: 'Great Wall Ridge' };
+// Where each place is (latitude, longitude), for the world map.
+const LAND_GEO = { moraine: [51.3, -116.2], kyoto: [35, 135.8], provence: [43.9, 5.2], bali: [-8.4, 115.2], newzealand: [-44, 170.5],
+  maldives: [3.2, 73.2], halong: [20.9, 107.2], boracay: [12, 121.9], uyuni: [-20.1, -67.5], fjord: [62.1, 7.2],
+  sahara: [31.1, -4], canyon: [36.1, -112.1], baobab: [-20.3, 44.4], haleakala: [20.7, -156.2], aegean: [36.4, 25.4],
+  iceland: [64.1, -21.9], antarctica: [-64.8, -62.9], patagonia: [-51, -73], zhangjiajie: [29.3, 110.5], guilin: [25.3, 110.3],
+  mongolia: [47.9, 106.9], atacama: [-23, -67.8], wadirum: [29.6, 35.4], uluru: [-25.3, 131], namib: [-24.8, 15.3],
+  amazon: [-12.6, -69.2], iguazu: [-25.7, -54.4], angkor: [13.4, 103.9], arenal: [10.5, -84.7], kerala: [9.5, 76.3],
+  seoul: [37.55, 126.99], tokyo: [35.66, 139.75], hongkong: [22.3, 114.2], newyork: [40.75, -73.99], dubai: [25.2, 55.27],
+  giza: [29.98, 31.13], petra: [30.32, 35.44], machupicchu: [-13.16, -72.55], tajmahal: [27.17, 78.04], greatwall: [40.43, 116.57],
+  maple: [46.8, -71.2], jeju: [33.4, 126.5] };
 const landOf = s => {
   const i = wrapN(s, LANDS.length), R = LANDS[i], cyc = Math.floor(s / LANDS.length), V = VARIANTS[cyc % VARIANTS.length];
   const Z = zoneOf(s), pal = Z.pals[(s + cyc) % Z.pals.length];

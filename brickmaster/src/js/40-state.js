@@ -13,7 +13,7 @@ const isItem = br => ITEMS[br.type] === 1;
 // Damage multiplier a run starts with: workshop 기본 화력 and 증폭기, the 220-star reward and the specialisation.
 // Permanent damage (workshop, stars); endless scales its bricks by this, so the ranking
 // stays about play, while the specialisation trade-off still counts there.
-const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
 const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);

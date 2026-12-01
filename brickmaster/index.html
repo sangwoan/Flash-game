@@ -110,30 +110,69 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 #stats span:nth-child(even){font-family:var(--disp);font-size:calc(var(--s)*12px*var(--dsz));color:var(--gold);text-align:right;font-variant-numeric:tabular-nums}
 #build{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--s)*6px)}
 #build span{font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));padding:calc(var(--s)*6px);background:var(--c);color:#0a0c1c;border-radius:calc(var(--s)*3px)}
-/* Stage map: one panel per world in that world's colours, four stage nodes on a zigzag path */
-#map{justify-content:flex-start;gap:calc(var(--s)*8px)}
-#mapList{width:100%;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:calc(var(--s)*10px);padding:calc(var(--s)*2px);box-sizing:border-box}
-.world{background:linear-gradient(100deg,rgba(6,8,16,.9) 26%,rgba(6,8,16,.12)),var(--thumb) center 50%/cover;border:1px solid rgba(255,255,255,.75);border-radius:calc(var(--s)*20px);padding:calc(var(--s)*10px) calc(var(--s)*12px);text-align:left;color:var(--ink);box-shadow:0 calc(var(--s)*8px) calc(var(--s)*22px) rgba(60,40,120,.15)}
-.world header{display:flex;align-items:baseline;gap:calc(var(--s)*8px)}
-.world header b{font-family:var(--disp);font-size:calc(var(--s)*12px);color:var(--wa)}
-.world header span{font-size:calc(var(--s)*18px)}
-.world p{margin:calc(var(--s)*2px) 0 calc(var(--s)*6px);font-size:calc(var(--s)*13px);color:var(--dim)}
-.world.locked{filter:grayscale(.6);opacity:.6}
-.path{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--s)*6px);position:relative}
-.path::before{content:"";position:absolute;left:12%;right:12%;top:calc(var(--s)*30px);border-top:calc(var(--s)*3px) dashed color-mix(in srgb,var(--wa) 45%,transparent)}
-.node{position:relative;display:grid;justify-items:center;gap:calc(var(--s)*3px);background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
-.node:nth-child(even){margin-top:calc(var(--s)*14px)}
-.node .dot{display:grid;place-items:center;width:calc(var(--s)*46px);height:calc(var(--s)*46px);border-radius:50%;background:linear-gradient(160deg,color-mix(in srgb,var(--wa) 70%,#fff),var(--wa));color:#fff;font-family:var(--disp);font-size:calc(var(--s)*13px);font-weight:800;border:calc(var(--s)*2px) solid rgba(255,255,255,.85);box-shadow:0 calc(var(--s)*4px) calc(var(--s)*10px) color-mix(in srgb,var(--wa) 45%,transparent)}
-.node.boss .dot{width:calc(var(--s)*54px);height:calc(var(--s)*54px);box-shadow:0 0 0 calc(var(--s)*3px) color-mix(in srgb,#f2a541 70%,transparent),0 calc(var(--s)*4px) calc(var(--s)*12px) rgba(242,165,65,.5)}
-.node .dot svg{width:45%;height:45%;fill:none;stroke:currentColor;stroke-width:2.4}
-.node.lock .dot{background:rgba(120,120,150,.35);color:#fff;box-shadow:none}
-.node.cur .dot{animation:pulse 1.1s ease-in-out infinite;box-shadow:0 0 0 calc(var(--s)*4px) color-mix(in srgb,var(--wa) 40%,transparent),0 0 calc(var(--s)*18px) var(--wa)}
-.node.sel .dot{outline:calc(var(--s)*3px) solid #fff;outline-offset:calc(var(--s)*3px)}
-.node .st{font-size:calc(var(--s)*12px);letter-spacing:.05em}
-.node .st i,.stars i{font-style:normal;color:rgba(128,128,150,.45)}
-.node .st i.on{color:#ffd23f}
+/* Stage map (v3.12): a dotted world map that scrolls sideways, pins per stage, and a postcard of the chosen stage */
+#map{justify-content:flex-start;gap:calc(var(--s)*8px);padding-top:calc(var(--s)*14px);padding-bottom:calc(var(--s)*14px)}
+#mapWorld{position:relative;flex:1 1 0;min-height:calc(var(--s)*170px);max-height:calc(var(--s)*390px);width:calc(100% + var(--s)*48px);margin:0 calc(var(--s)*-24px);overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;
+  background:radial-gradient(70% 70% at 50% 45%,color-mix(in srgb,var(--wa,#7c4dff) 14%,transparent),transparent 72%);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+#mapWorld::-webkit-scrollbar{display:none}
+.mwIn{position:relative;height:100%;cursor:pointer}
+.mwIn svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.mwIn .wbase{overflow:hidden}
+.wdyn{position:absolute;inset:0}
+.wgrat path{stroke:rgba(140,150,255,.07);stroke-width:1;vector-effect:non-scaling-stroke}
+.wland{stroke:#4b5596;stroke-width:2.4;stroke-linecap:round;fill:none;opacity:.85}
+.wroute path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.wroute .fl{stroke:var(--pc);opacity:.32}
+.wroute .fl.hi{opacity:.95;filter:drop-shadow(0 0 2px var(--pc))}
+.wroute .nx{stroke:#fff;stroke-dasharray:4 5;opacity:.85;animation:wdash 1s linear infinite}
+.wroute .fu{stroke:#5a6190;stroke-dasharray:2 5;opacity:.28}
+@keyframes wdash{to{stroke-dashoffset:-9}}
+.wlead path{stroke:rgba(220,225,255,.45);vector-effect:non-scaling-stroke}
+.wlead circle{fill:rgba(220,225,255,.55)}
+.wpin{position:absolute;width:calc(var(--s)*8px);height:calc(var(--s)*8px);border-radius:50%;transform:translate(-50%,-50%);box-sizing:border-box;pointer-events:none;
+  background:var(--pc);border:calc(var(--s)*1.5px) solid #fff;box-shadow:0 0 calc(var(--s)*7px) var(--pc)}
+.wpin.lock{width:calc(var(--s)*6.5px);height:calc(var(--s)*6.5px);background:#0b0d18;border-color:rgba(150,160,215,.5);box-shadow:none}
+.wpin.cur{width:calc(var(--s)*13px);height:calc(var(--s)*13px);background:#05060c;border-width:calc(var(--s)*2.5px);box-shadow:0 0 0 calc(var(--s)*3px) color-mix(in srgb,var(--pc) 35%,transparent),0 0 calc(var(--s)*14px) var(--pc);z-index:1}
+.wpin.cur::before{content:"";position:absolute;inset:22%;border-radius:50%;background:var(--pc)}
+.wpin.cur::after{content:"";position:absolute;inset:calc(var(--s)*-8px);border-radius:50%;border:calc(var(--s)*1.5px) solid var(--pc);animation:wping 1.6s ease-out infinite}
+@keyframes wping{from{transform:scale(.5);opacity:.9}to{transform:scale(1.5);opacity:0}}
+.wpin.sel{outline:calc(var(--s)*2px) solid #fff;outline-offset:calc(var(--s)*2.5px);z-index:2}
+.wcall{position:absolute;z-index:3;transform:translate(calc(var(--s)*14px),-50%);padding:calc(var(--s)*3px) calc(var(--s)*8px);border-radius:calc(var(--s)*8px);background:rgba(8,10,20,.92);border:1px solid var(--pc);box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--pc) 55%,transparent);text-align:left;white-space:nowrap;pointer-events:none}
+.wcall.left{transform:translate(calc(-100% - var(--s)*14px),-50%)}
+.wcall b{display:block;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.12em;color:#fff}
+.wcall small{display:block;font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));letter-spacing:.14em;color:var(--pc);margin-top:calc(var(--s)*2px)}
+.pcard{position:relative;width:100%;flex:none;border-radius:calc(var(--s)*16px);overflow:hidden;background:rgba(8,10,20,.94);border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);box-shadow:0 0 calc(var(--s)*20px) color-mix(in srgb,var(--wa) 25%,transparent);text-align:left}
+.pimg{position:relative;height:calc(var(--s)*148px);background:#04050a}
+.pimg>img,.pimg>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pimg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,10,20,.25),transparent 30%,transparent 55%,rgba(8,10,20,.96));pointer-events:none}
+.pcard.locked .pimg>img,.pcard.locked .pimg>canvas{filter:grayscale(.55) brightness(.62)}
+.stamp{position:absolute;left:calc(var(--s)*12px);top:calc(var(--s)*10px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.14em;color:#fff;padding:calc(var(--s)*4px) calc(var(--s)*7px);border:calc(var(--s)*1.5px) solid #fff;border-radius:calc(var(--s)*6px);background:rgba(4,5,10,.45);transform:rotate(-4deg);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--wa) 60%,transparent)}
+.cty{position:absolute;right:calc(var(--s)*12px);top:calc(var(--s)*13px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.2em;color:#e6ebff;text-shadow:0 0 calc(var(--s)*6px) #000}
+.pnav{position:absolute;top:50%;z-index:2;width:calc(var(--s)*34px);height:calc(var(--s)*34px);margin-top:calc(var(--s)*-17px);border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(4,5,10,.55);color:#fff;font-size:calc(var(--s)*22px);line-height:1;padding:0 0 calc(var(--s)*3px);cursor:pointer}
+.pnav.prev{left:calc(var(--s)*8px)}.pnav.next{right:calc(var(--s)*8px)}
+.pnav:disabled{opacity:.25;cursor:default}
+.plock{position:absolute;left:50%;top:44%;z-index:1;transform:translate(-50%,-50%);width:calc(var(--s)*30px);height:calc(var(--s)*30px);color:#fff;opacity:.85}
+.plock svg,.lvn .dot svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.2}
+.ptxt{position:relative;z-index:1;margin-top:calc(var(--s)*-30px);padding:0 calc(var(--s)*14px) calc(var(--s)*2px);display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:calc(var(--s)*8px)}
+.ptxt b{font-size:calc(var(--s)*19px);color:#fff;text-shadow:0 0 calc(var(--s)*10px) rgba(0,0,0,.8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptxt small{grid-column:1/3;font-size:calc(var(--s)*12.5px);color:var(--dim);margin-top:calc(var(--s)*2px)}
+.ptxt small em{font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.12em;color:var(--wa)}
+.pst{grid-row:1;grid-column:2;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));color:#ffd23f;padding-bottom:calc(var(--s)*3px)}
+.plv{display:flex;align-items:flex-start;padding:calc(var(--s)*8px) calc(var(--s)*12px) calc(var(--s)*10px)}
+.plv .ln{flex:1;height:calc(var(--s)*2px);margin-top:calc(var(--s)*19px);background:color-mix(in srgb,var(--wa) 55%,transparent);border-radius:2px}
+.lvn{display:grid;justify-items:center;gap:calc(var(--s)*3px);background:none;border:0;padding:0;cursor:pointer;color:#fff}
+.lvn .dot{display:grid;place-items:center;width:calc(var(--s)*40px);height:calc(var(--s)*40px);box-sizing:border-box;border-radius:50%;background:rgba(6,8,16,.92);border:calc(var(--s)*2px) solid var(--wa);font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--wa) 60%,transparent),inset 0 0 calc(var(--s)*8px) color-mix(in srgb,var(--wa) 35%,transparent)}
+.lvn.boss .dot{border-width:calc(var(--s)*3px);box-shadow:0 0 0 calc(var(--s)*2px) rgba(255,190,60,.55),0 0 calc(var(--s)*14px) var(--wa)}
+.lvn .dot svg{width:42%;height:42%}
+.lvn.lock .dot{border-color:rgba(255,255,255,.2);box-shadow:none;color:rgba(255,255,255,.45)}
+.lvn.cur .dot{animation:pulse 1.1s ease-in-out infinite;box-shadow:0 0 0 calc(var(--s)*4px) color-mix(in srgb,var(--wa) 40%,transparent),0 0 calc(var(--s)*18px) var(--wa)}
+.lvn.sel .dot{outline:calc(var(--s)*2.5px) solid #fff;outline-offset:calc(var(--s)*2.5px)}
+.lvn .st{font-size:calc(var(--s)*10px);letter-spacing:.04em;line-height:1}
+.lvn .st i,.stars i{font-style:normal;color:rgba(128,128,150,.45)}
+.lvn .st i.on{color:#ffd23f}
 .mapSel{width:100%;display:grid;gap:calc(var(--s)*8px);background:var(--panel);border:calc(var(--s)*2px) solid var(--line);border-radius:calc(var(--s)*14px);padding:calc(var(--s)*10px);box-sizing:border-box}
-.mapSel .note{color:var(--ink);font-size:calc(var(--s)*15px)}
+.mapSel .note{color:var(--ink);font-size:calc(var(--s)*14px);line-height:1.35}
 .mapSel .btn.big:disabled{filter:grayscale(1);opacity:.5;animation:none}
 #endless:disabled{opacity:.45}
 .stars{margin:0;font-size:calc(var(--s)*44px);line-height:1;letter-spacing:.08em}
@@ -163,19 +202,12 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 #stage[data-dir="neon"] h2{color:#fff;text-shadow:0 0 calc(var(--s)*8px) var(--cool),0 0 calc(var(--s)*22px) var(--cool);letter-spacing:.08em}
 #stage[data-dir="neon"] .sub{color:var(--cool);letter-spacing:.24em;font-size:calc(var(--s)*14px);text-shadow:0 0 calc(var(--s)*10px) var(--cool)}
 #stage[data-dir="neon"] .meta,#stage[data-dir="neon"] .mapSel{background:rgba(8,10,20,.9);border:1px solid color-mix(in srgb,var(--c,var(--cool)) 60%,transparent);border-radius:calc(var(--s)*14px);box-shadow:0 0 calc(var(--s)*18px) color-mix(in srgb,var(--c,var(--cool)) 30%,transparent),inset 0 0 calc(var(--s)*16px) color-mix(in srgb,var(--c,var(--cool)) 10%,transparent)}
-#stage[data-dir="neon"] .world{border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);box-shadow:0 0 calc(var(--s)*16px) color-mix(in srgb,var(--wa) 25%,transparent)}
-#stage[data-dir="neon"] .node .dot{background:rgba(6,8,16,.9);color:#fff;border:calc(var(--s)*2px) solid var(--wa);box-shadow:0 0 calc(var(--s)*12px) var(--wa),inset 0 0 calc(var(--s)*8px) color-mix(in srgb,var(--wa) 40%,transparent)}
-#stage[data-dir="neon"] .node.lock .dot{border-color:rgba(255,255,255,.2);box-shadow:none;color:rgba(255,255,255,.5)}
 #stage[data-dir="neon"] .prize div,#stage[data-dir="neon"] .rrow{background:rgba(8,10,20,.9);border:1px solid rgba(255,255,255,.12)}
 #stage[data-dir="neon"] .prize div:first-child{background:linear-gradient(135deg,#ffd000,#ff6a3d);color:#04050a;border:0;box-shadow:0 0 calc(var(--s)*20px) rgba(255,208,0,.45)}
 #stage[data-dir="neon"] .rrow.me{border-color:var(--cool);box-shadow:0 0 calc(var(--s)*14px) color-mix(in srgb,var(--cool) 40%,transparent)}
 
 
 #rank{justify-content:flex-start;gap:calc(var(--s)*8px)}
-.zoneHead{display:flex;align-items:baseline;gap:calc(var(--s)*10px);padding:calc(var(--s)*6px) calc(var(--s)*4px) 0;border-bottom:calc(var(--s)*2px) solid var(--wa);box-shadow:0 calc(var(--s)*6px) calc(var(--s)*14px) calc(var(--s)*-10px) var(--wa)}
-.zoneHead b{font-family:var(--disp);font-size:calc(var(--s)*11px);color:var(--wa);letter-spacing:.14em}
-.zoneHead span{font-family:var(--disp);font-size:calc(var(--s)*20px);font-weight:700;color:#fff;text-shadow:0 0 calc(var(--s)*10px) var(--wa),0 0 calc(var(--s)*22px) var(--wb);letter-spacing:.06em}
-.zoneHead em{font-style:normal;font-size:calc(var(--s)*13px);color:var(--wb);margin-left:auto}
 .prize{width:100%;display:grid;grid-template-columns:1.6fr 1fr;gap:calc(var(--s)*8px)}
 .prize div{background:var(--panel);border:1px solid rgba(255,255,255,.75);border-radius:calc(var(--s)*14px);padding:calc(var(--s)*8px);display:grid;gap:calc(var(--s)*2px)}
 .prize div:first-child{background:linear-gradient(135deg,#ffe9a8,#ffc46b);color:#5a3a00;border:0}
@@ -429,7 +461,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>STAGE MAP</h2>
     <p class="gold" id="mapInfo"></p>
     <button id="starBtn" class="starStrip" type="button"><b id="starNow"></b><span id="starNext"></span><i class="sbar"><i id="starFill"></i></i></button>
-    <div id="mapList"></div>
+    <div id="mapWorld"><div id="mapInner" class="mwIn"></div></div><div id="mapCard" class="pcard"></div>
     <div class="mapSel">
       <p class="note" id="mapSelInfo"></p>
       <div class="row">
@@ -456,7 +488,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.11'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.12'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -538,8 +570,14 @@ const BAL = {
   // 1.0276 -> 139/161/150/145/158 (~151).
   // v3.11: card rebalance (학습 lost its free pick; 공 추가, 화염탄, 연쇄 번개, 치명타, 부식 got stronger),
   // a stronger bot overall: 1.029 -> 164/131, 1.030 -> 145/143/146/129, 1.031 -> 153/150.
-  levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.031,
+  // v3.12: the campaign is 40 stages (200 levels). The ramp grows HP x1.2 a level by 19-1 and would run
+  // away past it, so from level hpLateFrom HP grows by a flat hpLate a level. Bot runs to 40-5 (to 20-5):
+  // from 100 at 1.105 a wall at 21-x (~4.6 runs a level) and then every level first try; from 100 at
+  // 1.12 the same wall and ~3 a level after; from 90 at 1.12-1.1225 ~1.2-2.3 a level, 20-5 at ~140 runs
+  // and 40-5 at ~310 (290/327 at 1.12, 309/308 at 1.1225); from 95 at 1.125 walls of 15-27 runs (502).
+  levelHp: g => g <= BAL.hpLateFrom ? BAL.hpCurve(g) : BAL.hpCurve(BAL.hpLateFrom) * Math.pow(BAL.hpLate, g - BAL.hpLateFrom),
+  hpCurve: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
+  hpRamp: 1.031, hpLateFrom: 90, hpLate: 1.1225,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -706,7 +744,7 @@ const META = {
   goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})`, `+20% gold per level, on top of other bonuses (now ×${fmtMul(1 + 0.2 * l)})`) },
   bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +15% (지금 +${15 * l}%)`, `+15% damage to bosses (now +${15 * l}%)`) },
 };
-// Rewards for total stars (300 in the main campaign). They apply on their own once reached.
+// Rewards for total stars (600 in the 40-stage campaign since v3.12). They apply on their own once reached.
 const STAR_REWARDS = [
   { at: 15, get text() { return L('시작 공 +1', '+1 starting ball'); } },
   { at: 40, get text() { return L('판마다 카드 다시 뽑기 +1번', '+1 card reroll every run'); } },
@@ -715,6 +753,9 @@ const STAR_REWARDS = [
   { at: 160, get text() { return L('골드 +20%', '+20% gold'); } },
   { at: 220, get text() { return L('공격력 ×1.3', 'Damage ×1.3'); } },
   { at: 300, get text() { return L('황금 공 스킨', 'Golden ball skin'); } },
+  { at: 400, get text() { return L('공격력 ×1.25', 'Damage ×1.25'); } },
+  { at: 500, get text() { return L('골드 +25%', '+25% gold'); } },
+  { at: 600, get text() { return L('다이아몬드 공 스킨', 'Diamond ball skin'); } },
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
@@ -755,10 +796,414 @@ const SKINS = [
   { id: 'crystal', get name() { return L('결정', 'Crystal'); },   col: '#8fe3ff', open: () => SAVE.unlocked >= 100,      get req() { return L('20-5 클리어', 'Clear 20-5'); } },
   { id: 'rainbow', get name() { return L('무지개', 'Rainbow'); }, col: 'rainbow', open: () => totalStars() >= 150,      get req() { return L('별 150개', '150 stars'); } },
   { id: 'gold',    get name() { return L('황금', 'Gold'); },   col: '#ffd23f', open: () => totalStars() >= 300,      get req() { return L('별 300개', '300 stars'); } },
+  // v3.12: the second half of the campaign
+  { id: 'aurora',  get name() { return L('오로라', 'Aurora'); }, col: '#6ff2c6', open: () => SAVE.unlocked >= 125,      get req() { return L('25-5 클리어', 'Clear 25-5'); } },
+  { id: 'jade',    get name() { return L('비취', 'Jade'); },   col: '#39ff88', open: () => SAVE.unlocked >= 150,      get req() { return L('30-5 클리어', 'Clear 30-5'); } },
+  { id: 'neon2',   get name() { return L('네온 핑크', 'Neon Pink'); }, col: '#ff2bd6', open: () => SAVE.unlocked >= 175, get req() { return L('35-5 클리어', 'Clear 35-5'); } },
+  { id: 'legend',  get name() { return L('전설', 'Legend'); }, col: '#ffb000', open: () => SAVE.unlocked >= 200,      get req() { return L('40-5 클리어', 'Clear 40-5'); } },
+  { id: 'diamond', get name() { return L('다이아몬드', 'Diamond'); }, col: '#e8fbff', open: () => totalStars() >= 600, get req() { return L('별 600개', '600 stars'); } },
 ];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
+
+// ---- 23-landmarks.js ----
+// Landmarks (v3.12): the buildings, boats and animals that make a place recognisable, drawn like the
+// rest of the scene: a dark silhouette (fill) that hides what is behind it, glowing outlines (edge),
+// optional coloured parts (acc: [path, colour]) and lit windows (lights: [x, y, r]).
+// A recipe places one with an extra { k: 'mark', m: name, x, y, s, front?, c? }: (x, y) is the base
+// centre as a fraction of the field, s its scale. markPath builds (and caches) the paths; 24-landscapes.js
+// draws them in extraPaint (outlines) and fillMarks in sceneShapes (silhouette).
+const poly = (P, pts, close = true) => { pts.forEach(([x, y], i) => i ? P.lineTo(x, y) : P.moveTo(x, y)); if (close) P.closePath(); };
+const both = (A, B, f) => { f(A); f(B); };
+const MARKS = {
+  // a five-storey pagoda (Kyoto)
+  pagoda(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), acc = new Path2D();
+    for (let i = 0; i < 5; i++) {
+      const by = y - i * 19 * s, bw = (15 - i * 1.8) * s, rw = (25 - i * 2.4) * s, ry = by - 11 * s;
+      both(fill, edge, P => poly(P, [[x - bw, by], [x - bw, ry], [x + bw, ry], [x + bw, by]]));
+      both(fill, edge, P => { P.moveTo(x - rw - 3 * s, ry + 3 * s); P.quadraticCurveTo(x - rw * 0.4, ry - 3 * s, x, ry - 8 * s); P.quadraticCurveTo(x + rw * 0.4, ry - 3 * s, x + rw + 3 * s, ry + 3 * s); P.closePath(); });
+    }
+    const top = y - 5 * 19 * s - 4 * s;
+    both(fill, edge, P => poly(P, [[x - 1.5 * s, top], [x - 1.5 * s, top - 30 * s], [x + 1.5 * s, top - 30 * s], [x + 1.5 * s, top]]));
+    for (let k = 0; k < 5; k++) { acc.moveTo(x - 4 * s, top - 6 * s - k * 4.5 * s); acc.lineTo(x + 4 * s, top - 6 * s - k * 4.5 * s); }
+    return { fill, edge, acc: [[acc, '#ffd36b']] };
+  },
+  // a torii gate (red)
+  torii(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    for (const d of [-1, 1]) both(fill, edge, P => poly(P, [[x + d * 15 * s - 2.5 * s, y], [x + d * 14 * s - 2.5 * s, y - 40 * s], [x + d * 14 * s + 2.5 * s, y - 40 * s], [x + d * 15 * s + 2.5 * s, y]]));
+    both(fill, edge, P => { P.moveTo(x - 26 * s, y - 44 * s); P.quadraticCurveTo(x, y - 40 * s, x + 26 * s, y - 44 * s); P.lineTo(x + 24 * s, y - 49 * s); P.quadraticCurveTo(x, y - 46 * s, x - 24 * s, y - 49 * s); P.closePath(); });
+    both(fill, edge, P => poly(P, [[x - 19 * s, y - 33 * s], [x + 19 * s, y - 33 * s], [x + 19 * s, y - 30 * s], [x - 19 * s, y - 30 * s]]));
+    return { fill, edge, col: '#ff4d5e' };
+  },
+  // a Provençal farmhouse with a chimney and a lit window
+  farmhouse(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 26 * s, y], [x - 26 * s, y - 18 * s], [x - 29 * s, y - 18 * s], [x - 8 * s, y - 30 * s], [x + 29 * s, y - 18 * s], [x + 26 * s, y - 18 * s], [x + 26 * s, y]]));
+    both(fill, edge, P => poly(P, [[x + 12 * s, y - 24 * s], [x + 12 * s, y - 33 * s], [x + 17 * s, y - 33 * s], [x + 17 * s, y - 21 * s]]));
+    edge.moveTo(x - 4 * s, y); edge.lineTo(x - 4 * s, y - 9 * s); edge.lineTo(x + 3 * s, y - 9 * s); edge.lineTo(x + 3 * s, y);
+    return { fill, edge, lights: [[x - 16 * s, y - 10 * s, 2.2 * s], [x + 15 * s, y - 10 * s, 2.2 * s]] };
+  },
+  // a Balinese split gate (candi bentar)
+  splitgate(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    for (const d of [-1, 1]) {
+      const pts = [], i0 = x + d * 5 * s, o = x + d * 30 * s;
+      pts.push([i0, y], [o, y]);
+      for (let k = 0; k < 5; k++) { const w = (25 - k * 4.5) * s, yy = y - (12 + k * 11) * s; pts.push([x + d * (5 * s + w), yy + 11 * s - 2 * s], [x + d * (5 * s + w), yy], [x + d * (5 * s + w - 2 * s), yy]); }
+      pts.push([i0, y - 70 * s]);
+      both(fill, edge, P => poly(P, pts));
+    }
+    return { fill, edge };
+  },
+  // a small chapel with a bell gable (Tekapo, Budir)
+  church(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 15 * s, y], [x - 15 * s, y - 14 * s], [x - 2 * s, y - 28 * s], [x + 11 * s, y - 14 * s], [x + 11 * s, y]]));
+    both(fill, edge, P => poly(P, [[x + 11 * s, y], [x + 11 * s, y - 18 * s], [x + 16 * s, y - 26 * s], [x + 21 * s, y - 18 * s], [x + 21 * s, y]]));
+    edge.moveTo(x + 16 * s, y - 26 * s); edge.lineTo(x + 16 * s, y - 33 * s); edge.moveTo(x + 13.5 * s, y - 30.5 * s); edge.lineTo(x + 18.5 * s, y - 30.5 * s);
+    return { fill, edge, lights: [[x - 6 * s, y - 8 * s, 2 * s], [x + 2 * s, y - 8 * s, 2 * s]] };
+  },
+  // a sea turtle gliding (Maldives)
+  turtle(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => P.ellipse(x, y, 20 * s, 13 * s, -0.12, 0, Math.PI * 2));
+    both(fill, edge, P => P.ellipse(x + 23 * s, y - 4 * s, 6 * s, 4.5 * s, -0.2, 0, Math.PI * 2));
+    for (const [dx, dy, a] of [[10, -11, -0.9], [10, 11, 0.9], [-14, -9, -2.4], [-14, 9, 2.4]]) both(fill, edge, P => P.ellipse(x + dx * s, y + dy * s, 11 * s, 4 * s, a, 0, Math.PI * 2));
+    const acc = new Path2D(); for (const [cx, cy] of [[0, 0], [-8, -4], [8, -4], [-8, 5], [8, 5]]) { acc.moveTo(x + cx * s + 4 * s, y + cy * s); acc.arc(x + cx * s, y + cy * s, 4 * s, 0, Math.PI * 2); }
+    return { fill, edge, acc: [[acc, '#9fffd8']] };
+  },
+  // a junk boat with battened fan sails (Ha Long, Hong Kong)
+  junk(x, y, s, e) {
+    const c = e.c;
+    const fill = new Path2D(), edge = new Path2D(), sail = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 30 * s, y - 10 * s); P.lineTo(x + 30 * s, y - 12 * s); P.quadraticCurveTo(x + 22 * s, y + 2 * s, x + 12 * s, y + 2 * s); P.lineTo(x - 18 * s, y + 2 * s); P.quadraticCurveTo(x - 26 * s, y - 2 * s, x - 30 * s, y - 10 * s); P.closePath(); });
+    for (const [mx, h, w] of [[-14, 34, 16], [4, 46, 20], [20, 30, 13]]) {
+      const bx = x + mx * s, top = y - 10 * s - h * s;
+      const pts = [[bx, y - 10 * s], [bx - w * 0.15 * s, top], [bx + w * s, top + 6 * s], [bx + w * 1.05 * s, y - 14 * s]];
+      both(fill, sail, P => poly(P, pts));
+      for (let k = 1; k < 5; k++) { const t = k / 5; sail.moveTo(bx - w * 0.15 * s * (1 - t), top + (y - 10 * s - top) * t); sail.lineTo(bx + w * 1.05 * s, top + 6 * s + (y - 20 * s - top) * t); }
+    }
+    return { fill, edge, acc: [[sail, c || '#ff6a4d']] };
+  },
+  // an outrigger sailboat (Boracay paraw)
+  paraw(x, y, s, e) {
+    const c = e.c;
+    const fill = new Path2D(), edge = new Path2D(), sail = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 28 * s, y - 4 * s); P.lineTo(x + 28 * s, y - 4 * s); P.quadraticCurveTo(x + 20 * s, y + 2 * s, x, y + 2 * s); P.quadraticCurveTo(x - 20 * s, y + 2 * s, x - 28 * s, y - 4 * s); P.closePath(); });
+    edge.moveTo(x - 12 * s, y - 3 * s); edge.lineTo(x - 18 * s, y + 6 * s); edge.lineTo(x + 18 * s, y + 6 * s); edge.lineTo(x + 12 * s, y - 3 * s);
+    both(fill, sail, P => poly(P, [[x - 2 * s, y - 6 * s], [x + 2 * s, y - 52 * s], [x + 24 * s, y - 10 * s]]));
+    return { fill, edge, acc: [[sail, c || '#ff8a3d']] };
+  },
+  // a 4x4 on the salt flat (Uyuni)
+  jeep(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 16 * s, y - 4 * s], [x - 16 * s, y - 11 * s], [x - 9 * s, y - 11 * s], [x - 6 * s, y - 18 * s], [x + 8 * s, y - 18 * s], [x + 10 * s, y - 11 * s], [x + 16 * s, y - 10 * s], [x + 16 * s, y - 4 * s]]));
+    for (const dx of [-9, 9]) both(fill, edge, P => { P.moveTo(x + dx * s + 4 * s, y - 4 * s); P.arc(x + dx * s, y - 4 * s, 4 * s, 0, Math.PI * 2); });
+    return { fill, edge, lights: [[x + 16 * s, y - 8 * s, 1.6 * s]] };
+  },
+  // red fishing cabins on stilts (Norway)
+  cabins(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), red = new Path2D(), lights = [];
+    [[-26, 1], [0, 1.15], [24, 0.9]].forEach(([dx, k]) => {
+      const cx = x + dx * s, w = 10 * s * k, h = 11 * s * k;
+      both(fill, red, P => poly(P, [[cx - w, y - 5 * s], [cx - w, y - 5 * s - h], [cx, y - 5 * s - h - 8 * s * k], [cx + w, y - 5 * s - h], [cx + w, y - 5 * s]]));
+      for (const sx of [-0.7, 0, 0.7]) { edge.moveTo(cx + sx * w, y - 5 * s); edge.lineTo(cx + sx * w, y + 4 * s); }
+      lights.push([cx, y - 5 * s - h * 0.5, 1.8 * s]);
+    });
+    return { fill, edge, acc: [[red, '#ff4d5e']], lights };
+  },
+  // a camel caravan, riders on the first two (Sahara, Wadi Rum, Giza)
+  camels(x, y, s, e) {
+    const n = e.n || 3;
+    const fill = new Path2D(), edge = new Path2D();
+    for (let i = 0; i < n; i++) {
+      const cx = x + (i - (n - 1) / 2) * 32 * s;
+      const body = [[cx - 12 * s, y - 14 * s], [cx - 7 * s, y - 22 * s], [cx - 2 * s, y - 17 * s], [cx + 4 * s, y - 23 * s], [cx + 9 * s, y - 15 * s], [cx + 13 * s, y - 20 * s], [cx + 15 * s, y - 27 * s], [cx + 19 * s, y - 27 * s], [cx + 20 * s, y - 24 * s], [cx + 16 * s, y - 22 * s], [cx + 13 * s, y - 13 * s], [cx + 10 * s, y - 11 * s], [cx - 10 * s, y - 11 * s]];
+      both(fill, edge, P => poly(P, body));
+      for (const lx of [-9, -5, 6, 10]) { edge.moveTo(cx + lx * s, y - 11 * s); edge.lineTo(cx + lx * s + (lx % 2 ? 1 : -1) * s, y); fill.rect(cx + lx * s - 0.8 * s, y - 11 * s, 1.6 * s, 11 * s); }
+      if (i < 2) both(fill, edge, P => { P.moveTo(cx + 2.5 * s, y - 27 * s); P.arc(cx, y - 27 * s, 2.5 * s, 0, Math.PI * 2); poly(P, [[cx - 3 * s, y - 20 * s], [cx - 2 * s, y - 25 * s], [cx + 2 * s, y - 25 * s], [cx + 3 * s, y - 20 * s]]); });
+    }
+    return { fill, edge };
+  },
+  // the Desert View Watchtower on the canyon rim
+  watchtower(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    const pts = [[x - 9 * s, y], [x - 8 * s, y - 40 * s]]; for (let k = 0; k < 5; k++) pts.push([x - 8 * s + k * 4 * s, y - (k % 2 ? 40 : 44) * s], [x - 4 * s + k * 4 * s, y - (k % 2 ? 40 : 44) * s]);
+    pts.push([x + 8 * s, y - 40 * s], [x + 9 * s, y]);
+    both(fill, edge, P => poly(P, pts));
+    for (let k = 1; k < 5; k++) { edge.moveTo(x - 8.5 * s, y - k * 8 * s); edge.lineTo(x + 8.5 * s, y - k * 8 * s); }
+    return { fill, edge, lights: [[x, y - 30 * s, 1.6 * s]] };
+  },
+  // an observatory dome (Haleakala, Atacama)
+  observatory(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 14 * s, y); P.lineTo(x - 14 * s, y - 12 * s); P.arc(x, y - 12 * s, 14 * s, Math.PI, 0); P.lineTo(x + 14 * s, y); P.closePath(); });
+    edge.moveTo(x - 2 * s, y - 25 * s); edge.lineTo(x - 2 * s, y - 12 * s); edge.moveTo(x + 2 * s, y - 25.5 * s); edge.lineTo(x + 2 * s, y - 12 * s);
+    return { fill, edge, lights: [[x, y - 4 * s, 1.5 * s]] };
+  },
+  // a radio dish on its mount (Atacama ALMA)
+  dish(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 4 * s, y], [x - 2 * s, y - 16 * s], [x + 2 * s, y - 16 * s], [x + 4 * s, y]]));
+    both(fill, edge, P => { P.ellipse(x - 2 * s, y - 24 * s, 15 * s, 5 * s, -0.5, 0, Math.PI * 2); });
+    edge.moveTo(x - 2 * s, y - 24 * s); edge.lineTo(x - 9 * s, y - 36 * s);
+    return { fill, edge };
+  },
+  // white cube houses with blue domes and a windmill on a cliff (Santorini)
+  santorini(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), blue = new Path2D(), lights = [];
+    both(fill, edge, P => poly(P, [[x - 80 * s, y + 60 * s], [x - 80 * s, y - 6 * s], [x + 30 * s, y - 2 * s], [x + 52 * s, y + 20 * s], [x + 62 * s, y + 60 * s]]));
+    const houses = [[-70, 0, 14, 12], [-54, -4, 12, 14], [-40, 2, 16, 10], [-22, -2, 13, 12], [-6, 3, 15, 11], [10, 6, 12, 10], [24, 12, 14, 10], [-62, 14, 13, 10], [-44, 16, 15, 11], [-26, 18, 12, 10], [-8, 20, 14, 10], [8, 22, 12, 9]];
+    for (const [dx, dy, w, h] of houses) { const hx = x + dx * s, hy = y + dy * s; both(fill, edge, P => P.rect(hx, hy - h * s, w * s, h * s)); lights.push([hx + w * s * 0.5, hy - h * s * 0.45, 1.4 * s]); }
+    for (const [dx, dy, r] of [[-47, -18, 6], [-15, -14, 5]]) both(fill, blue, P => { P.moveTo(x + dx * s - r * s, y + dy * s); P.arc(x + dx * s, y + dy * s, r * s, Math.PI, 0); P.closePath(); });
+    const wx = x + 40 * s, wy = y - 2 * s;
+    both(fill, edge, P => poly(P, [[wx - 5 * s, wy], [wx - 4 * s, wy - 18 * s], [wx, wy - 22 * s], [wx + 4 * s, wy - 18 * s], [wx + 5 * s, wy]]));
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; edge.moveTo(wx, wy - 18 * s); edge.lineTo(wx + Math.cos(a) * 16 * s, wy - 18 * s + Math.sin(a) * 16 * s); }
+    return { fill, edge, acc: [[blue, '#3d8bff']], lights };
+  },
+  // a few penguins (Antarctica)
+  penguins(x, y, s, e) {
+    const n = e.n || 5;
+    const fill = new Path2D(), edge = new Path2D(), belly = new Path2D();
+    for (let i = 0; i < n; i++) {
+      const px = x + (i - (n - 1) / 2) * 9 * s + (i % 2) * 2 * s, k = 0.8 + ((i * 7) % 4) * 0.08;
+      both(fill, edge, P => { P.ellipse(px, y - 7 * s * k, 3.6 * s * k, 7 * s * k, 0, 0, Math.PI * 2); P.moveTo(px + 2.6 * s * k, y - 15 * s * k); P.arc(px, y - 15 * s * k, 2.6 * s * k, 0, Math.PI * 2); });
+      belly.moveTo(px + 1.4 * s * k, y - 9 * s * k); belly.lineTo(px + 1.4 * s * k, y - 3 * s * k);
+    }
+    return { fill, edge, acc: [[belly, '#ffffff']] };
+  },
+  // a guanaco / llama (Patagonia, Machu Picchu)
+  llama(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 12 * s, y - 14 * s], [x + 6 * s, y - 15 * s], [x + 9 * s, y - 30 * s], [x + 9 * s, y - 34 * s], [x + 14 * s, y - 32 * s], [x + 12 * s, y - 30 * s], [x + 11 * s, y - 14 * s], [x + 8 * s, y - 10 * s], [x - 11 * s, y - 10 * s]]));
+    for (const lx of [-9, -5, 4, 8]) { edge.moveTo(x + lx * s, y - 10 * s); edge.lineTo(x + lx * s, y); fill.rect(x + lx * s - 0.8 * s, y - 10 * s, 1.6 * s, 10 * s); }
+    return { fill, edge };
+  },
+  // a pavilion with upturned eaves on a pillar top, and a stone bridge (Zhangjiajie)
+  pavilion(x, y, s, e) {
+    const fill = new Path2D(), edge = new Path2D(), acc = new Path2D();
+    if (e.pillar) both(fill, edge, P => poly(P, [[x - 13 * s, y], [x - 17 * s, y + 40 * s], [x - 14 * s, y + 90 * s], [x - 19 * s, H + 10], [x + 19 * s, H + 10], [x + 15 * s, y + 80 * s], [x + 18 * s, y + 36 * s], [x + 13 * s, y]])); // its own stone pillar
+    both(fill, edge, P => poly(P, [[x - 9 * s, y], [x - 9 * s, y - 12 * s], [x + 9 * s, y - 12 * s], [x + 9 * s, y]]));
+    both(fill, edge, P => { P.moveTo(x - 20 * s, y - 10 * s); P.quadraticCurveTo(x - 10 * s, y - 14 * s, x, y - 24 * s); P.quadraticCurveTo(x + 10 * s, y - 14 * s, x + 20 * s, y - 10 * s); P.closePath(); });
+    acc.moveTo(x, y - 24 * s); acc.lineTo(x, y - 30 * s);
+    return { fill, edge, acc: [[acc, '#ffd36b']], lights: [[x, y - 6 * s, 1.8 * s]] };
+  },
+  // a bamboo raft with a fisherman, a cormorant and a lantern (Guilin)
+  raft(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 26 * s, y - 2 * s], [x + 26 * s, y - 4 * s], [x + 22 * s, y + 2 * s], [x - 22 * s, y + 2 * s]]));
+    both(fill, edge, P => { poly(P, [[x - 4 * s, y - 2 * s], [x - 3 * s, y - 16 * s], [x + 3 * s, y - 16 * s], [x + 4 * s, y - 2 * s]]); poly(P, [[x - 9 * s, y - 16 * s], [x, y - 22 * s], [x + 9 * s, y - 16 * s]]); });
+    edge.moveTo(x + 3 * s, y - 12 * s); edge.lineTo(x + 24 * s, y - 30 * s);
+    both(fill, edge, P => { P.ellipse(x - 16 * s, y - 7 * s, 4 * s, 3 * s, 0, 0, Math.PI * 2); poly(P, [[x - 13 * s, y - 9 * s], [x - 11 * s, y - 15 * s], [x - 9 * s, y - 15 * s]], false); });
+    return { fill, edge, lights: [[x + 24 * s, y - 27 * s, 2.6 * s]] };
+  },
+  // a canoe (Moraine Lake)
+  canoe(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 20 * s, y - 4 * s); P.quadraticCurveTo(x, y + 4 * s, x + 20 * s, y - 4 * s); P.quadraticCurveTo(x, y, x - 20 * s, y - 4 * s); P.closePath(); });
+    edge.moveTo(x - 4 * s, y - 3 * s); edge.lineTo(x - 4 * s, y - 12 * s); edge.moveTo(x + 6 * s, y - 2 * s); edge.lineTo(x + 12 * s, y - 14 * s);
+    return { fill, edge, col: '#ff6a4d' };
+  },
+  // a rock arch (Wadi Rum)
+  arch(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 50 * s, y); P.lineTo(x - 46 * s, y - 52 * s); P.quadraticCurveTo(x - 30 * s, y - 70 * s, x, y - 68 * s); P.quadraticCurveTo(x + 34 * s, y - 70 * s, x + 48 * s, y - 50 * s); P.lineTo(x + 52 * s, y); P.lineTo(x + 26 * s, y); P.lineTo(x + 24 * s, y - 28 * s); P.quadraticCurveTo(x, y - 52 * s, x - 22 * s, y - 28 * s); P.lineTo(x - 24 * s, y); P.closePath(); });
+    for (let k = 1; k < 4; k++) { edge.moveTo(x - 46 * s, y - 52 * s + k * 10 * s); edge.lineTo(x - 32 * s, y - 52 * s + k * 10 * s); }
+    return { fill, edge };
+  },
+  // a Bedouin tent with a fire (Wadi Rum)
+  tent(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    both(fill, edge, P => poly(P, [[x - 24 * s, y], [x - 20 * s, y - 12 * s], [x - 8 * s, y - 16 * s], [x, y - 13 * s], [x + 8 * s, y - 16 * s], [x + 20 * s, y - 12 * s], [x + 24 * s, y]]));
+    for (const dx of [-20, -8, 8, 20]) { edge.moveTo(x + dx * s, y - (dx % 16 ? 16 : 12) * s); edge.lineTo(x + dx * s, y); }
+    return { fill, edge, lights: [[x + 34 * s, y - 3 * s, 4 * s], [x, y - 7 * s, 2 * s]] };
+  },
+  // the great monolith (Uluru)
+  monolith(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lines = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 110 * s, y); P.quadraticCurveTo(x - 104 * s, y - 52 * s, x - 70 * s, y - 62 * s); P.quadraticCurveTo(x, y - 70 * s, x + 74 * s, y - 60 * s); P.quadraticCurveTo(x + 108 * s, y - 46 * s, x + 112 * s, y); P.closePath(); });
+    for (let k = -8; k <= 8; k++) { const lx = x + k * 12 * s; lines.moveTo(lx, y - (60 - Math.abs(k) * 3) * s); lines.quadraticCurveTo(lx + 3 * s, y - 30 * s, lx, y - 4 * s); }
+    return { fill, edge, acc: [[lines, '#ff8a5c']] };
+  },
+  // dead camelthorn trees (Deadvlei)
+  deadtree(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    const br = (x0, y0, a, len, w, d) => { const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len; poly(fill, [[x0 - w, y0], [x1 - w * 0.6, y1], [x1 + w * 0.6, y1], [x0 + w, y0]]); edge.moveTo(x0, y0); edge.lineTo(x1, y1); if (d > 0) { br(x1, y1, a - 0.5, len * 0.66, w * 0.6, d - 1); br(x1, y1, a + 0.45, len * 0.6, w * 0.6, d - 1); } };
+    br(x, y, -Math.PI / 2 - 0.08, 22 * s, 2.6 * s, 3);
+    return { fill, edge };
+  },
+  // Angkor Wat: five lotus-bud towers on terraces
+  angkor(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    both(fill, edge, P => poly(P, [[x - 90 * s, y], [x - 90 * s, y - 10 * s], [x - 70 * s, y - 10 * s], [x - 70 * s, y - 22 * s], [x + 70 * s, y - 22 * s], [x + 70 * s, y - 10 * s], [x + 90 * s, y - 10 * s], [x + 90 * s, y]]));
+    const tower = (tx, h, w) => { both(fill, edge, P => { P.moveTo(tx - w, y - 22 * s); P.lineTo(tx - w * 0.9, y - 22 * s - h * 0.4); P.quadraticCurveTo(tx - w, y - 22 * s - h * 0.75, tx, y - 22 * s - h); P.quadraticCurveTo(tx + w, y - 22 * s - h * 0.75, tx + w * 0.9, y - 22 * s - h * 0.4); P.lineTo(tx + w, y - 22 * s); P.closePath(); });
+      for (let k = 1; k < 5; k++) { const yy = y - 22 * s - h * (0.2 + k * 0.14); edge.moveTo(tx - w * (0.95 - k * 0.12), yy); edge.lineTo(tx + w * (0.95 - k * 0.12), yy); } };
+    tower(x - 58 * s, 46 * s, 10 * s); tower(x + 58 * s, 46 * s, 10 * s); tower(x - 30 * s, 60 * s, 12 * s); tower(x + 30 * s, 60 * s, 12 * s); tower(x, 84 * s, 15 * s);
+    for (let k = -6; k <= 6; k++) lights.push([x + k * 11 * s, y - 15 * s, 1.2 * s]);
+    return { fill, edge, lights };
+  },
+  // a cone volcano with a plume (Arenal)
+  volcano(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), smoke = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 150 * s, y); P.quadraticCurveTo(x - 60 * s, y - 40 * s, x - 14 * s, y - 150 * s); P.lineTo(x + 12 * s, y - 152 * s); P.quadraticCurveTo(x + 60 * s, y - 40 * s, x + 150 * s, y); P.closePath(); });
+    smoke.moveTo(x, y - 154 * s); smoke.bezierCurveTo(x - 20 * s, y - 190 * s, x + 30 * s, y - 210 * s, x + 10 * s, y - 250 * s);
+    smoke.moveTo(x + 6 * s, y - 154 * s); smoke.bezierCurveTo(x + 30 * s, y - 180 * s, x + 50 * s, y - 200 * s, x + 70 * s, y - 230 * s);
+    const lava = new Path2D(); lava.moveTo(x - 4 * s, y - 150 * s); lava.quadraticCurveTo(x - 14 * s, y - 110 * s, x - 30 * s, y - 80 * s);
+    return { fill, edge, acc: [[smoke, '#cfd6e6'], [lava, '#ff5a2b']] };
+  },
+  // a Kerala houseboat with a thatched roof
+  houseboat(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), roof = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 40 * s, y - 10 * s); P.quadraticCurveTo(x - 30 * s, y + 2 * s, x, y + 2 * s); P.quadraticCurveTo(x + 30 * s, y + 2 * s, x + 42 * s, y - 12 * s); P.lineTo(x + 30 * s, y - 6 * s); P.lineTo(x - 28 * s, y - 6 * s); P.closePath(); });
+    both(fill, roof, P => { P.moveTo(x - 26 * s, y - 6 * s); P.quadraticCurveTo(x - 26 * s, y - 22 * s, x - 6 * s, y - 24 * s); P.lineTo(x + 18 * s, y - 24 * s); P.quadraticCurveTo(x + 28 * s, y - 22 * s, x + 28 * s, y - 6 * s); P.closePath(); });
+    for (let k = -2; k <= 2; k++) { roof.moveTo(x + k * 9 * s, y - 24 * s); roof.lineTo(x + k * 9 * s, y - 6 * s); }
+    return { fill, edge, acc: [[roof, '#ffcf6b']], lights: [[x - 13 * s, y - 13 * s, 1.8 * s], [x + 13 * s, y - 13 * s, 1.8 * s]] };
+  },
+  // a city skyline with lit windows; n buildings between x0 and x1 (fractions of the width)
+  skyline(x, y, s, e) {
+    const c = e.c, n = e.n || 14, seed = e.seed || 1, hmax = e.hmax || 120;
+    const fill = new Path2D(), edge = new Path2D(), lights = [], r = seeded(seed * 37 + 11);
+    const x0 = x - 210 * s, step = 420 * s / n;
+    for (let i = 0; i < n; i++) {
+      const bx = x0 + i * step + r() * step * 0.2, w = step * (0.6 + r() * 0.35), h = hmax * s * (0.35 + r() * 0.65);
+      const roof = r();
+      both(fill, edge, P => { if (roof < 0.25) poly(P, [[bx, y], [bx, y - h], [bx + w * 0.5, y - h - w * 0.4], [bx + w, y - h], [bx + w, y]]); else if (roof < 0.45) { poly(P, [[bx, y], [bx, y - h], [bx + w, y - h], [bx + w, y]]); P.moveTo(bx + w * 0.5, y - h); P.lineTo(bx + w * 0.5, y - h - 14 * s); } else poly(P, [[bx, y], [bx, y - h], [bx + w * 0.2, y - h - 6 * s], [bx + w * 0.8, y - h - 6 * s], [bx + w, y - h], [bx + w, y]]); });
+      for (let wy = y - 8 * s; wy > y - h + 6 * s; wy -= 9 * s) for (let wx = bx + 4 * s; wx < bx + w - 3 * s; wx += 7 * s) if (r() < 0.32) lights.push([wx, wy, 0.9 * s]);
+    }
+    return { fill, edge, lights, lightCol: c };
+  },
+  // N Seoul Tower on Namsan
+  namsan(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    both(fill, edge, P => { P.moveTo(x - 90 * s, y); P.quadraticCurveTo(x - 40 * s, y - 50 * s, x, y - 52 * s); P.quadraticCurveTo(x + 40 * s, y - 50 * s, x + 90 * s, y); P.closePath(); });
+    both(fill, edge, P => { poly(P, [[x - 3.5 * s, y - 50 * s], [x - 2.5 * s, y - 120 * s], [x + 2.5 * s, y - 120 * s], [x + 3.5 * s, y - 50 * s]]); poly(P, [[x - 10 * s, y - 118 * s], [x - 9 * s, y - 132 * s], [x + 9 * s, y - 132 * s], [x + 10 * s, y - 118 * s]]); poly(P, [[x - 1.5 * s, y - 132 * s], [x - 0.8 * s, y - 170 * s], [x + 0.8 * s, y - 170 * s], [x + 1.5 * s, y - 132 * s]]); });
+    for (let k = 0; k < 4; k++) lights.push([x - 6 * s + k * 4 * s, y - 125 * s, 1.1 * s]);
+    lights.push([x, y - 170 * s, 2.4 * s]);
+    return { fill, edge, lights };
+  },
+  // Tokyo Tower: a lattice tower with an observation deck
+  tokyotower(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    const L = (t) => [x - 26 * s * (1 - t) ** 1.6 - 2 * s, y - 150 * s * t], R = (t) => [x + 26 * s * (1 - t) ** 1.6 + 2 * s, y - 150 * s * t];
+    const left = [], right = []; for (let t = 0; t <= 1.001; t += 0.1) { left.push(L(t)); right.push(R(t)); }
+    both(fill, edge, P => poly(P, [...left, ...right.reverse()]));
+    for (const t of [0.22, 0.5]) { const [lx, ly] = L(t), [rx] = R(t); both(fill, edge, P => P.rect(lx - 4 * s, ly - 5 * s, rx - lx + 8 * s, 5 * s)); }
+    for (let t = 0.05; t < 0.95; t += 0.09) { const a = L(t), b = R(t + 0.09), c = R(t), d = L(t + 0.09); edge.moveTo(a[0], a[1]); edge.lineTo(b[0], b[1]); edge.moveTo(c[0], c[1]); edge.lineTo(d[0], d[1]); }
+    return { fill, edge, col: '#ff6a3d', lights: [[x, y - 150 * s, 2.4 * s], [x, y - 77 * s, 1.6 * s]] };
+  },
+  // Mount Fuji with its snow cap
+  fuji(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), snow = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 170 * s, y); P.quadraticCurveTo(x - 70 * s, y - 50 * s, x - 22 * s, y - 108 * s); P.lineTo(x + 22 * s, y - 108 * s); P.quadraticCurveTo(x + 70 * s, y - 50 * s, x + 170 * s, y); P.closePath(); });
+    snow.moveTo(x - 46 * s, y - 80 * s); [[-36, -72], [-28, -82], [-18, -70], [-8, -84], [4, -72], [14, -86], [24, -74], [34, -84], [48, -78]].forEach(([dx, dy]) => snow.lineTo(x + dx * s, y + dy * s));
+    return { fill, edge, acc: [[snow, '#ffffff']] };
+  },
+  // a suspension bridge with gothic towers and cables (Brooklyn), or a lit beam bridge (Seoul)
+  bridge(x, y, s, e) {
+    const c = e.c, kind = e.kind || 'suspension';
+    const fill = new Path2D(), edge = new Path2D(), cable = new Path2D(), lights = [];
+    const x0 = x - 200 * s, x1 = x + 200 * s;
+    both(fill, edge, P => P.rect(x0, y - 4 * s, x1 - x0, 4 * s));
+    if (kind === 'suspension') {
+      for (const tx of [x - 90 * s, x + 90 * s]) both(fill, edge, P => { poly(P, [[tx - 9 * s, y], [tx - 8 * s, y - 70 * s], [tx + 8 * s, y - 70 * s], [tx + 9 * s, y]]); });
+      for (const tx of [x - 90 * s, x + 90 * s]) for (const d of [-3.5, 3.5]) { edge.moveTo(tx + d * s - 2 * s, y - 4 * s); edge.lineTo(tx + d * s - 2 * s, y - 40 * s); edge.quadraticCurveTo(tx + d * s, y - 50 * s, tx + d * s + 2 * s, y - 40 * s); edge.lineTo(tx + d * s + 2 * s, y - 4 * s); }
+      cable.moveTo(x0, y - 20 * s); cable.quadraticCurveTo(x - 140 * s, y - 20 * s, x - 90 * s, y - 68 * s); cable.quadraticCurveTo(x, y + 20 * s, x + 90 * s, y - 68 * s); cable.quadraticCurveTo(x + 140 * s, y - 20 * s, x1, y - 20 * s);
+      for (let k = -8; k <= 8; k++) { const cx = x + k * 10 * s, cy = y - 68 * s + (1 - (k / 9) ** 2) * 60 * s; cable.moveTo(cx, y - 4 * s); cable.lineTo(cx, Math.min(y - 6 * s, cy)); }
+    } else for (let k = 0; k <= 16; k++) { const bx = x0 + k * 25 * s; edge.moveTo(bx, y); edge.lineTo(bx, y + 14 * s); lights.push([bx + 12 * s, y - 6 * s, 1.4 * s]); }
+    return { fill, edge, acc: [[cable, c || '#9fd8ff']], lights };
+  },
+  // the Empire State Building
+  empire(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    both(fill, edge, P => poly(P, [[x - 22 * s, y], [x - 22 * s, y - 90 * s], [x - 16 * s, y - 90 * s], [x - 16 * s, y - 118 * s], [x - 10 * s, y - 118 * s], [x - 10 * s, y - 140 * s], [x - 5 * s, y - 146 * s], [x - 2 * s, y - 166 * s], [x - 0.6 * s, y - 196 * s], [x + 0.6 * s, y - 196 * s], [x + 2 * s, y - 166 * s], [x + 5 * s, y - 146 * s], [x + 10 * s, y - 140 * s], [x + 10 * s, y - 118 * s], [x + 16 * s, y - 118 * s], [x + 16 * s, y - 90 * s], [x + 22 * s, y - 90 * s], [x + 22 * s, y]]));
+    for (let wy = y - 10 * s; wy > y - 136 * s; wy -= 9 * s) for (let wx = -14; wx <= 14; wx += 7) if ((Math.abs(wx) < 9 || wy > y - 112 * s) && ((wx + wy) * 7 % 5 < 2)) lights.push([x + wx * s, wy, 0.9 * s]);
+    return { fill, edge, lights, col: '#ffd36b' };
+  },
+  // Burj Khalifa: a stepped needle
+  burj(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    const pts = [[x - 20 * s, y]], ptsR = [[x + 20 * s, y]];
+    for (let k = 0; k < 9; k++) { const yy = y - (24 + k * 24) * s, w = 20 * s * (1 - k * 0.11); pts.push([x - w, yy + 24 * s], [x - w, yy]); ptsR.push([x + w * 0.9, yy + 24 * s - 6 * s], [x + w * 0.9, yy - 6 * s]); }
+    pts.push([x - 1 * s, y - 250 * s], [x, y - 300 * s], [x + 1 * s, y - 250 * s]);
+    both(fill, edge, P => poly(P, [...pts, ...ptsR.reverse()]));
+    for (let k = 0; k < 26; k++) lights.push([x + ((k * 5) % 7 - 3) * 1.8 * s, y - (10 + k * 9) * s, 0.9 * s]);
+    lights.push([x, y - 300 * s, 2.2 * s]);
+    return { fill, edge, lights };
+  },
+  // a dhow with a lateen sail (Dubai)
+  dhow(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), sail = new Path2D();
+    both(fill, edge, P => { P.moveTo(x - 30 * s, y - 10 * s); P.lineTo(x + 34 * s, y - 14 * s); P.quadraticCurveTo(x + 22 * s, y + 2 * s, x, y + 2 * s); P.quadraticCurveTo(x - 22 * s, y + 2 * s, x - 30 * s, y - 10 * s); P.closePath(); });
+    both(fill, sail, P => { P.moveTo(x - 26 * s, y - 12 * s); P.lineTo(x + 30 * s, y - 62 * s); P.quadraticCurveTo(x + 18 * s, y - 30 * s, x + 14 * s, y - 12 * s); P.closePath(); });
+    return { fill, edge, acc: [[sail, '#ffe3b0']] };
+  },
+  // the pyramids of Giza and the Sphinx
+  pyramids(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lines = new Path2D();
+    for (const [dx, w, h] of [[-80, 70, 70], [30, 95, 96], [130, 46, 44]]) {
+      const px = x + dx * s; both(fill, edge, P => poly(P, [[px - w * s, y], [px, y - h * s], [px + w * s, y]]));
+      for (let k = 1; k < 6; k++) { const t = k / 6; lines.moveTo(px - w * s * (1 - t), y - h * s * t); lines.lineTo(px + w * s * (1 - t), y - h * s * t); }
+      edge.moveTo(px, y - h * s); edge.lineTo(px + w * s * 0.18, y);
+    }
+    const sx = x - 150 * s;
+    both(fill, edge, P => poly(P, [[sx - 22 * s, y], [sx - 22 * s, y - 8 * s], [sx + 6 * s, y - 10 * s], [sx + 8 * s, y - 20 * s], [sx + 16 * s, y - 22 * s], [sx + 20 * s, y - 14 * s], [sx + 22 * s, y]]));
+    return { fill, edge, acc: [[lines, '#ffcf6b']] };
+  },
+  // Petra: the Treasury carved into the canyon
+  petra(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    both(fill, edge, P => P.rect(x - 56 * s, y - 70 * s, 112 * s, 70 * s));
+    both(fill, edge, P => poly(P, [[x - 60 * s, y - 70 * s], [x, y - 88 * s], [x + 60 * s, y - 70 * s]]));
+    both(fill, edge, P => P.rect(x - 52 * s, y - 150 * s, 104 * s, 54 * s));
+    both(fill, edge, P => { P.moveTo(x - 14 * s, y - 150 * s); P.lineTo(x - 14 * s, y - 158 * s); P.quadraticCurveTo(x, y - 172 * s, x + 14 * s, y - 158 * s); P.lineTo(x + 14 * s, y - 150 * s); P.closePath(); });
+    for (const cx of [-46, -30, 30, 46]) { edge.moveTo(x + cx * s, y); edge.lineTo(x + cx * s, y - 68 * s); }
+    for (const cx of [-44, -22, 22, 44]) { edge.moveTo(x + cx * s, y - 98 * s); edge.lineTo(x + cx * s, y - 148 * s); }
+    edge.moveTo(x - 10 * s, y); edge.lineTo(x - 10 * s, y - 34 * s); edge.lineTo(x + 10 * s, y - 34 * s); edge.lineTo(x + 10 * s, y);
+    lights.push([x, y - 18 * s, 4 * s]);
+    return { fill, edge, lights, col: '#ffb38a' };
+  },
+  // Machu Picchu: stone houses on terraces
+  ruins(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D();
+    for (let k = 0; k < 4; k++) { const yy = y - k * 10 * s, w = (110 - k * 18) * s; both(fill, edge, P => P.rect(x - w, yy - 10 * s, w * 2, 10 * s)); }
+    for (const [dx, dy, w] of [[-70, -10, 14], [-44, -20, 12], [-14, -30, 14], [18, -30, 12], [46, -20, 13], [70, -10, 12]]) {
+      const hx = x + dx * s, hy = y + dy * s;
+      both(fill, edge, P => poly(P, [[hx - w * s * 0.5, hy - 10 * s], [hx - w * s * 0.5, hy - 20 * s], [hx, hy - 27 * s], [hx + w * s * 0.5, hy - 20 * s], [hx + w * s * 0.5, hy - 10 * s]]));
+    }
+    return { fill, edge };
+  },
+  // the Taj Mahal with its minarets
+  tajmahal(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    both(fill, edge, P => P.rect(x - 100 * s, y - 8 * s, 200 * s, 8 * s));
+    both(fill, edge, P => poly(P, [[x - 46 * s, y - 8 * s], [x - 46 * s, y - 62 * s], [x - 40 * s, y - 62 * s], [x - 40 * s, y - 70 * s], [x + 40 * s, y - 70 * s], [x + 40 * s, y - 62 * s], [x + 46 * s, y - 62 * s], [x + 46 * s, y - 8 * s]]));
+    both(fill, edge, P => { P.moveTo(x - 30 * s, y - 70 * s); P.bezierCurveTo(x - 40 * s, y - 100 * s, x - 22 * s, y - 120 * s, x, y - 128 * s); P.bezierCurveTo(x + 22 * s, y - 120 * s, x + 40 * s, y - 100 * s, x + 30 * s, y - 70 * s); P.closePath(); P.moveTo(x, y - 128 * s); P.lineTo(x, y - 142 * s); });
+    for (const dx of [-30, 30]) both(fill, edge, P => { P.moveTo(x + dx * s - 9 * s, y - 70 * s); P.quadraticCurveTo(x + dx * s - 10 * s, y - 86 * s, x + dx * s, y - 90 * s); P.quadraticCurveTo(x + dx * s + 10 * s, y - 86 * s, x + dx * s + 9 * s, y - 70 * s); P.closePath(); });
+    for (const dx of [-88, 88, -64, 64]) { const h = Math.abs(dx) > 70 ? 96 : 0; if (!h) continue; both(fill, edge, P => { poly(P, [[x + dx * s - 4 * s, y - 8 * s], [x + dx * s - 3 * s, y - h * s], [x + dx * s + 3 * s, y - h * s], [x + dx * s + 4 * s, y - 8 * s]]); P.moveTo(x + dx * s + 5 * s, y - h * s); P.arc(x + dx * s, y - h * s, 5 * s, Math.PI, 0); }); }
+    edge.moveTo(x - 12 * s, y - 8 * s); edge.lineTo(x - 12 * s, y - 40 * s); edge.quadraticCurveTo(x, y - 54 * s, x + 12 * s, y - 40 * s); edge.lineTo(x + 12 * s, y - 8 * s);
+    lights.push([x, y - 24 * s, 3 * s]);
+    return { fill, edge, lights, col: '#fff1d6' };
+  },
+  // the Great Wall along a ridge, with watchtowers
+  greatwall(x, y, s) {
+    const fill = new Path2D(), edge = new Path2D(), lights = [];
+    const yAt = px => y - 40 * s * Math.sin((px - x) / (80 * s)) - 30 * s * Math.sin((px - x) / (37 * s) + 1);
+    const top = [], bot = [];
+    for (let px = x - 230 * s; px <= x + 230 * s; px += 6 * s) { top.push([px, yAt(px) - 10 * s]); bot.push([px, yAt(px)]); }
+    both(fill, edge, P => poly(P, [...top, ...bot.reverse()]));
+    for (let px = x - 226 * s; px <= x + 226 * s; px += 9 * s) { const ty = yAt(px) - 10 * s; edge.moveTo(px, ty); edge.lineTo(px, ty - 3.5 * s); edge.lineTo(px + 4 * s, ty - 3.5 * s); edge.lineTo(px + 4 * s, ty); }
+    for (const tx of [-170, -70, 40, 150]) { const px = x + tx * s, ty = yAt(px); both(fill, edge, P => poly(P, [[px - 9 * s, ty], [px - 9 * s, ty - 26 * s], [px + 9 * s, ty - 26 * s], [px + 9 * s, ty]])); lights.push([px, ty - 16 * s, 1.6 * s]); }
+    return { fill, edge, lights, col: '#ffcf6b' };
+  },
+};
+// The paths of one landmark extra (cached per extra object: scenes redraw from the same recipe).
+function markPath(e) {
+  if (!e._p) e._p = MARKS[e.m](e.x * W, e.y * H, e.s || 1, e);
+  return e._p;
+}
 
 // ---- 24-landscapes.js ----
 // Landscapes: famous real places drawn as neon line art on black, one per stage.
@@ -771,14 +1216,19 @@ function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i <
 // so the layers still read in depth. The static art is cached; the game dims or brightens it
 // with combo energy (see drawBackdrop in 80-render.js).
 // Zones: every 5 stages the mood changes (palettes, backdrop light show, brick shape).
-// Stages 1-5 NEON DAWN, 6-10 DEEP BLUE, 11-15 INFERNO, 16-20 AURORA, 21-25 COSMOS, then again
-// as remixes. The 25 places in LANDS are grouped to suit their zone.
+// Stages 1-5 NEON DAWN, 6-10 DEEP BLUE, 11-15 INFERNO, 16-20 AURORA, 21-25 COSMOS, 26-30 VERDANT,
+// 31-35 CITY LIGHTS, 36-40 LEGENDS, then again as remixes. The places in LANDS are grouped to suit
+// their zone; each has its landmarks (23-landmarks.js).
 const ZONES = [
   { key: 'dawn', name: 'NEON DAWN', ko: '네온 새벽', style: 'grid', shape: 'round', pals: [['#00e5ff', '#ff2bd6'], ['#7c4dff', '#00f0ff'], ['#00ffd5', '#ff4dc4']] },
   { key: 'blue', name: 'DEEP BLUE', ko: '딥 블루', style: 'waves', shape: 'pill', pals: [['#00d9ff', '#7c4dff'], ['#00ffc8', '#3d7bff'], ['#4dd6ff', '#b14dff']] },
   { key: 'inferno', name: 'INFERNO', ko: '인페르노', style: 'embers', shape: 'chamfer', pals: [['#ff6a3d', '#ffd000'], ['#ff2b6a', '#ffb000'], ['#ff4d1a', '#ff2bd6']] },
   { key: 'aurora', name: 'AURORA', ko: '오로라', style: 'crystal', shape: 'facet', pals: [['#39ff88', '#b14dff'], ['#00ffd5', '#7c4dff'], ['#a6ff3d', '#00b3ff']] },
   { key: 'cosmos', name: 'COSMOS', ko: '코스모스', style: 'warp', shape: 'orb', pals: [['#b14dff', '#ffd000'], ['#ff4dc4', '#4d7cff'], ['#9b4dff', '#00e5ff']] },
+  // v3.12: the campaign doubled to 40 stages
+  { key: 'jungle', name: 'VERDANT', ko: '정글', style: 'embers', shape: 'pill', pals: [['#39ff88', '#ffd000'], ['#00ffc8', '#a6ff3d'], ['#7dff4d', '#ff6a3d']] },
+  { key: 'city', name: 'CITY LIGHTS', ko: '시티 라이트', style: 'grid', shape: 'chamfer', pals: [['#ff2bd6', '#00e5ff'], ['#ffd000', '#3d7bff'], ['#ff4dc4', '#7c4dff']] },
+  { key: 'legends', name: 'LEGENDS', ko: '전설의 유산', style: 'crystal', shape: 'facet', pals: [['#ffd000', '#ff6a3d'], ['#ffb000', '#00d9ff'], ['#ffe066', '#b14dff']] },
 ];
 const STAGES_PER_ZONE = 5;
 // zone of stage s (classic) or of endless level s, with a roman numeral once the cycle repeats
@@ -892,6 +1342,14 @@ function treePath(kind, x, y, s) {
 }
 
 function extraPaint(g, e, pal) {
+  if (e.k === 'mark') { // a landmark (23-landmarks.js): silhouette, glowing outline, coloured parts, lit windows
+    const M = markPath(e);
+    g.fillStyle = SHADE; g.fill(M.fill);
+    neonStroke(g, M.edge, e.edge || M.col || pal[0], e.w || 1.3);
+    for (const [p, col] of M.acc || []) neonStroke(g, p, col, 1.1);
+    for (const [lx, ly, lr] of M.lights || []) neonDot(g, lx, ly, lr, M.lightCol || e.lc || '#ffe3a0', 0.95);
+    return;
+  }
   const P = new Path2D();
   if (e.k === 'waterfall') { for (let i = 0; i < 4; i++) { const x = e.x * W - e.w / 2 + (i + 0.5) * e.w / 4; P.moveTo(x, e.y0 * H); P.lineTo(x, e.y1 * H); } neonStroke(g, P, '#bff6ff', 1.2); return; }
   if (e.k === 'rainbow') { ['#ff2b6a', '#ffb000', '#ffe600', '#39ff88', '#00b3ff', '#b14dff'].forEach((c, i) => { const A = new Path2D(); A.arc(e.x * W, e.y * H, e.r - i * 7, Math.PI, 0); neonStroke(g, A, c, 1.2); }); return; }
@@ -1173,15 +1631,17 @@ function sceneShapes(g, R, pal) {
     g.fillStyle = fg; g.fill(P.fill);
   };
   const fillTrees = front => { for (const T of R.trees || []) if (!!T.front === front) for (const [x, y, sc] of T.items) { g.fillStyle = '#06070e'; g.fill(treePath(T.k, x * W, y * H, sc)); } };
+  // landmarks hide what is behind them too; their windows glow even at rest
+  const fillMarks = front => { for (const e of R.extras || []) if (e.k === 'mark' && !!e.front === front) { const M = markPath(e); g.fillStyle = '#06070e'; g.fill(M.fill); for (const [lx, ly, lr] of M.lights || []) neonDot(g, lx, ly, lr * 0.8, M.lightCol || e.lc || '#ffe3a0', 0.7); } };
   stops.forEach((L, i) => { if (!L.front) fillLayer(L, i); });
-  fillTrees(false);
+  fillTrees(false); fillMarks(false);
   if (R.water) {
     const wy = R.water.y * H, wg = g.createLinearGradient(0, wy, 0, H);
     wg.addColorStop(0, mixC('#05060c', pal[1], 0.16)); wg.addColorStop(0.35, mixC('#05060c', pal[0], 0.06)); wg.addColorStop(1, '#05060c');
     g.globalAlpha = R.water.mirror ? 0.45 : 0.94; g.fillStyle = wg; g.fillRect(0, wy, W, H - wy); g.globalAlpha = 1;
   }
   stops.forEach((L, i) => { if (L.front) fillLayer(L, i); });
-  fillTrees(true);
+  fillTrees(true); fillMarks(true);
 }
 // In front of the silhouettes: a synthwave floor grid, the sun's reflection, drifting mist,
 // swaying seaweed and rolling surf (lighter blend).
@@ -1218,119 +1678,212 @@ function sceneFront(g, R, pal, Z, now, E = 0) {
   g.restore();
 }
 
-// ---------- 25 places (name, sky, light, layers, details) ----------
+// ---------- 42 places (name, sky, light, layers, details): 40 for the campaign, then 2 more ----------
 const LANDS = [
   // zone 1: NEON DAWN
-  { key: 'moraine', name: '모레인 호수의 새벽', place: 'CANADA', pal: 'cool', accent: '#7a8cf0', accent2: '#f29ac2',
+  { key: 'moraine', cardY: 0.44, name: '모레인 호수의 새벽', place: 'CANADA', pal: 'cool', accent: '#7a8cf0', accent2: '#f29ac2',
     sky: ['#9fb7f0', '#d9c6ee', '#ffe0c8'], skyEnd: 0.6, sun: { x: 0.68, y: 0.56, r: 22 }, clouds: [[0.2, 0.17, 120, 24, 0.5], [0.75, 0.26, 100, 20, 0.4]],
     layers: [{ k: 'peaks', b: 0.5, a: 0.18, f: 5, p: 1, c: '#b9b4e4', snow: '#f4f1ff' }, { k: 'peaks', b: 0.57, a: 0.08, f: 8, p: 4, c: '#9a95d2' }],
     water: { y: 0.58, c: ['#cfe0f5', '#8fb6e0'], shimmer: true }, trees: [{ k: 'pine', c: '#5d6aa8', front: true, items: [[0.04, 0.62, 1], [0.1, 0.64, 0.8], [0.88, 0.62, 1.1], [0.95, 0.63, 0.8]] }],
-    particles: { k: 'motes', n: 20 } },
+    extras: [{ k: 'mark', m: 'canoe', x: 0.36, y: 0.67, s: 1.6, front: true }], particles: { k: 'motes', n: 20 } },
   { key: 'kyoto', name: '교토 벚꽃 언덕', place: 'JAPAN', pal: 'bloom', accent: '#ef7fa6', accent2: '#7fc4ea',
     sky: ['#ffdbe7', '#fff0e4', '#fff7ee'], clouds: [[0.3, 0.16, 160, 40, 0.7], [0.8, 0.3, 120, 30, 0.6]],
     layers: [{ k: 'smooth', b: 0.58, a: 0.03, f: 0.012, p: 0.5, c: '#d6eed8' }, { k: 'smooth', b: 0.67, a: 0.025, f: 0.016, p: 2, c: '#bfe5c6' }, { k: 'smooth', b: 0.79, a: 0.02, f: 0.02, p: 4, c: '#a7dab3' }],
-    trees: [{ k: 'blossom', items: [[0.12, 0.66, 1], [0.3, 0.7, 0.8], [0.82, 0.64, 1.1], [0.62, 0.76, 0.9]] }], particles: { k: 'petals', n: 34 } },
+    trees: [{ k: 'blossom', items: [[0.12, 0.66, 1], [0.3, 0.7, 0.8], [0.82, 0.64, 1.1], [0.62, 0.76, 0.9]] }],
+    extras: [{ k: 'mark', m: 'pagoda', x: 0.7, y: 0.6, s: 1.25 }, { k: 'mark', m: 'torii', x: 0.28, y: 0.8, s: 1.15, front: true }], particles: { k: 'petals', n: 34 } },
   { key: 'provence', name: '프로방스 라벤더 들판', place: 'FRANCE', pal: 'bloom', accent: '#9b7fd4', accent2: '#f7a982',
     sky: ['#a8c6f5', '#ffe1c2', '#ffd29a'], skyEnd: 0.6, sun: { x: 0.3, y: 0.5, r: 20 },
     layers: [{ k: 'smooth', b: 0.52, a: 0.02, f: 0.01, p: 2, c: '#c9b8d8' }, { k: 'rows', b: 0.57, n: 8, c: '#9b7fd4', c2: '#c7b2ec' }],
-    trees: [{ k: 'cypress', c: '#4f6b5a', items: [[0.18, 0.56, 0.9], [0.22, 0.56, 0.7], [0.84, 0.55, 1]] }], particles: { k: 'butterflies', n: 10 } },
+    trees: [{ k: 'cypress', c: '#4f6b5a', items: [[0.18, 0.56, 0.9], [0.22, 0.56, 0.7], [0.84, 0.55, 1]] }], extras: [{ k: 'mark', m: 'farmhouse', x: 0.62, y: 0.566, s: 1.55 }], particles: { k: 'butterflies', n: 10 } },
   { key: 'bali', name: '발리 계단식 논', place: 'INDONESIA', pal: 'earth', accent: '#6fb86a', accent2: '#f6a57e',
     sky: ['#bde3f2', '#e9f6e6'],
     layers: [{ k: 'canopy', b: 0.44, r: 20, p: 2, c: '#7cbf8a' }, { k: 'terraces', b: 0.5, n: 9, cols: ['#b8e08a', '#9fd47a', '#c9e89c'] }],
-    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.08, 0.6, 1], [0.9, 0.56, 1.2], [0.75, 0.62, 0.8]] }], particles: { k: 'butterflies', n: 10 } },
+    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.08, 0.6, 1], [0.9, 0.56, 1.2], [0.75, 0.62, 0.8]] }], extras: [{ k: 'mark', m: 'splitgate', x: 0.46, y: 0.535, s: 1.3 }], particles: { k: 'butterflies', n: 10 } },
   { key: 'newzealand', name: '뉴질랜드 초원 언덕', place: 'NEW ZEALAND', pal: 'green', accent: '#5fbf7a', accent2: '#8ab0f0',
     sky: ['#a9d4f5', '#e6f3fb'], clouds: [[0.25, 0.15, 110, 34, 0.85], [0.7, 0.22, 90, 28, 0.8]],
     layers: [{ k: 'peaks', b: 0.5, a: 0.1, f: 4, p: 2, c: '#b9cbe6', snow: '#f4f8ff' }, { k: 'smooth', b: 0.6, a: 0.04, f: 0.01, p: 1, c: '#b6e3a0' }, { k: 'smooth', b: 0.72, a: 0.035, f: 0.014, p: 3, c: '#93d18a' }, { k: 'smooth', b: 0.84, a: 0.03, f: 0.02, p: 5, c: '#78c07a' }],
-    extras: [{ k: 'sheep', y0: 0.66, y1: 0.8, front: true }], particles: { k: 'birds', n: 4 } },
+    extras: [{ k: 'mark', m: 'church', x: 0.66, y: 0.605, s: 1.9 }, { k: 'sheep', y0: 0.66, y1: 0.8, front: true }], particles: { k: 'birds', n: 4 } },
   // zone 2: DEEP BLUE
-  { key: 'maldives', name: '몰디브 산호 바다', place: 'MALDIVES', pal: 'sea', accent: '#2fb5c8', accent2: '#f48fb8',
+  { key: 'maldives', cardY: 0.71, name: '몰디브 산호 바다', place: 'MALDIVES', pal: 'sea', accent: '#2fb5c8', accent2: '#f48fb8',
     sky: ['#c8f4ef', '#86d8dc', '#4fa9c4', '#2f7aa8'],
     layers: [{ k: 'smooth', b: 0.88, a: 0.012, f: 0.018, p: 1, c: '#f1ddb4' }, { k: 'smooth', b: 0.92, a: 0.01, f: 0.025, p: 3, c: '#e8cf9f' }],
-    extras: [{ k: 'coral', items: [[0.12, 0.9, 1, '#ff9fb8'], [0.36, 0.92, 0.8, '#ffb48a'], [0.7, 0.9, 1, '#c7a0ff'], [0.9, 0.92, 0.7, '#ff9fb8']] }, { k: 'rays' }, { k: 'seaweed', xs: [0.05, 0.35, 0.65, 0.95] }],
+    extras: [{ k: 'coral', items: [[0.12, 0.9, 1, '#ff9fb8'], [0.36, 0.92, 0.8, '#ffb48a'], [0.7, 0.9, 1, '#c7a0ff'], [0.9, 0.92, 0.7, '#ff9fb8']] }, { k: 'rays' }, { k: 'seaweed', xs: [0.05, 0.35, 0.65, 0.95] }, { k: 'mark', m: 'turtle', x: 0.6, y: 0.7, s: 1.5, front: true, edge: '#7ff5d8' }],
     particles: { k: 'bubbles', n: 22 } },
   { key: 'halong', name: '하롱베이 에메랄드 바다', place: 'VIETNAM', pal: 'sea', accent: '#3fb8a8', accent2: '#ffad7a',
     sky: ['#b9e2f0', '#e8f4ee', '#fff3df'],
     layers: [{ k: 'pillars', b: 0.62, a: 0.14, f: 7, p: 3, c: '#9cc8b8', w: 2.2 }, { k: 'pillars', b: 0.64, a: 0.2, f: 4, p: 8, c: '#6fae9a', w: 2.6 }],
-    water: { y: 0.63, c: ['#9fe0d0', '#4fb3a8'] }, extras: [{ k: 'boat', x: 0.7, y: 0.72, c: '#b06a5a', front: true }], particles: { k: 'birds', n: 4 } },
+    water: { y: 0.63, c: ['#9fe0d0', '#4fb3a8'] }, extras: [{ k: 'mark', m: 'junk', x: 0.66, y: 0.74, s: 1.35, front: true, c: '#ffb36b' }], particles: { k: 'birds', n: 4 } },
   { key: 'boracay', name: '보라카이 하얀 해변', place: 'PHILIPPINES', pal: 'sea', accent: '#2fb8c8', accent2: '#ffad7a',
     sky: ['#9fdcf5', '#dff4fb'], clouds: [[0.3, 0.2, 100, 26, 0.8], [0.75, 0.14, 90, 22, 0.7]],
     water: { y: 0.6, c: ['#7fe0e0', '#3fb7c9'] },
     layers: [{ k: 'smooth', b: 0.8, a: 0.015, f: 0.012, p: 2, c: '#fbe8c8', front: true }],
-    trees: [{ k: 'palm', c: '#3f8d65', front: true, items: [[0.1, 0.82, 1.2], [0.88, 0.8, 1.1]] }], extras: [{ k: 'waves', y: 0.77 }], particles: { k: 'sparkles', n: 16, c: '#ffffff' } },
-  { key: 'uyuni', name: '우유니 하늘 거울', place: 'BOLIVIA', pal: 'cool', accent: '#6fa8ff', accent2: '#f59ab8',
+    trees: [{ k: 'palm', c: '#3f8d65', front: true, items: [[0.1, 0.82, 1.2], [0.88, 0.8, 1.1]] }], extras: [{ k: 'waves', y: 0.77 }, { k: 'mark', m: 'paraw', x: 0.56, y: 0.69, s: 1.3, front: true }], particles: { k: 'sparkles', n: 16, c: '#ffffff' } },
+  { key: 'uyuni', cardY: 0.49, name: '우유니 하늘 거울', place: 'BOLIVIA', pal: 'cool', accent: '#6fa8ff', accent2: '#f59ab8',
     sky: ['#8fc3ff', '#c9dcff', '#ffe9f2'], skyEnd: 0.5,
     clouds: [[0.2, 0.18, 90, 36, 0.9], [0.55, 0.12, 110, 40, 0.9], [0.85, 0.24, 80, 30, 0.85], [0.4, 0.33, 70, 22, 0.8]],
     layers: [{ k: 'smooth', b: 0.495, a: 0.008, f: 0.02, p: 1, c: '#b9c3e8' }],
-    water: { y: 0.5, c: ['#d7e4ff', '#f5e4f0'], mirror: true }, particles: { k: 'sparkles', n: 18, c: '#ffffff' } },
+    water: { y: 0.5, c: ['#d7e4ff', '#f5e4f0'], mirror: true }, extras: [{ k: 'mark', m: 'jeep', x: 0.64, y: 0.5, s: 1.7 }], particles: { k: 'sparkles', n: 18, c: '#ffffff' } },
   { key: 'fjord', name: '노르웨이 피오르', place: 'NORWAY', pal: 'cool', accent: '#5f9fc0', accent2: '#f29ac2',
     sky: ['#9cc4e8', '#d5e7f2', '#f3efe6'],
     layers: [{ k: 'cliffs', b: 0.66, top: 0.22, w: 0.42, c: '#9ab3c6' }, { k: 'cliffs', b: 0.7, top: 0.34, w: 0.3, c: '#6f8fa6' }],
-    water: { y: 0.66, c: ['#9fc6d6', '#5f97ad'] }, extras: [{ k: 'waterfall', x: 0.2, y0: 0.38, y1: 0.66, w: 8 }, { k: 'boat', x: 0.58, y: 0.74, front: true }], particles: { k: 'mist', n: 4 } },
+    water: { y: 0.66, c: ['#9fc6d6', '#5f97ad'] }, extras: [{ k: 'waterfall', x: 0.2, y0: 0.38, y1: 0.66, w: 8 }, { k: 'mark', m: 'cabins', x: 0.74, y: 0.662, s: 1.45 }, { k: 'boat', x: 0.5, y: 0.75, front: true }], particles: { k: 'mist', n: 4 } },
   // zone 3: INFERNO
   { key: 'sahara', name: '사하라 사막의 별밤', place: 'MOROCCO', pal: 'night', accent: '#f6b26b', accent2: '#8a9cff', dark: true,
     sky: ['#141a3d', '#3a2f6b', '#c47a8a'], stars: 130, milky: true, moon: { x: 0.76, y: 0.16, r: 15 },
     layers: [{ k: 'dunes', b: 0.72, a: 0.05, f: 0.008, p: 1, c: '#c98a6a' }, { k: 'dunes', b: 0.8, a: 0.05, f: 0.011, p: 3, c: '#a96c56' }, { k: 'dunes', b: 0.9, a: 0.04, f: 0.015, p: 6, c: '#8a5446' }],
-    particles: { k: 'sparkles', n: 30 } },
+    extras: [{ k: 'mark', m: 'camels', x: 0.5, y: 0.77, s: 1.35, n: 3 }], particles: { k: 'sparkles', n: 30 } },
   { key: 'canyon', name: '그랜드 캐니언 노을', place: 'USA', pal: 'warm', accent: '#e9895f', accent2: '#8a8ee8',
     sky: ['#6d7fd6', '#f2a07b', '#ffd8a0'], skyEnd: 0.6, sun: { x: 0.72, y: 0.46, r: 18 },
     layers: [{ k: 'mesa', b: 0.6, a: 0.12, p: 1, c: '#e3a585' }, { k: 'mesa', b: 0.72, a: 0.14, p: 4, c: '#c97a5e' }, { k: 'mesa', b: 0.86, a: 0.12, p: 7, c: '#a85a48' }],
-    particles: { k: 'birds', n: 4 } },
+    extras: [{ k: 'mark', m: 'watchtower', x: 0.84, y: 0.75, s: 1.6, front: true }], particles: { k: 'birds', n: 4 } },
   { key: 'baobab', name: '마다가스카르 바오밥 길', place: 'MADAGASCAR', pal: 'warm', accent: '#e9895f', accent2: '#8a8ee8',
     sky: ['#7d8ae0', '#f5a98a', '#ffd9a3'], skyEnd: 0.8, sun: { x: 0.55, y: 0.7, r: 36, glow: 160, halo: '#ffe2b0' },
     layers: [{ k: 'smooth', b: 0.79, a: 0.006, f: 0.01, p: 1, c: '#c98b6b' }],
     trees: [{ k: 'baobab', c: '#6b4a5e', items: [[0.1, 0.8, 1.3], [0.28, 0.8, 1], [0.46, 0.8, 1.2], [0.72, 0.8, 1.1], [0.9, 0.8, 1.4]] }], particles: { k: 'birds', n: 5 } },
-  { key: 'haleakala', name: '할레아칼라 구름 위 노을', place: 'HAWAII', pal: 'warm', accent: '#f2789a', accent2: '#9d8cf5',
+  { key: 'haleakala', cardY: 0.6, name: '할레아칼라 구름 위 노을', place: 'HAWAII', pal: 'warm', accent: '#f2789a', accent2: '#9d8cf5',
     sky: ['#7b73ea', '#c98bd9', '#ff9fb0', '#ffd49c'], skyEnd: 0.75, sun: { x: 0.5, y: 0.62, r: 34, glow: 150, halo: '#fff0c8' },
     clouds: [[0.25, 0.2, 140, 22, 0.6], [0.78, 0.34, 120, 18, 0.6]],
-    layers: [{ k: 'canopy', b: 0.68, r: 26, p: 3, c: '#ffd8cc' }, { k: 'canopy', b: 0.76, r: 30, p: 7, c: '#ffc2cf' }, { k: 'canopy', b: 0.86, r: 34, p: 11, c: '#f4aacb' }],
-    particles: { k: 'birds', n: 5 } },
+    layers: [{ k: 'peaks', b: 0.66, a: 0.05, f: 3, p: 5, c: '#8f7fb8' }, { k: 'canopy', b: 0.68, r: 26, p: 3, c: '#ffd8cc' }, { k: 'canopy', b: 0.76, r: 30, p: 7, c: '#ffc2cf' }, { k: 'canopy', b: 0.86, r: 34, p: 11, c: '#f4aacb' }],
+    extras: [{ k: 'mark', m: 'observatory', x: 0.2, y: 0.64, s: 1.5 }, { k: 'mark', m: 'observatory', x: 0.34, y: 0.645, s: 1.05 }], particles: { k: 'birds', n: 5 } },
   { key: 'aegean', name: '에게해 노을 바다', place: 'GREECE', pal: 'warm', accent: '#e9789a', accent2: '#8a8ee8',
     sky: ['#7f86e6', '#f39fb5', '#ffd29e'], skyEnd: 0.6, sun: { x: 0.5, y: 0.57, r: 28, glow: 140 },
     layers: [{ k: 'smooth', b: 0.59, a: 0.015, f: 0.02, p: 2, c: '#8e7fb8' }],
-    water: { y: 0.6, c: ['#f6b9b0', '#9a8fd8'], shimmer: true }, extras: [{ k: 'boat', x: 0.25, y: 0.7, c: '#6a5a8a', front: true }], particles: { k: 'birds', n: 5 } },
+    water: { y: 0.6, c: ['#f6b9b0', '#9a8fd8'], shimmer: true }, extras: [{ k: 'mark', m: 'santorini', x: 0.17, y: 0.64, s: 1, front: true, edge: '#e9e4ff' }, { k: 'boat', x: 0.72, y: 0.72, c: '#6a5a8a', front: true }], particles: { k: 'birds', n: 5 } },
   // zone 4: AURORA
   { key: 'iceland', name: '아이슬란드 오로라', place: 'ICELAND', pal: 'night', accent: '#6ff2c6', accent2: '#c38cff', dark: true,
     sky: ['#0a1430', '#172c58', '#2b4a7c'], stars: 90, aurora: ['#6ff2c6', '#62cdf5', '#c38cff'],
     layers: [{ k: 'smooth', b: 0.8, a: 0.018, f: 0.014, p: 2, c: '#cfdcf2' }, { k: 'smooth', b: 0.86, a: 0.013, f: 0.02, p: 5, c: '#e6eefa' }],
     trees: [{ k: 'pine', c: '#132a48', items: [[0.03, 0.82, 0.9], [0.12, 0.82, 1.1], [0.22, 0.83, 0.8], [0.7, 0.82, 1], [0.8, 0.82, 1.2], [0.9, 0.83, 0.8], [0.97, 0.82, 1]] }],
-    particles: { k: 'snow', n: 40 } },
+    extras: [{ k: 'mark', m: 'church', x: 0.46, y: 0.815, s: 1.7, edge: '#e6eefa' }], particles: { k: 'snow', n: 40 } },
   { key: 'antarctica', name: '남극 빙산의 바다', place: 'ANTARCTICA', pal: 'cool', accent: '#5f9fd8', accent2: '#c69cf0',
     sky: ['#9fc0ea', '#d8e7f8', '#f4f8ff'],
     layers: [{ k: 'peaks', b: 0.61, a: 0.06, f: 6, p: 3, c: '#e9f2fc', snow: '#ffffff' }],
-    water: { y: 0.62, c: ['#8fc0e6', '#5a92c4'] }, extras: [{ k: 'icebergs', front: true, items: [[0.22, 0.7, 1.3], [0.62, 0.67, 0.8], [0.84, 0.78, 1.6]] }],
+    water: { y: 0.62, c: ['#8fc0e6', '#5a92c4'] }, extras: [{ k: 'icebergs', front: true, items: [[0.22, 0.7, 1.3], [0.62, 0.67, 0.8], [0.84, 0.78, 1.6]] }, { k: 'mark', m: 'penguins', x: 0.42, y: 0.8, s: 1.9, n: 5, front: true, edge: '#cfe6ff' }],
     particles: { k: 'snow', n: 24 } },
   { key: 'patagonia', name: '파타고니아 분홍 봉우리', place: 'ARGENTINA', pal: 'cool', accent: '#e98aa0', accent2: '#7f9fd0',
     sky: ['#9fb1ea', '#f3bfd0', '#ffd9b8'], skyEnd: 0.7,
     layers: [{ k: 'peaks', b: 0.6, a: 0.34, f: 3, p: 7, c: '#e9a6b8', snow: '#fff0f4' }, { k: 'peaks', b: 0.68, a: 0.1, f: 6, p: 2, c: '#8b88b8' }],
-    water: { y: 0.7, c: ['#a6c3e6', '#7f9fd0'] }, particles: { k: 'motes', n: 16, c: '#ffe8f0' } },
+    water: { y: 0.7, c: ['#a6c3e6', '#7f9fd0'] }, extras: [{ k: 'mark', m: 'llama', x: 0.76, y: 0.7, s: 1.6 }], particles: { k: 'motes', n: 16, c: '#ffe8f0' } },
   { key: 'zhangjiajie', name: '장가계 구름 기둥', place: 'CHINA', pal: 'green', accent: '#6f9f96', accent2: '#c69cf0',
     sky: ['#cfdcec', '#eef2f5'],
     layers: [{ k: 'pillars', b: 0.7, a: 0.45, f: 10, p: 4, c: '#a9bcb8', cap: '#b9d4b0' }, { k: 'pillars', b: 0.8, a: 0.42, f: 6, p: 9, c: '#6f8f88', cap: '#8fbf86', w: 1.3 }],
-    extras: [{ k: 'mistband', y: 0.62 }, { k: 'mistband', y: 0.78 }], particles: { k: 'mist', n: 6 } },
-  { key: 'guilin', name: '계림 안개 산수', place: 'CHINA', pal: 'green', accent: '#5fae95', accent2: '#f59ab8',
+    extras: [{ k: 'mistband', y: 0.62 }, { k: 'mistband', y: 0.78 }, { k: 'mark', m: 'pavilion', x: 0.22, y: 0.5, s: 1.3, pillar: true, front: true }], particles: { k: 'mist', n: 6 } },
+  { key: 'guilin', cardY: 0.44, name: '계림 안개 산수', place: 'CHINA', pal: 'green', accent: '#5fae95', accent2: '#f59ab8',
     sky: ['#d7e6e0', '#eef3ea', '#f6f1e6'],
     layers: [{ k: 'pillars', b: 0.62, a: 0.3, f: 9, p: 2, c: '#b8cfc5' }, { k: 'pillars', b: 0.7, a: 0.26, f: 6, p: 5, c: '#8fb3a5', w: 1.6 }],
-    water: { y: 0.72, c: ['#cfe3dc', '#a7c9bf'] }, extras: [{ k: 'boat', x: 0.4, y: 0.78, front: true }, { k: 'mistband', y: 0.55 }], particles: { k: 'mist', n: 5 } },
-  // zone 5: COSMOS
+    water: { y: 0.72, c: ['#cfe3dc', '#a7c9bf'] }, extras: [{ k: 'mark', m: 'raft', x: 0.42, y: 0.79, s: 1.15, front: true }, { k: 'mistband', y: 0.55 }], particles: { k: 'mist', n: 5 } },
+  // zone 5: COSMOS (night skies over steppes and deserts)
   { key: 'mongolia', name: '몽골 초원의 은하수', place: 'MONGOLIA', pal: 'night', accent: '#8a9cff', accent2: '#ffd27a', dark: true,
     sky: ['#0b1030', '#1c2a5a', '#3b4f7a'], stars: 160, milky: true,
     layers: [{ k: 'smooth', b: 0.8, a: 0.012, f: 0.01, p: 2, c: '#2f4d4a' }, { k: 'smooth', b: 0.88, a: 0.008, f: 0.015, p: 4, c: '#26403d' }],
-    extras: [{ k: 'yurt', x: 0.7, y: 0.81 }], particles: { k: 'sparkles', n: 30 } },
+    extras: [{ k: 'yurt', x: 0.7, y: 0.81 }, { k: 'yurt', x: 0.8, y: 0.815 }, { k: 'mark', m: 'camels', x: 0.32, y: 0.835, s: 0.8, n: 2, edge: '#8a9cff' }], particles: { k: 'sparkles', n: 30 } },
+  { key: 'atacama', name: '아타카마 별의 사막', place: 'CHILE', pal: 'night', accent: '#8a9cff', accent2: '#ff9e7a', dark: true,
+    sky: ['#0b1030', '#2a2350', '#6a4a6a'], stars: 170, milky: true,
+    layers: [{ k: 'peaks', b: 0.64, a: 0.12, f: 4, p: 3, c: '#4a4060', snow: '#e9e4ff' }, { k: 'dunes', b: 0.8, a: 0.03, f: 0.01, p: 2, c: '#3a2f40' }],
+    extras: [{ k: 'mark', m: 'observatory', x: 0.24, y: 0.625, s: 1.2 }, { k: 'mark', m: 'dish', x: 0.52, y: 0.8, s: 1.2 }, { k: 'mark', m: 'dish', x: 0.66, y: 0.805, s: 1.05 }, { k: 'mark', m: 'dish', x: 0.79, y: 0.8, s: 0.95 }],
+    particles: { k: 'sparkles', n: 30 } },
+  { key: 'wadirum', name: '와디럼 붉은 협곡', place: 'JORDAN', pal: 'night', accent: '#ff9e6b', accent2: '#8a9cff', dark: true,
+    sky: ['#120e2a', '#3a2440', '#7a3a3a'], stars: 150,
+    layers: [{ k: 'mesa', b: 0.68, a: 0.16, p: 3, c: '#7a3a34' }, { k: 'dunes', b: 0.84, a: 0.03, f: 0.012, p: 5, c: '#5a2a26' }],
+    extras: [{ k: 'mark', m: 'arch', x: 0.7, y: 0.84, s: 1 }, { k: 'mark', m: 'tent', x: 0.24, y: 0.865, s: 1, front: true }, { k: 'mark', m: 'camels', x: 0.47, y: 0.885, s: 0.75, n: 2, front: true }],
+    particles: { k: 'sparkles', n: 26 } },
+  { key: 'uluru', name: '울루루 붉은 바위', place: 'AUSTRALIA', pal: 'night', accent: '#ff7a4d', accent2: '#8ab0ff', dark: true,
+    sky: ['#0b0f2a', '#2a1f48', '#6a2f3a'], stars: 160, milky: true,
+    layers: [{ k: 'smooth', b: 0.8, a: 0.008, f: 0.01, p: 2, c: '#5a2a26' }],
+    trees: [{ k: 'round', items: [[0.08, 0.84, 0.8], [0.9, 0.85, 0.9], [0.2, 0.86, 0.6]] }],
+    extras: [{ k: 'mark', m: 'monolith', x: 0.52, y: 0.8, s: 1.25 }], particles: { k: 'sparkles', n: 26 } },
+  { key: 'namib', name: '나미브 데드블레이', place: 'NAMIBIA', pal: 'night', accent: '#ff8a5c', accent2: '#8ab0ff', dark: true,
+    sky: ['#0c0f28', '#2f2048', '#7a3a3a'], stars: 150,
+    layers: [{ k: 'dunes', b: 0.62, a: 0.16, f: 0.006, p: 1, c: '#8a3a2a' }, { k: 'dunes', b: 0.74, a: 0.08, f: 0.009, p: 4, c: '#6a2a20' }, { k: 'field', b: 0.84, p: 3, c: '#f2e6d0', dot: '#e8dccb' }],
+    extras: [{ k: 'mark', m: 'deadtree', x: 0.2, y: 0.88, s: 1.4, front: true }, { k: 'mark', m: 'deadtree', x: 0.46, y: 0.86, s: 1, front: true }, { k: 'mark', m: 'deadtree', x: 0.74, y: 0.89, s: 1.6, front: true }],
+    particles: { k: 'sparkles', n: 24 } },
+  // zone 6: VERDANT (rainforests, rivers and temples)
   { key: 'amazon', name: '아마존 열대우림 안개', place: 'PERU', pal: 'green', accent: '#4fae7a', accent2: '#ffd166',
     sky: ['#cfe8d8', '#eef6ea'],
     layers: [{ k: 'canopy', b: 0.5, r: 26, p: 1, c: '#9cc9a0' }, { k: 'canopy', b: 0.64, r: 30, p: 5, c: '#76b083' }, { k: 'canopy', b: 0.8, r: 34, p: 9, c: '#559a6b' }],
-    extras: [{ k: 'mistband', y: 0.56 }, { k: 'mistband', y: 0.72 }], particles: { k: 'butterflies', n: 12 } },
+    water: { y: 0.86, c: ['#bfe3c8', '#6fa88a'], shimmer: true },
+    extras: [{ k: 'mistband', y: 0.56 }, { k: 'mistband', y: 0.72 }, { k: 'mark', m: 'canoe', x: 0.5, y: 0.885, s: 1.5, front: true }], particles: { k: 'butterflies', n: 12 } },
   { key: 'iguazu', name: '이구아수 폭포와 무지개', place: 'BRAZIL', pal: 'green', accent: '#45b38c', accent2: '#ff9ec7',
     sky: ['#bfe4ef', '#e6f5ee'],
     layers: [{ k: 'canopy', b: 0.34, r: 18, p: 4, c: '#7fbf8f' }, { k: 'cliffs', b: 0.78, top: 0.36, w: 0.5, c: '#5f9b7a' }],
     water: { y: 0.8, c: ['#bfe3e0', '#7fbfbd'] },
     extras: [{ k: 'waterfall', x: 0.36, y0: 0.4, y1: 0.8, w: 22 }, { k: 'waterfall', x: 0.5, y0: 0.38, y1: 0.8, w: 30 }, { k: 'waterfall', x: 0.64, y0: 0.42, y1: 0.8, w: 18 }, { k: 'rainbow', x: 0.5, y: 0.82, r: 120 }],
     particles: { k: 'mist', n: 5 } },
-  { key: 'maple', name: '캐나다 단풍 숲', place: 'QUEBEC', pal: 'earth', accent: '#e7804f', accent2: '#8ab0f0',
+  { key: 'angkor', name: '앙코르와트 연꽃 연못', place: 'CAMBODIA', pal: 'warm', accent: '#ffb84d', accent2: '#39ff88',
+    sky: ['#2a1a3a', '#6a3a4a', '#ffb07a'], sun: { x: 0.5, y: 0.5, r: 30, glow: 140 },
+    layers: [{ k: 'canopy', b: 0.66, r: 18, p: 3, c: '#2f5a3a' }],
+    water: { y: 0.7, c: ['#ffd2a0', '#6a8a5a'] },
+    trees: [{ k: 'palm', c: '#2f6a45', front: true, items: [[0.06, 0.86, 1.3], [0.92, 0.84, 1.2], [0.8, 0.88, 0.9]] }],
+    extras: [{ k: 'mark', m: 'angkor', x: 0.5, y: 0.7, s: 1.1 }], particles: { k: 'butterflies', n: 10 } },
+  { key: 'arenal', cardY: 0.6, name: '아레날 화산과 운무림', place: 'COSTA RICA', pal: 'green', accent: '#39ff88', accent2: '#ff6a3d',
+    sky: ['#cfe8d8', '#eef6ea'],
+    layers: [{ k: 'canopy', b: 0.74, r: 26, p: 4, c: '#3f7a52', front: true }, { k: 'canopy', b: 0.86, r: 32, p: 8, c: '#2f6a45', front: true }],
+    extras: [{ k: 'mark', m: 'volcano', x: 0.56, y: 0.74, s: 1 }, { k: 'mistband', y: 0.6 }, { k: 'mistband', y: 0.7 }], particles: { k: 'butterflies', n: 12 } },
+  { key: 'kerala', name: '케랄라 백워터', place: 'INDIA', pal: 'green', accent: '#7dff4d', accent2: '#ffb84d',
+    sky: ['#cfe8d8', '#fff0d8'], sun: { x: 0.3, y: 0.58, r: 24 },
+    layers: [{ k: 'smooth', b: 0.64, a: 0.01, f: 0.02, p: 2, c: '#3f7a52' }],
+    water: { y: 0.66, c: ['#bfe3c8', '#6fa88a'], shimmer: true },
+    trees: [{ k: 'palm', c: '#3f7d55', items: [[0.06, 0.645, 0.9], [0.16, 0.64, 1.1], [0.62, 0.645, 0.8], [0.74, 0.64, 1], [0.86, 0.645, 0.9]] }, { k: 'palm', c: '#2f6a45', front: true, items: [[0.95, 0.9, 1.5]] }],
+    extras: [{ k: 'mark', m: 'houseboat', x: 0.46, y: 0.765, s: 1.15, front: true }], particles: { k: 'birds', n: 4 } },
+  // zone 7: CITY LIGHTS (skylines at night)
+  { key: 'seoul', name: '서울 남산과 한강', place: 'KOREA', pal: 'night', accent: '#ff4dc4', accent2: '#00e5ff', dark: true,
+    sky: ['#0b1030', '#20204a', '#3a2a5a'], stars: 40, moon: { x: 0.8, y: 0.14 },
+    layers: [{ k: 'peaks', b: 0.6, a: 0.1, f: 5, p: 2, c: '#2a2a4a' }],
+    water: { y: 0.71, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'namsan', x: 0.66, y: 0.665, s: 0.95 }, { k: 'mark', m: 'skyline', x: 0.5, y: 0.71, s: 1, n: 18, seed: 2, hmax: 70 }, { k: 'mark', m: 'bridge', x: 0.5, y: 0.8, s: 1, kind: 'beam', front: true, lc: '#ff7ad9' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'tokyo', name: '도쿄 타워와 후지산', place: 'JAPAN', pal: 'night', accent: '#ff6a3d', accent2: '#00e5ff', dark: true,
+    sky: ['#0b1030', '#1a2450', '#4a3a6a'], stars: 50, moon: { x: 0.2, y: 0.14 },
+    layers: [{ k: 'smooth', b: 0.76, a: 0.004, f: 0.01, p: 1, c: '#1a1a30' }],
+    extras: [{ k: 'mark', m: 'fuji', x: 0.68, y: 0.62, s: 1, edge: '#9fb6ff' }, { k: 'mark', m: 'skyline', x: 0.5, y: 0.76, s: 1, n: 16, seed: 3, hmax: 100 }, { k: 'mark', m: 'tokyotower', x: 0.3, y: 0.765, s: 1.05 }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'hongkong', name: '홍콩 빅토리아 하버', place: 'HONG KONG', pal: 'night', accent: '#ff2bd6', accent2: '#ffd000', dark: true,
+    sky: ['#0b1030', '#24204a', '#4a2a5a'], stars: 30, moon: { x: 0.18, y: 0.12 },
+    layers: [{ k: 'peaks', b: 0.5, a: 0.1, f: 4, p: 5, c: '#2a2448' }],
+    water: { y: 0.66, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.66, s: 1, n: 20, seed: 4, hmax: 150 }, { k: 'mark', m: 'junk', x: 0.64, y: 0.765, s: 1.05, front: true, c: '#ff4d4d' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'newyork', name: '뉴욕 맨해튼 야경', place: 'USA', pal: 'night', accent: '#ffd000', accent2: '#3d7bff', dark: true,
+    sky: ['#0b1030', '#1a2040', '#3a3060'], stars: 30, moon: { x: 0.82, y: 0.14 },
+    water: { y: 0.66, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.66, s: 1, n: 22, seed: 5, hmax: 130 }, { k: 'mark', m: 'empire', x: 0.36, y: 0.66, s: 1.05 }, { k: 'mark', m: 'bridge', x: 0.5, y: 0.8, s: 1, front: true, c: '#9fd8ff' }],
+    particles: { k: 'sparkles', n: 14 } },
+  { key: 'dubai', name: '두바이 부르즈 칼리파', place: 'UAE', pal: 'night', accent: '#ffd000', accent2: '#ff6a3d', dark: true,
+    sky: ['#0b1030', '#2a2048', '#6a3a4a'], stars: 40, moon: { x: 0.2, y: 0.12 },
+    layers: [{ k: 'dunes', b: 0.74, a: 0.03, f: 0.01, p: 3, c: '#3a2a30' }],
+    water: { y: 0.78, c: ['#2a3a6a', '#1a2040'], shimmer: true },
+    extras: [{ k: 'mark', m: 'skyline', x: 0.5, y: 0.75, s: 1, n: 16, seed: 6, hmax: 95 }, { k: 'mark', m: 'burj', x: 0.6, y: 0.755, s: 1.05 }, { k: 'mark', m: 'dhow', x: 0.26, y: 0.85, s: 1, front: true }],
+    particles: { k: 'sparkles', n: 14 } },
+  // zone 8: LEGENDS (wonders of the old world)
+  { key: 'giza', name: '기자의 피라미드', place: 'EGYPT', pal: 'warm', accent: '#ffd000', accent2: '#ff6a3d',
+    sky: ['#3a2a5a', '#c47a6a', '#ffd29e'], sun: { x: 0.74, y: 0.58, r: 30, glow: 150 },
+    layers: [{ k: 'dunes', b: 0.72, a: 0.02, f: 0.008, p: 1, c: '#c98a5e' }, { k: 'dunes', b: 0.86, a: 0.03, f: 0.012, p: 4, c: '#a86a48', front: true }],
+    trees: [{ k: 'palm', c: '#4a5a3a', front: true, items: [[0.06, 0.88, 1.3], [0.94, 0.9, 1.1]] }],
+    extras: [{ k: 'mark', m: 'pyramids', x: 0.56, y: 0.72, s: 1 }, { k: 'mark', m: 'camels', x: 0.34, y: 0.87, s: 0.85, n: 3, front: true }], particles: { k: 'motes', n: 16 } },
+  { key: 'petra', name: '페트라 보물창고', place: 'JORDAN', pal: 'warm', accent: '#ff9e7a', accent2: '#ffd000',
+    sky: ['#2a1a3a', '#8a4a4a', '#ffb07a'],
+    layers: [{ k: 'cliffs', b: 0.88, top: 0.06, w: 0.36, c: '#8a4a3a', front: true }],
+    extras: [{ k: 'mark', m: 'petra', x: 0.5, y: 0.86, s: 1.15 }], particles: { k: 'motes', n: 18, c: '#ffd29e' } },
+  { key: 'machupicchu', name: '마추픽추 공중 도시', place: 'PERU', pal: 'green', accent: '#39ff88', accent2: '#ffd000',
+    sky: ['#9fc6d6', '#e6f0ea'],
+    layers: [{ k: 'peaks', b: 0.6, a: 0.36, f: 2, p: 9, c: '#3f6a5a' }, { k: 'peaks', b: 0.7, a: 0.12, f: 6, p: 2, c: '#2f5a4a' }],
+    extras: [{ k: 'mark', m: 'ruins', x: 0.5, y: 0.76, s: 1 }, { k: 'mistband', y: 0.62 }, { k: 'mark', m: 'llama', x: 0.8, y: 0.86, s: 1.1, front: true }], particles: { k: 'mist', n: 5 } },
+  { key: 'tajmahal', name: '타지마할의 반영', place: 'INDIA', pal: 'warm', accent: '#fff1d6', accent2: '#ff6a9a',
+    sky: ['#3a2a6a', '#c47aa0', '#ffd0b0'], sun: { x: 0.5, y: 0.4, r: 24 },
+    layers: [{ k: 'smooth', b: 0.68, a: 0.004, f: 0.01, p: 1, c: '#3a2a4a' }],
+    water: { y: 0.72, c: ['#f6c9d0', '#9a8fd8'] },
+    trees: [{ k: 'cypress', c: '#2f4a3a', front: true, items: [[0.08, 0.92, 1.4], [0.2, 0.86, 1.1], [0.8, 0.86, 1.1], [0.92, 0.92, 1.4]] }],
+    extras: [{ k: 'mark', m: 'tajmahal', x: 0.5, y: 0.7, s: 1.05 }], particles: { k: 'birds', n: 4 } },
+  { key: 'greatwall', name: '만리장성 능선', place: 'CHINA', pal: 'earth', accent: '#ffd000', accent2: '#ff6a3d',
+    sky: ['#3a2a5a', '#c47a6a', '#ffd29e'], sun: { x: 0.22, y: 0.5, r: 26 },
+    layers: [{ k: 'peaks', b: 0.56, a: 0.1, f: 6, p: 4, c: '#5a4a6a' }, { k: 'smooth', b: 0.86, a: 0.03, f: 0.012, p: 2, c: '#3a3048', front: true }],
+    extras: [{ k: 'mark', m: 'greatwall', x: 0.5, y: 0.74, s: 1 }, { k: 'mistband', y: 0.6 }], particles: { k: 'birds', n: 4 } },
+  // past the main campaign
+  { key: 'maple', cardY: 0.6, name: '캐나다 단풍 숲', place: 'QUEBEC', pal: 'earth', accent: '#e7804f', accent2: '#8ab0f0',
     sky: ['#c7d8f0', '#f5e2cf'],
     layers: [{ k: 'smooth', b: 0.6, a: 0.03, f: 0.01, p: 1, c: '#e8b08a' }, { k: 'smooth', b: 0.75, a: 0.02, f: 0.015, p: 3, c: '#d98a5e' }],
     trees: [{ k: 'maple', items: [[0.08, 0.66, 1], [0.24, 0.7, 0.9], [0.42, 0.66, 0.8], [0.6, 0.71, 1], [0.78, 0.66, 0.9], [0.94, 0.7, 1.1]] }], particles: { k: 'leaves', n: 26 } },
-  { key: 'jeju', name: '제주 유채꽃과 한라산', place: 'KOREA', pal: 'earth', accent: '#f2b632', accent2: '#6fa8ff',
+  { key: 'jeju', cardY: 0.43, name: '제주 유채꽃과 한라산', place: 'KOREA', pal: 'earth', accent: '#f2b632', accent2: '#6fa8ff',
     sky: ['#a7d0f5', '#e6f3fb'], clouds: [[0.3, 0.15, 120, 30, 0.8], [0.78, 0.25, 90, 24, 0.7]],
     layers: [{ k: 'smooth', b: 0.5, a: 0.07, f: 0.006, p: 4.2, c: '#8fb5a6' }, { k: 'smooth', b: 0.62, a: 0.015, f: 0.012, p: 1, c: '#a9d39a' }, { k: 'field', b: 0.66, c: '#ffe680', dot: '#f2b400' }, { k: 'smooth', b: 0.78, a: 0.012, f: 0.02, p: 3, c: 'rgba(120,180,100,.55)' }, { k: 'field', b: 0.8, c: '#ffdf5a', dot: '#e9a800' }],
     particles: { k: 'butterflies', n: 12 } },
@@ -1342,7 +1895,20 @@ const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', 
   maldives: 'Maldives Coral Sea', halong: 'Ha Long Bay Emerald Sea', boracay: 'Boracay White Beach', uyuni: 'Uyuni Sky Mirror', fjord: 'Norwegian Fjord',
   sahara: 'Sahara Starry Night', canyon: 'Grand Canyon Sunset', baobab: 'Avenue of the Baobabs', haleakala: 'Haleakala Above the Clouds', aegean: 'Aegean Sunset Sea',
   iceland: 'Iceland Aurora', antarctica: 'Antarctic Iceberg Sea', patagonia: 'Patagonia Pink Peaks', zhangjiajie: 'Zhangjiajie Cloud Pillars', guilin: 'Guilin Misty Hills',
-  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan' };
+  mongolia: 'Mongolian Milky Way', amazon: 'Amazon Rainforest Mist', iguazu: 'Iguazu Falls Rainbow', maple: 'Canadian Maple Forest', jeju: 'Jeju Canola and Hallasan',
+  atacama: 'Atacama Star Desert', wadirum: 'Wadi Rum Red Canyon', uluru: 'Uluru Red Rock', namib: 'Namib Deadvlei', angkor: 'Angkor Wat Lotus Pond', arenal: 'Arenal Volcano Cloud Forest',
+  kerala: 'Kerala Backwaters', seoul: 'Seoul Namsan and Han River', tokyo: 'Tokyo Tower and Mt Fuji', hongkong: 'Hong Kong Victoria Harbour', newyork: 'Manhattan at Night',
+  dubai: 'Dubai Burj Khalifa', giza: 'Pyramids of Giza', petra: 'Petra Treasury', machupicchu: 'Machu Picchu', tajmahal: 'Taj Mahal Reflection', greatwall: 'Great Wall Ridge' };
+// Where each place is (latitude, longitude), for the world map.
+const LAND_GEO = { moraine: [51.3, -116.2], kyoto: [35, 135.8], provence: [43.9, 5.2], bali: [-8.4, 115.2], newzealand: [-44, 170.5],
+  maldives: [3.2, 73.2], halong: [20.9, 107.2], boracay: [12, 121.9], uyuni: [-20.1, -67.5], fjord: [62.1, 7.2],
+  sahara: [31.1, -4], canyon: [36.1, -112.1], baobab: [-20.3, 44.4], haleakala: [20.7, -156.2], aegean: [36.4, 25.4],
+  iceland: [64.1, -21.9], antarctica: [-64.8, -62.9], patagonia: [-51, -73], zhangjiajie: [29.3, 110.5], guilin: [25.3, 110.3],
+  mongolia: [47.9, 106.9], atacama: [-23, -67.8], wadirum: [29.6, 35.4], uluru: [-25.3, 131], namib: [-24.8, 15.3],
+  amazon: [-12.6, -69.2], iguazu: [-25.7, -54.4], angkor: [13.4, 103.9], arenal: [10.5, -84.7], kerala: [9.5, 76.3],
+  seoul: [37.55, 126.99], tokyo: [35.66, 139.75], hongkong: [22.3, 114.2], newyork: [40.75, -73.99], dubai: [25.2, 55.27],
+  giza: [29.98, 31.13], petra: [30.32, 35.44], machupicchu: [-13.16, -72.55], tajmahal: [27.17, 78.04], greatwall: [40.43, 116.57],
+  maple: [46.8, -71.2], jeju: [33.4, 126.5] };
 const landOf = s => {
   const i = wrapN(s, LANDS.length), R = LANDS[i], cyc = Math.floor(s / LANDS.length), V = VARIANTS[cyc % VARIANTS.length];
   const Z = zoneOf(s), pal = Z.pals[(s + cyc) % Z.pals.length];
@@ -1495,9 +2061,9 @@ function writeSave() {
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
 // Each stage also gets its own brick mix (GIMMICKS) on top of the base chances in BAL.
 const LEVELS_PER_STAGE = 5;
-// One brick mix per stage of the main campaign (20 stages, four zones). Every 5th stage pays
-// double gold. Past stage 20 the list repeats on tougher numbers.
-const MAIN_STAGES = 20;
+// One brick mix per stage of the main campaign (40 stages in eight zones since v3.12; it was 20).
+// Every 5th stage pays double gold. Past stage 40 the list repeats on tougher numbers.
+const MAIN_STAGES = 40;
 const GIMMICKS = [
   { get text() { return L('기본 규칙', 'Standard rules'); }, mod: {} },
   { get text() { return L('레이저 아이템과 강철 벽돌이 많음', 'Lots of lasers and steel bricks'); }, mod: { laser: 0.12, steel: 0.05 } },
@@ -1519,6 +2085,27 @@ const GIMMICKS = [
   { get text() { return L('체력 2배 벽돌과 강철', 'Double-HP bricks and steel'); }, mod: { doubleHp: 0.3, steel: 0.08 } },
   { get text() { return L('폭탄 연쇄와 +1 공', 'Chain blasts and +1 balls'); }, mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
   { get text() { return L('최후의 요새: 강철·체력 2배·레이저, 골드 2배', 'Last fortress: steel, double HP, lasers, double gold'); }, mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
+  // stages 21-40 (v3.12)
+  { get text() { return L('별빛 초원: 듬성듬성한 벽돌과 +1 공', 'Starlit steppe: sparse bricks and +1 balls'); }, mod: { orb: 0.15, density: -0.06 } },
+  { get text() { return L('관측소: 레이저와 강철', 'Observatory: lasers and steel'); }, mod: { laser: 0.2, steel: 0.06 } },
+  { get text() { return L('모래 폭풍: 폭탄과 슬라임', 'Sandstorm: bombs and slimes'); }, mod: { bomb: 0.1, slime: 0.1 } },
+  { get text() { return L('거대한 바위: 강철과 체력 2배', 'The great rock: steel and double HP'); }, mod: { steel: 0.12, doubleHp: 0.15 } },
+  { get text() { return L('마른 나무 숲: XP 상자, 골드 2배', 'Dead trees: XP chests, double gold'); }, mod: { chest: 0.025, density: 0.04 }, gold: 2 },
+  { get text() { return L('정글 덩굴: 슬라임이 빽빽함', 'Jungle vines: packed slimes'); }, mod: { slime: 0.18, density: 0.06 } },
+  { get text() { return L('폭포: +1 공과 레이저', 'Waterfalls: +1 balls and lasers'); }, mod: { orb: 0.25, laser: 0.1 } },
+  { get text() { return L('사원의 수호자: 강철과 폭탄', 'Temple guardians: steel and bombs'); }, mod: { steel: 0.12, bomb: 0.1 } },
+  { get text() { return L('화산 폭발: 폭탄 연쇄', 'Eruption: chain blasts'); }, mod: { bomb: 0.22, density: -0.04 } },
+  { get text() { return L('백워터: 체력 2배와 +1 공, 골드 2배', 'Backwaters: double HP and +1 balls, double gold'); }, mod: { doubleHp: 0.2, orb: 0.2 }, gold: 2 },
+  { get text() { return L('네온 거리: 레이저가 아주 많음', 'Neon streets: lasers everywhere'); }, mod: { laser: 0.3 } },
+  { get text() { return L('러시아워: 빽빽한 벽돌과 체력 2배', 'Rush hour: packed, double-HP bricks'); }, mod: { density: 0.1, doubleHp: 0.1 } },
+  { get text() { return L('항구의 밤: 슬라임과 레이저', 'Harbour night: slimes and lasers'); }, mod: { slime: 0.14, laser: 0.14 } },
+  { get text() { return L('마천루: 강철 성벽', 'Skyscrapers: steel wall'); }, mod: { steel: 0.2, density: 0.04 } },
+  { get text() { return L('사막의 도시: XP 상자와 폭탄, 골드 2배', 'Desert city: XP chests and bombs, double gold'); }, mod: { chest: 0.03, bomb: 0.12 }, gold: 2 },
+  { get text() { return L('피라미드: 체력 2배와 강철', 'Pyramids: double HP and steel'); }, mod: { doubleHp: 0.3, steel: 0.1 } },
+  { get text() { return L('바위 협곡: 폭탄과 강철', 'Rock canyon: bombs and steel'); }, mod: { bomb: 0.15, steel: 0.12 } },
+  { get text() { return L('구름 위 도시: 슬라임과 +1 공', 'City in the clouds: slimes and +1 balls'); }, mod: { slime: 0.15, orb: 0.2 } },
+  { get text() { return L('대리석 궁전: 레이저와 체력 2배', 'Marble palace: lasers and double HP'); }, mod: { laser: 0.18, doubleHp: 0.2 } },
+  { get text() { return L('최후의 장벽: 강철·체력 2배·레이저·폭탄, 골드 2배', 'The last wall: steel, double HP, lasers, bombs, double gold'); }, mod: { steel: 0.18, doubleHp: 0.25, laser: 0.1, bomb: 0.08, density: 0.08 }, gold: 2 },
 ];
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
@@ -1579,7 +2166,7 @@ const isItem = br => ITEMS[br.type] === 1;
 // Damage multiplier a run starts with: workshop 기본 화력 and 증폭기, the 220-star reward and the specialisation.
 // Permanent damage (workshop, stars); endless scales its bricks by this, so the ranking
 // stays about play, while the specialisation trade-off still counts there.
-const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
 const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
@@ -2414,7 +3001,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
+  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -2571,52 +3158,12 @@ function refreshTitle() {
   $('tRank').textContent = L('매주 1위 보상', 'Weekly prize for #1');
 }
 
-// ---------- stage map: one card per stage (its landscape), five level nodes each ----------
+// ---------- stage map (drawn in 72-worldmap.js) ----------
 let mapSel = 0, mapReturn = null;
 function openMap(from) {
   mapReturn = from; if (from) from.hidden = true;
   mapSel = nextLevelIndex();
-  renderMap(); $('map').hidden = false;
-  const sel = document.querySelector('#mapList .node.sel');
-  if (sel) sel.closest('.world').scrollIntoView({ block: 'center' });
-}
-function renderMap() {
-  const list = $('mapList'); list.innerHTML = '';
-  $('mapInfo').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
-  renderStarStrip();
-  // the whole main campaign (stages 1-20) is always on the map; past it, a little of what's ahead
-  const lastStage = Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
-  for (let st = 0; st <= lastStage; st++) {
-    const L = landOf(st), R = L.R, open = st * LEVELS_PER_STAGE <= SAVE.unlocked, G = GIMMICKS[st % GIMMICKS.length];
-    if (st % STAGES_PER_ZONE === 0) {
-      const Z = zoneOf(st), hd = document.createElement('div');
-      hd.className = 'zoneHead'; hd.style.cssText = `--wa:${Z.pals[0][0]};--wb:${Z.pals[0][1]}`;
-      hd.innerHTML = `<b>ZONE ${Z.n + 1}</b><span>${Z.title}</span><em>${LANG === 'ko' ? Z.ko : ''}</em>`; // (L is the stage here)
-      list.appendChild(hd);
-    }
-    const sec = document.createElement('section');
-    sec.className = 'world' + (open ? '' : ' locked');
-    sec.style.cssText = `--wa:${R.accent};--thumb:url(${landThumb(st)})`;
-    sec.innerHTML = `<header><b>STAGE ${st + 1}</b><span>${L.name}</span></header><p>${R.place} · ${G.text}</p>`;
-    const path = document.createElement('div'); path.className = 'path';
-    for (let l = 0; l < LEVELS_PER_STAGE; l++) {
-      const lv = levelInfo(st * LEVELS_PER_STAGE + l), lock = lv.g > SAVE.unlocked, stars = SAVE.stars[lv.g] || 0;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'node' + (lock ? ' lock' : '') + (lv.g === SAVE.unlocked && !lock ? ' cur' : '') + (lv.g === mapSel ? ' sel' : '') + (lv.stageBoss ? ' boss' : '');
-      b.innerHTML = `<span class="dot">${lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : lv.id}</span>`
-        + `<span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span>`;
-      b.onclick = () => { mapSel = lv.g; sfx.pick(); renderMap(); };
-      path.appendChild(b);
-    }
-    sec.appendChild(path); list.appendChild(sec);
-  }
-  const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
-  applyTheme(lv.land);
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]}턴 무렵)`, ` (~turn ${(lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns)[i]})`)}`).join(' → ')}<br>`
-    + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
-  $('mapPlay').disabled = lock;
-  $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
+  $('map').hidden = false; renderMap(); // shown first: the map is sized to the space it gets
 }
 // Star rewards: what each star total gives and how far the next one is.
 function renderStarStrip() {
@@ -2870,6 +3417,238 @@ function updateFx(dt) {
   S.goldBump = Math.max(0, S.goldBump - dt * 6);
   S.xpFlash = Math.max(0, S.xpFlash - dt * 4);
 }
+
+// ---- 72-worldmap.js ----
+// ---------- stage map (v3.12): a dotted world map, a pin per stage and a postcard of the chosen one ----------
+// The campaign is a trip around the world: each stage is a real place (LAND_GEO). Flown legs light up in
+// the colour of their zone, the next leg is a moving dashed line and the rest are faint. The map is wider
+// than the screen and glides sideways to the chosen stage; tap near a pin or use the postcard's arrows.
+// Past the 40-stage campaign the map shows the lap of 40 stages that holds the chosen one.
+const WM = { W: 1000, H: 340, N: 74, S: -72 }; // map units, and the band of latitudes shown
+const wmX = lon => (lon + 180) / 360 * WM.W, wmY = lat => (WM.N - lat) / (WM.N - WM.S) * WM.H;
+// Rough coastlines as (lon, lat) polygons, only as fine as the dot grid (about 2° a dot); WATER cuts back out.
+const WORLD = [
+  [[-168, 66], [-162, 70], [-156, 71.3], [-140, 69.6], [-128, 70], [-115, 68.5], [-100, 68], [-95, 72], [-82, 73], [-80, 70], [-88, 64], [-94, 59], [-87, 55], [-82, 52.5], [-79, 55], [-77, 60], [-72, 62], [-65, 60], [-61, 56], [-56, 52], [-60, 47], [-66, 45], [-70, 43], [-74, 40.5], [-76, 38], [-76, 35], [-81, 31], [-80, 25.5], [-82, 27], [-84, 30], [-89, 30], [-94, 29.5], [-97.5, 27], [-97.5, 22], [-96, 19], [-91, 18.5], [-90.5, 21], [-87, 21.5], [-88, 16], [-84, 15.8], [-83.3, 11], [-81.5, 9], [-79, 9.5], [-77.5, 8], [-80, 7.5], [-83, 8.5], [-86, 11.5], [-88, 13.3], [-92, 14.5], [-95, 16], [-98, 16.5], [-102, 18], [-105.5, 20.5], [-106, 23], [-109, 26], [-112.5, 29.5], [-114.5, 31.5], [-117, 32.5], [-120.5, 34.5], [-122.5, 37.7], [-124, 40.5], [-124.5, 43], [-124, 46], [-124.7, 48.4], [-123, 49], [-127.5, 51], [-130, 54.5], [-133, 57.5], [-137, 59], [-141, 60], [-147, 60.8], [-152, 59], [-154, 57.5], [-158, 57], [-162, 55.5], [-158, 58.5], [-162, 60], [-165, 62.5], [-164.5, 64.5], [-166, 65.3]], // North America
+  [[-80, 73], [-72, 71], [-62, 67], [-64, 63], [-72, 64], [-78, 64], [-82, 68], [-88, 70]], // Baffin
+  [[-73, 78], [-60, 82], [-30, 83], [-20, 80], [-18, 75], [-22, 70], [-32, 68], [-40, 65], [-43, 60], [-48, 61], [-52, 64], [-54, 67], [-55, 71], [-60, 76], [-68, 77]], // Greenland
+  [[-24, 64.8], [-22, 63.8], [-18, 63.4], [-14, 64.3], [-13.5, 65.3], [-15, 66.5], [-18, 66.2], [-22.5, 66.4], [-24, 65.5]], // Iceland
+  [[-85, 21.9], [-82, 23.1], [-77, 22.3], [-74.2, 20.2], [-77.7, 19.9], [-80.5, 22], [-84.4, 21.8]], [[-74.5, 18.5], [-72.5, 19.9], [-69.2, 19.1], [-68.4, 18.6], [-71, 17.6], [-74.4, 18]], // Cuba, Hispaniola
+  [[-160.5, 22.2], [-159.3, 22.3], [-157.6, 21.5], [-155.9, 20.9], [-154.8, 19.5], [-155.9, 18.9], [-156.1, 19.8], [-157.5, 21], [-159.8, 21.8]], // Hawaii
+  [[-77.5, 8], [-75, 10.8], [-71.5, 12.4], [-68, 10.5], [-62, 10.7], [-60, 8.5], [-57, 6], [-52, 5], [-50, 1.5], [-48, -1], [-44, -2.5], [-39, -3.5], [-35, -5.5], [-35, -9], [-37.5, -12], [-39, -15], [-39.5, -19], [-41, -22], [-44, -23], [-48, -25.5], [-48.5, -28], [-51, -31], [-53, -33.7], [-55, -35], [-57.5, -36], [-57, -38.5], [-62, -39], [-62.5, -41], [-65, -42.5], [-65, -45], [-67.5, -46.5], [-66, -48], [-68.5, -50.5], [-68.5, -52.5], [-68, -55], [-71, -55], [-74, -52.5], [-75.5, -48], [-74, -44], [-73.5, -40], [-73.5, -37], [-71.5, -32], [-71.3, -28], [-70.5, -24], [-70.2, -18.5], [-72, -17], [-75.5, -15], [-77, -12], [-79, -8], [-81.2, -5.5], [-80, -2], [-81, -0.5], [-80, 1], [-78.8, 1.8], [-77.5, 4], [-77.4, 6.5]], // South America
+  [[-9.5, 37], [-9, 39], [-9.3, 43], [-8, 43.7], [-2, 43.4], [-1.3, 44.5], [-1.2, 46], [-2.5, 47.3], [-4.7, 48], [-1.5, 48.7], [1.5, 50], [3, 51.2], [4.5, 52.8], [7, 53.5], [8.7, 53.9], [8.5, 55], [8.2, 56.6], [10.5, 57.6], [10.6, 56], [12.5, 55.5], [11, 54], [13.5, 54.3], [18, 54.8], [21, 55.5], [21, 57.5], [23.5, 59], [28, 59.5], [30, 60], [30, 62], [34, 64.5], [37, 66], [41, 66.5], [44, 68.5], [60, 69], [60, 52], [48, 47], [40, 47], [38, 47], [35, 45.3], [33, 44.5], [30.5, 46.5], [29.7, 45.2], [28.5, 43.5], [28, 41.8], [29, 41], [26.2, 40.5], [26, 40.8], [22.8, 40.5], [24, 38], [22.5, 36.5], [21.6, 37.5], [21, 39], [19.5, 40], [19.4, 41.8], [16, 43.3], [13.7, 45.2], [12.3, 45.4], [12.5, 44], [14, 42], [16, 41.3], [18.5, 40.2], [16.5, 39.5], [16, 38], [15.7, 40], [14, 40.8], [12, 42], [10.5, 43], [9, 44.4], [7.5, 43.8], [5, 43.3], [3.2, 43], [3, 42], [0.8, 41], [-0.3, 39.5], [0, 38.7], [-0.7, 37.6], [-2, 36.7], [-4.5, 36.6], [-5.6, 36], [-6.3, 36.8], [-7.5, 37.1], [-8.9, 37]], // Europe
+  [[5, 58], [5, 62], [8, 63.5], [12, 65.5], [14, 67.8], [17, 69], [20, 70], [25, 71], [28, 71], [31, 70], [30, 69], [28, 68.5], [26, 65.8], [22, 65.5], [21, 64], [18, 62.5], [17.5, 61], [19, 59.8], [18, 59], [16.5, 57], [16, 56], [13, 55.5], [12.5, 56.5], [11, 58.5], [8, 58], [6, 58]], // Scandinavia
+  [[22, 60], [25, 60.3], [28.5, 60.7], [30, 61.5], [30, 64], [29.5, 66.5], [30, 69], [28, 70], [26, 65.8], [24.5, 64.8], [21.5, 63], [21.5, 61]], // Finland
+  [[-5.7, 50], [1.4, 51.2], [1.7, 52.7], [0, 53.5], [-1.5, 55], [-2, 57], [-3.5, 58.6], [-5, 58.6], [-6, 57], [-5.5, 55.5], [-3.2, 54.5], [-4.5, 53.2], [-3, 51.6], [-5.2, 51.7]], [[-10, 51.5], [-6, 52], [-6, 54], [-7.5, 55.3], [-10, 54.2]], // Britain, Ireland
+  [[12.4, 38], [15.6, 38.3], [15.1, 36.7], [12.5, 37.6]], [[8.4, 39], [9.6, 39.1], [9.8, 41], [8.2, 41]], // Sicily, Sardinia
+  [[-17.1, 14.7], [-16.7, 13], [-15.5, 11], [-13.3, 9], [-11.5, 6.9], [-7.5, 4.4], [-4, 5.2], [-1, 5], [2, 6.3], [4.5, 6.3], [6.5, 4.3], [8.5, 4.5], [9.6, 3.8], [9.8, 2], [9.3, 0], [8.8, -1], [11.8, -4.6], [13.4, -8.8], [12.4, -13.7], [11.8, -17.8], [14.5, -22.9], [15.2, -26.6], [16.5, -28.6], [18.2, -31.8], [18.4, -34.2], [20, -34.8], [22.5, -34], [25.6, -34], [28, -33], [30.5, -31], [32.5, -28.5], [32.8, -26], [35.5, -24], [35.4, -21.5], [34.8, -19.8], [36.8, -17.8], [40.5, -15], [40.6, -11], [39.3, -8], [39.5, -5], [41.5, -1.8], [43.5, 0.9], [46.5, 3.5], [48.6, 6.5], [51.2, 11.5], [48.5, 11.3], [44.5, 10.5], [43.3, 11.8], [42.5, 13], [40.2, 15.6], [38.5, 18], [37.3, 21], [35.5, 24], [34, 27], [32.6, 29.9], [32.3, 31.3], [29, 30.9], [25, 31.6], [20, 32], [19, 30.3], [15.5, 31.5], [11.5, 33], [10.2, 34.5], [11, 37], [9.8, 37.3], [8.6, 36.9], [3, 36.8], [-1, 35.4], [-2, 35.2], [-5.3, 35.9], [-6.2, 35.8], [-6.8, 34], [-9.6, 30.5], [-9.8, 29.3], [-13.2, 27.7], [-14.5, 26], [-16, 23.8], [-17, 21], [-16.3, 19.5], [-16.5, 16.5]], // Africa
+  [[32.6, 29.9], [34.3, 27.7], [35, 29.5], [34.2, 31.3], [32.3, 31.3]], // Sinai
+  [[49.3, -12], [50.5, -15.5], [49.4, -17.5], [48, -21.5], [47, -25], [45.2, -25.6], [43.7, -23.5], [43.4, -21.4], [44.4, -19.8], [44, -17], [46.2, -15.8], [48.5, -13.4]], // Madagascar
+  [[44, 68.5], [50, 68], [54, 69], [60, 69.5], [66, 69], [68, 72.5], [72, 72.5], [75, 72], [80, 73.5], [87, 74], [95, 76], [105, 77.5], [112, 74], [120, 73], [130, 71], [140, 72.5], [150, 71], [160, 70], [170, 70], [180, 69], [180, 65], [178, 64.5], [175, 62.5], [170, 60], [163, 60], [162, 57.5], [163, 56], [160.5, 54], [158, 52], [156.5, 51], [155.5, 55], [156, 57.8], [153, 59], [148, 59.3], [143, 59.3], [141, 58.5], [137, 54.5], [140.5, 53.5], [141.3, 52], [140.5, 48.5], [138, 46], [135, 43.5], [132, 43], [130.7, 42.3], [129.7, 41], [129.4, 38], [129.4, 35.5], [128.5, 35], [126.5, 34.4], [126.4, 36.5], [126.6, 37.7], [125.3, 37.9], [124.8, 39.6], [122.3, 40.5], [121.2, 40.9], [121.7, 39], [119, 39.2], [117.7, 38.6], [118.8, 37.5], [119.5, 37.1], [121, 37.7], [122.5, 37.2], [120.5, 36], [119.2, 34.8], [120.5, 33.5], [121.9, 31.7], [121.9, 30.8], [121.9, 29.5], [121.4, 28], [120.3, 26.7], [119.5, 25.3], [118, 24.4], [116.5, 23], [114.2, 22.3], [113, 21.9], [110.5, 21.2], [110.2, 20.3], [109.7, 21.5], [108, 21.6], [106.7, 20.8], [105.8, 19], [106.6, 17.5], [108.3, 15.4], [109.3, 13], [109, 11.4], [107, 10.4], [105, 8.7], [104.8, 10.5], [103, 10.6], [102.3, 12.2], [100.9, 12.7], [100.1, 13.5], [99.2, 10.4], [100.2, 8.4], [100.4, 6.9], [101.3, 6.9], [102.2, 6.2], [103.4, 4.9], [103.5, 2.7], [104.2, 1.4], [103.5, 1.3], [101.4, 2.8], [100.4, 4.5], [100.3, 6.4], [98.3, 8], [98.6, 10.2], [98.6, 13.5], [97.8, 16.4], [96.4, 16.8], [94.5, 16], [94.3, 18.8], [92.4, 20.6], [91.8, 22.3], [90.4, 22], [88.2, 21.6], [86.9, 21], [85, 19.5], [82.3, 16.6], [80.2, 15.5], [80.3, 13], [79.8, 10.3], [78.2, 8.9], [77.5, 8.1], [76.5, 8.9], [75.7, 11.4], [74.5, 14.6], [73.4, 16.5], [72.8, 19], [72.8, 21], [70.4, 20.9], [68.9, 22.3], [70.2, 22.8], [68.8, 23.8], [67.4, 23.9], [66.5, 25.4], [64.5, 25.2], [61.6, 25.2], [57.3, 25.8], [56.4, 27.1], [54.7, 26.5], [52, 27.8], [50.3, 29.8], [48.6, 30], [47.9, 29.7], [48.4, 28.5], [49.6, 27], [50.2, 26.2], [50.9, 25], [51.6, 25.8], [51.6, 24.4], [54, 24.1], [55.4, 25.3], [56.3, 26.4], [56.4, 24.9], [57.4, 23.9], [58.7, 23.6], [59.8, 22.5], [58.5, 20.4], [57.7, 19.1], [55.3, 17.4], [52.2, 15.9], [49.5, 14.6], [45, 12.8], [43.5, 12.7], [42.7, 15.7], [42.7, 16.9], [41.2, 19], [39.1, 21.4], [38.5, 23.6], [37.2, 25], [35.6, 27.4], [34.6, 28.1], [35, 29.5], [34.2, 31.3], [34.9, 32.8], [35.5, 34], [35.9, 35.5], [36.2, 36.6], [34.6, 36.8], [32.5, 36.1], [30.5, 36.3], [29, 36.7], [27.3, 37.4], [26.3, 38.3], [26.7, 39.4], [26.2, 40.1], [27.3, 40.4], [29, 41], [31.2, 41.1], [33.5, 42], [36, 41.7], [38.4, 40.9], [41.5, 41.5], [41.7, 42.7], [39.9, 43.4], [38.2, 44.4], [37.3, 45.3], [40, 47], [44, 55]], // Asia
+  [[130.9, 34], [132.5, 35.4], [135.3, 35.6], [136.8, 37.2], [138.5, 37.9], [140, 39.8], [140, 41.4], [141.5, 41.4], [142, 39.5], [141, 38], [140.8, 36], [140, 35], [139.5, 34.9], [138.8, 34.6], [137, 34.6], [135.5, 33.5], [134.5, 34], [132.5, 34], [131, 33.9]], // Honshu
+  [[129.7, 33.2], [131.9, 33.9], [131.6, 31.4], [130.2, 31.2], [129.8, 32.7]], [[140, 41.5], [141.5, 42.6], [143.3, 42], [145.8, 43.3], [145, 44.3], [141.8, 45.4], [141.4, 43.5], [140, 42.5]], // Kyushu, Hokkaido
+  [[142, 46], [143.5, 46.5], [143, 49], [144.5, 49], [143, 53], [142.5, 54.3], [141.8, 52], [142.1, 48]], // Sakhalin
+  [[120.1, 23], [121, 25.2], [122, 25], [121.5, 23], [120.8, 22]], [[108.6, 19.2], [110.5, 20.1], [111, 19.6], [110, 18.3], [108.7, 18.5]], // Taiwan, Hainan
+  [[79.8, 6.2], [79.9, 9.6], [81.4, 8.5], [81.9, 7], [81.3, 6.2], [80.2, 5.9]], // Sri Lanka
+  [[120, 16], [120.5, 18.5], [122.3, 18.5], [122.2, 16.3], [121.5, 15.3], [122, 14], [124, 12.8], [124.1, 12.5], [121, 13.5], [120.6, 14.2], [120, 14.8]], [[122, 11.8], [123.5, 10], [125, 11.2], [124.3, 12.3], [122.5, 12.3]], [[122, 7], [125, 9.8], [126.5, 8], [126, 6.3], [125.3, 5.6], [124, 7.4], [122.2, 6.9]], // Philippines
+  [[95.3, 5.6], [97.5, 5.2], [100.4, 2.2], [104, -1], [106, -3], [105.8, -5.8], [104.5, -5.9], [102.3, -4], [100.3, -1], [98.6, 1.7], [95.5, 4.5]], // Sumatra
+  [[105.2, -6.8], [106, -6], [108.3, -6.3], [110.4, -6.9], [112.7, -6.9], [114.5, -7.7], [114.4, -8.7], [111, -8.2], [108.5, -7.8], [106.4, -7.4]], // Java
+  [[114.5, -8.2], [115.7, -8.4], [116.3, -8.9], [119, -8.7], [121, -8.5], [123, -8.3], [124.5, -9.2], [123.5, -10.4], [121, -10], [118, -9], [115.2, -8.85], [114.4, -8.6]], // Bali and the Lesser Sundas
+  [[109, 1.5], [109.6, 2], [111.3, 2.6], [113, 3.2], [115.5, 5.3], [117.2, 6.9], [119.2, 5.3], [118.2, 4.4], [117.6, 3.5], [118, 1], [117, -1], [116.5, -3.6], [114.5, -4], [111.8, -3.3], [110.2, -2.9], [110, -1], [109, 0]], // Borneo
+  [[119.4, -5.5], [120.4, -5.5], [120.3, -3], [121.5, -4.6], [122.8, -4.8], [121.3, -1.5], [123.3, -0.9], [121, 0.6], [124.5, 1], [125, 1.5], [120, 1], [119.7, -0.5], [118.8, -2.6]], // Sulawesi
+  [[131, -1.3], [134, -1], [138, -1.6], [141, -2.6], [145.7, -4.5], [147.8, -6], [147.5, -8], [150, -10.5], [146, -8.5], [143.7, -8.4], [142.5, -9.3], [141, -9.1], [139, -8.1], [138.3, -8.4], [137.6, -5.3], [135.2, -4.4], [132.4, -4], [132, -2.8]], // New Guinea
+  [[113.4, -22], [114.2, -26.2], [115, -30], [115, -34], [118, -35], [121, -33.8], [124, -33], [127, -32.3], [131, -31.5], [134, -32.6], [135.8, -34.8], [137.8, -32.7], [137.5, -35], [139.5, -35.7], [140.6, -38], [144, -38.3], [146.3, -39], [148, -37.8], [150, -37.4], [151, -34], [152.5, -32], [153.6, -28.5], [153, -25.3], [150.8, -22.6], [149, -20.3], [146.3, -19], [145.4, -16], [143.5, -14], [142.5, -10.8], [141.6, -12.8], [141.5, -15.5], [140.5, -17.6], [139, -17.3], [136.7, -15.8], [135.5, -14.9], [136.8, -12.2], [133, -11.2], [131.2, -12.2], [130, -13.3], [129.5, -14.9], [127, -13.8], [125.3, -14.6], [123.6, -16.3], [122.2, -18], [121.1, -19.4], [118.8, -20.3], [116.7, -20.6], [114.6, -21.8]], // Australia
+  [[144.6, -40.7], [148.3, -40.9], [148, -43.2], [146, -43.6], [145.2, -42.2]], // Tasmania
+  [[172.7, -34.4], [174.5, -35.8], [175.9, -37.3], [178.5, -37.7], [177.9, -39.2], [176.9, -39.7], [175.3, -41.6], [174.6, -41.3], [175.2, -40], [173.8, -39.2], [174.6, -38], [174.4, -36.7]], // New Zealand
+  [[172.7, -40.5], [174.3, -41.7], [173.2, -43], [171.2, -44.5], [170.6, -45.9], [169.2, -46.7], [166.5, -46.1], [166.8, -45.2], [168.4, -44], [170.8, -42.7], [172.1, -41.4]],
+  [[-180, -77], [-160, -77], [-150, -76], [-140, -75], [-120, -74], [-100, -73], [-80, -73], [-75, -70], [-68, -67], [-62, -64.5], [-57, -63.3], [-58, -64.5], [-62, -66.5], [-65, -69], [-62, -72], [-60, -75], [-40, -78], [-20, -74], [0, -70], [20, -70], [40, -69], [60, -67], [80, -67], [100, -66], [120, -66.5], [140, -66.5], [160, -70], [170, -72], [180, -75], [180, -90], [-180, -90]], // Antarctica
+];
+const WATER = [[[47, 44.5], [49, 46.5], [53, 47], [53.5, 45], [51, 44.5], [52.5, 41.5], [54, 40.5], [53.8, 37.3], [51, 36.7], [49, 37.6], [49.5, 40.2], [47.5, 42.5]]]; // Caspian
+// The land as one path of dots on a staggered grid (round caps on zero-length strokes), built once:
+// each row of dots is filled between the crossings of that latitude with the coastlines (scanline).
+let wmDotPath = '';
+function wmDots() {
+  if (wmDotPath) return wmDotPath;
+  const spans = (A, lat) => { const out = [];
+    for (const P of A) { const xs = [];
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > lat) !== (yj > lat)) xs.push((xj - xi) * (lat - yi) / (yj - yi) + xi); }
+      xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) out.push([xs[k], xs[k + 1]]); }
+    return out; };
+  const inS = (S, x) => S.some(([a, b]) => x > a && x < b);
+  const st = 6, out = [];
+  for (let r = 0, y = 2.5; y < WM.H; r++, y += st * 0.87) {
+    const lat = WM.N - y / WM.H * (WM.N - WM.S), land = spans(WORLD, lat), water = spans(WATER, lat);
+    if (!land.length) continue;
+    for (let x = r % 2 ? st : st / 2; x < WM.W; x += st) { const lon = x / WM.W * 360 - 180; if (inS(land, lon) && !inS(water, lon)) out.push(`M${x} ${y.toFixed(1)}h0`); }
+  }
+  return (wmDotPath = out.join(''));
+}
+// Pins of one lap (40 stages from s0): their true spots, nudged apart so none overlap at this zoom
+// (gap in map units); a pin that had to move keeps a short leader line to its true spot.
+let wmPinCache = null;
+function wmPins(s0, gap) {
+  const key = s0 + ':' + gap.toFixed(2);
+  if (wmPinCache && wmPinCache.key === key) return wmPinCache.P;
+  const P = [];
+  for (let i = 0; i < MAIN_STAGES; i++) {
+    const [la, lo] = LAND_GEO[landOf(s0 + i).R.key] || [0, 0];
+    P.push({ s: s0 + i, ax: wmX(lo), ay: wmY(la), x: wmX(lo), y: wmY(la) });
+  }
+  for (let it = 0; it < 160; it++) {
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      const a = P[i], b = P[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= gap) continue;
+      if (d < 0.01) { dx = 0.8; dy = 0.6; d = 1; }
+      const m = (gap - d) / 2 / d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m;
+    }
+    for (const p of P) { p.x = clamp(p.x + (p.ax - p.x) * 0.05, 6, WM.W - 6); p.y = clamp(p.y + (p.ay - p.y) * 0.05, 6, WM.H - 6); }
+  }
+  wmPinCache = { key, P };
+  return P;
+}
+const stageOpen = s => s * LEVELS_PER_STAGE <= SAVE.unlocked;
+const stageDone = s => (s + 1) * LEVELS_PER_STAGE <= SAVE.unlocked;
+const stageCol = s => zoneOf(s).pals[0][0];
+// how far ahead the map lets you look: the whole campaign, and past it two stages beyond where you are
+const lastMapStage = () => Math.max(MAIN_STAGES - 1, Math.floor(SAVE.unlocked / LEVELS_PER_STAGE) + 2);
+let wmShown = null; // { s0, k, P } of the map on screen, for taps
+function renderWorld(sel, smooth) {
+  const box = $('mapWorld'), inner = $('mapInner');
+  const h = box.clientHeight || 300, k = h / WM.H, s0 = Math.floor(sel / MAIN_STAGES) * MAIN_STAGES;
+  const P = wmPins(s0, 17 * scale / k), px = v => (v / WM.W * 100).toFixed(3) + '%', py = v => (v / WM.H * 100).toFixed(3) + '%';
+  const sw = w => (w * scale).toFixed(2); // stroke widths in CSS px (they don't scale with the map)
+  let routes = '', leads = '', pins = '';
+  // a leg bows north like a flight path; a leg across more than half the world goes round the back
+  const arc = (a, b) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(b.x - a.x, b.y - a.y);
+    return `M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${mx.toFixed(1)} ${(my - Math.min(d * 0.22, 46)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`; };
+  for (let i = 0; i + 1 < P.length; i++) {
+    // flown legs stay faint except the one into the chosen stage; the next leg to fly is a moving dashed line
+    const a = P[i], b = P[i + 1], s = b.s, cls = stageOpen(s) ? (s === sel || (sel === a.s && !stageOpen(sel + 1)) ? 'fl hi' : 'fl') : stageOpen(a.s) ? 'nx' : 'fu';
+    let d;
+    if (Math.abs(b.x - a.x) <= WM.W / 2) d = arc(a, b);
+    else { const sh = b.x > a.x ? -WM.W : WM.W; d = arc(a, { x: b.x + sh, y: b.y }) + arc({ x: a.x - sh, y: a.y }, b); }
+    routes += `<path class="${cls}" d="${d}" style="--pc:${stageCol(s)}" stroke-width="${sw(cls === 'fl hi' ? 1.8 : 1.2)}"/>`;
+  }
+  for (const p of P) {
+    if (Math.hypot(p.x - p.ax, p.y - p.ay) > 2.5 / k * scale) leads += `<path d="M${p.ax.toFixed(1)} ${p.ay.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}"/><circle cx="${p.ax.toFixed(1)}" cy="${p.ay.toFixed(1)}" r="${(1.3 * scale / k).toFixed(2)}"/>`;
+    const st = stageDone(p.s) ? 'done' : stageOpen(p.s) ? 'cur' : 'lock';
+    pins += `<i class="wpin ${st}${p.s === sel ? ' sel' : ''}" style="left:${px(p.x)};top:${py(p.y)};--pc:${stageCol(p.s)}"></i>`;
+  }
+  const cp = P[sel - s0], R = landOf(sel).R, right = cp.x < WM.W * 0.8;
+  const call = `<div class="wcall${right ? '' : ' left'}" style="left:${px(cp.x)};top:${py(cp.y)};--pc:${stageCol(sel)}"><b>${R.place}</b><small>STAGE ${sel + 1}${stageOpen(sel) && !stageDone(sel) ? ' · NOW' : ''}</small></div>`;
+  // the land and grid only change with the zoom; the routes, pins and label are redrawn on every pick
+  inner.style.width = (WM.W * k).toFixed(1) + 'px';
+  box.style.setProperty('--wa', stageCol(sel));
+  if (inner.dataset.k !== k.toFixed(3)) {
+    inner.dataset.k = k.toFixed(3);
+    inner.innerHTML = `<svg class="wbase" viewBox="0 0 ${WM.W} ${WM.H}" preserveAspectRatio="none" aria-hidden="true">`
+      + `<g class="wgrat">${[60, 30, 0, -30, -60].map(la => `<path d="M0 ${wmY(la).toFixed(1)}H${WM.W}"/>`).join('')}${[-120, -60, 0, 60, 120].map(lo => `<path d="M${wmX(lo)} 0V${WM.H}"/>`).join('')}</g>`
+      + `<path class="wland" d="${wmDots()}"/></svg><div class="wdyn"></div>`;
+  }
+  inner.lastChild.innerHTML = `<svg viewBox="0 0 ${WM.W} ${WM.H}" preserveAspectRatio="none" aria-hidden="true"><g class="wroute">${routes}</g><g class="wlead" stroke-width="${sw(0.8)}">${leads}</g></svg>${pins}${call}`;
+  wmShown = { s0, P, h };
+  const cx = cp.x * k - box.clientWidth / 2;
+  if (smooth && box.scrollTo) box.scrollTo({ left: cx, behavior: 'smooth' }); else box.scrollLeft = cx;
+}
+// a tap picks the nearest pin within reach
+function mapTap(e) {
+  if (!wmShown) return;
+  const r = $('mapInner').getBoundingClientRect(), k = r.width / WM.W, x = e.clientX - r.left, y = e.clientY - r.top;
+  let best = null, bd = 30 * scale;
+  for (const p of wmShown.P) { const d = Math.hypot(p.x * k - x, p.y * k - y); if (d < bd) { bd = d; best = p; } }
+  if (best) pickStage(best.s);
+}
+// Choosing a stage selects its most useful level: where you are, else the first one short of 3 stars.
+function pickStage(s) {
+  s = Math.max(0, s);
+  const g0 = s * LEVELS_PER_STAGE;
+  let g = g0;
+  if (SAVE.unlocked >= g0 && SAVE.unlocked < g0 + LEVELS_PER_STAGE) g = SAVE.unlocked;
+  else if (stageDone(s)) { g = g0 + LEVELS_PER_STAGE - 1; for (let l = 0; l < LEVELS_PER_STAGE; l++) if ((SAVE.stars[g0 + l] || 0) < 3) { g = g0 + l; break; } }
+  if (s > lastMapStage() || Math.floor(mapSel / LEVELS_PER_STAGE) === s) return;
+  mapSel = g; sfx.pick(); renderMap(true);
+}
+// The postcard: a wide crop of the place's scene (around its landmark), name, rule, stars and the 5 levels.
+// The crop is drawn to a canvas that is shown at once; a JPEG of it is made off the main thread
+// (toBlob) and kept, so a stage seen before costs nothing and the canvases don't pile up in memory.
+const cardCache = {}, CARD_BAND = 172; // field units of the scene shown (the card picture is 372x148)
+// Where the postcard looks: the band with the most of the place's neon lines (its landmark, skyline,
+// hills, and above all its landmark), counting the part under the title less. A recipe can set cardY (0..1).
+function cardFocus(Ld) {
+  const R = Ld.R;
+  if (R.cardY != null) return R.cardY * H;
+  const q = 4, c = document.createElement('canvas'); c.width = Math.round(W / q); c.height = Math.round(H / q);
+  const rows = new Float32Array(c.height), g = c.getContext('2d');
+  const add = (paint, wt) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.scale(1 / q, 1 / q); paint(g);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) { let e = 0; for (let i = y * c.width * 4, n = i + c.width * 4; i < n; i += 4) e += (d[i] + d[i + 1] + d[i + 2]) * d[i + 3]; rows[y] += e * wt; } };
+  add(g => neonStatic(g, R, Ld.pal), 1);
+  const marks = (R.extras || []).filter(e => e.k === 'mark'); // the landmark counts most: it is the postcard
+  if (marks.length) add(g => { for (const e of marks) extraPaint(g, e, Ld.pal); }, 5);
+  const V = Math.round(CARD_BAND / q); let best = -1, by = 0;
+  for (let y = Math.round(TOP / q); y + V <= c.height; y++) { let e = 0; for (let k = 0; k < V; k++) e += rows[y + k] * (k < V * 0.66 ? 1 : 0.45); if (e > best) { best = e; by = y; } }
+  return (by + V / 2) * q;
+}
+function landCard(s, fy) { // fy: a test override of the focus (0..1), not cached
+  const Ld = landOf(s), R = Ld.R;
+  if (fy == null && cardCache[Ld.key]) return cardCache[Ld.key];
+  const f = clamp(scale * dpr, 1.5, 2.5), bh = CARD_BAND, y0 = clamp((fy != null ? fy * H : cardFocus(Ld)) - bh / 2, 0, H - bh);
+  const c = document.createElement('canvas'); c.width = Math.round(W * f); c.height = Math.round(bh * f);
+  const g = c.getContext('2d'); g.fillStyle = '#04050a'; g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(f, 0, 0, f, 0, -y0 * f);
+  sceneSky(g, R, Ld.pal, Ld.Z); sceneHero(g, R, Ld.pal, Ld.Z, 0, 0); sceneShapes(g, R, Ld.pal); sceneFront(g, R, Ld.pal, Ld.Z, 0, 0);
+  const edge = document.createElement('canvas'); edge.width = c.width; edge.height = c.height;
+  const eg = edge.getContext('2d'); eg.setTransform(f, 0, 0, f, 0, -y0 * f); neonStatic(eg, R, Ld.pal);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(edge, 0, 0);
+  if (fy != null) return c;
+  cardCache[Ld.key] = c;
+  if (c.toBlob && window.URL) c.toBlob(b => { if (b) cardCache[Ld.key] = URL.createObjectURL(b); }, 'image/jpeg', 0.86);
+  return c;
+}
+function cardPic(s) {
+  const pic = landCard(s);
+  if (typeof pic !== 'string') return pic;
+  const im = new Image(); im.alt = ''; im.src = pic; return im;
+}
+const LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function renderCard(s) {
+  const Ld = landOf(s), R = Ld.R, Z = Ld.Z, G = GIMMICKS[s % GIMMICKS.length], open = stageOpen(s), card = $('mapCard');
+  let got = 0;
+  for (let l = 0; l < LEVELS_PER_STAGE; l++) got += SAVE.stars[s * LEVELS_PER_STAGE + l] || 0;
+  card.className = 'pcard' + (open ? '' : ' locked');
+  card.style.cssText = `--wa:${Z.pals[0][0]};--wb:${Z.pals[0][1]}`;
+  let nodes = '';
+  for (let l = 0; l < LEVELS_PER_STAGE; l++) {
+    const lv = levelInfo(s * LEVELS_PER_STAGE + l), lock = lv.g > SAVE.unlocked, stars = SAVE.stars[lv.g] || 0;
+    nodes += (l ? '<i class="ln"></i>' : '') + `<button type="button" class="lvn${lock ? ' lock' : ''}${lv.g === SAVE.unlocked && !lock ? ' cur' : ''}${lv.g === mapSel ? ' sel' : ''}${lv.stageBoss ? ' boss' : ''}" data-g="${lv.g}">`
+      + `<span class="dot">${lock ? LOCK_SVG : lv.id}</span><span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span></button>`;
+  }
+  card.innerHTML = `<div class="pimg"><span class="stamp">STAGE ${s + 1}</span><span class="cty">${R.place}</span>`
+    + `<button type="button" class="pnav prev" aria-label="${L('이전 스테이지', 'Previous stage')}"${s > 0 ? '' : ' disabled'}>‹</button><button type="button" class="pnav next" aria-label="${L('다음 스테이지', 'Next stage')}"${s < lastMapStage() ? '' : ' disabled'}>›</button>`
+    + `${open ? '' : `<span class="plock">${LOCK_SVG}</span>`}</div>`
+    + `<div class="ptxt"><b>${Ld.name}</b><small><em>${Z.title}</em> · ${G.text}</small><span class="pst">★ ${got}/${LEVELS_PER_STAGE * 3}</span></div>`
+    + `<div class="plv">${nodes}</div>`;
+  card.querySelector('.pimg').prepend(cardPic(s));
+  card.querySelector('.prev').onclick = () => pickStage(s - 1);
+  card.querySelector('.next').onclick = () => pickStage(s + 1);
+  for (const b of card.querySelectorAll('.lvn')) b.onclick = () => { mapSel = +b.dataset.g; sfx.pick(); renderMap(); };
+}
+function renderMap(smooth) {
+  $('mapInfo').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  renderStarStrip();
+  const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
+  applyTheme(lv.land);
+  const turns = lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns;
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
+    + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
+  $('mapPlay').disabled = lock;
+  $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
+  renderCard(lv.s); // the card and the text first: the map takes the height they leave
+  renderWorld(lv.s, smooth);
+}
+// The map follows its box: a late font, a rotation or a resize changes the height it gets.
+if (window.ResizeObserver) new ResizeObserver(() => { const b = $('mapWorld'); if (!$('map').hidden && wmShown && b.clientHeight !== wmShown.h) renderWorld(levelInfo(mapSel).s); }).observe($('mapWorld'));
+// a new zoom after a resize or rotation (after the stage has been refitted)
+addEventListener('resize', () => requestAnimationFrame(() => { if (!$('map').hidden) renderMap(); }));
 
 // ---- 80-render.js ----
 // Canvas drawing. Everything is drawn in logical units (420x780) and styled by the active theme TH.
@@ -4182,6 +4961,7 @@ $('titleMap').onclick = () => openMap(titleEl);
 $('overMap').onclick = () => openMap(overEl);
 $('mapClose').onclick = closeMap;
 $('mapPlay').onclick = () => startLevel(mapSel);
+$('mapInner').onclick = mapTap;
 $('titleRank').onclick = () => openRank(titleEl);
 $('overRank').onclick = () => openRank(overEl);
 $('rankClose').onclick = closeRank;
@@ -4242,6 +5022,7 @@ window.__bm = {
     const L = landOf(s); g.fillStyle = '#04050a'; g.fillRect(0, 0, W, H); neonStatic(g, L.R, L.pal); neonAnim(g, L.R, L.pal, now, 1);
     return c.toDataURL('image/jpeg', 0.85);
   },
+  cardPic(s, fy) { const c = landCard(s, fy); return typeof c === 'string' ? c : c.toDataURL('image/jpeg', 0.85); }, // map postcard image, for galleries
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
 };

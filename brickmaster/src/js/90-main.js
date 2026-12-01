@@ -95,6 +95,7 @@ $('titleMap').onclick = () => openMap(titleEl);
 $('overMap').onclick = () => openMap(overEl);
 $('mapClose').onclick = closeMap;
 $('mapPlay').onclick = () => startLevel(mapSel);
+$('mapInner').onclick = mapTap;
 $('titleRank').onclick = () => openRank(titleEl);
 $('overRank').onclick = () => openRank(overEl);
 $('rankClose').onclick = closeRank;
@@ -155,6 +156,7 @@ window.__bm = {
     const L = landOf(s); g.fillStyle = '#04050a'; g.fillRect(0, 0, W, H); neonStatic(g, L.R, L.pal); neonAnim(g, L.R, L.pal, now, 1);
     return c.toDataURL('image/jpeg', 0.85);
   },
+  cardPic(s, fy) { const c = landCard(s, fy); return typeof c === 'string' ? c : c.toDataURL('image/jpeg', 0.85); }, // map postcard image, for galleries
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
 };
