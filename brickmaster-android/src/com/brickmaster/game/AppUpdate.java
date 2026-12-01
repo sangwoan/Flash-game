@@ -27,11 +27,16 @@ import java.util.Locale;
  *
  * build.sh writes version.json next to brickmaster.apk: versionCode, versionName, size, sha256 and
  * an optional note. On launch the app reads it; when it names a newer versionCode, the APK is
- * downloaded into the cache and checked (size, SHA-256, package name, version code). MainActivity
- * then offers the update on the game's home screen, and install() hands it to PackageInstaller.
- * Android asks the user to confirm (the first time it also asks to allow installs from this app);
- * on Android 12+ it may install a self-update without asking. The new version replaces the app, so
- * the app closes; data and save stay, because the signature is the same.
+ * downloaded into the cache and checked (size, SHA-256, package name, version code), and
+ * install() hands it to PackageInstaller.
+ *
+ * Android 12+ installs an app's update of itself without asking when the app is allowed to install
+ * apps ("Allow from this source"), declares UPDATE_PACKAGES_WITHOUT_USER_ACTION and the new APK
+ * targets a recent enough SDK (34+ on Android 16, 35+ on Android 17). MainActivity does that when
+ * the user leaves the app from the game's home screen. Otherwise Android shows its confirmation:
+ * in front, Done opens it; after a background attempt, Done drops the session and remembers the
+ * version, so the home screen asks next time. The new version replaces the app, so the app closes;
+ * data and save stay, because the signature is the same.
  */
 public final class AppUpdate {
     static final String BASE = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster-android/";
@@ -84,8 +89,14 @@ public final class AppUpdate {
         }
     }
 
+    /** Whether install() is expected to go through without a confirmation. */
+    static boolean canInstallSilently(Context c, long code) {
+        return Build.VERSION.SDK_INT >= 31 && c.getPackageManager().canRequestPackageInstalls()
+                && c.getSharedPreferences("brickmaster", Context.MODE_PRIVATE).getLong("confirmFor", -1) != code;
+    }
+
     /** Background thread only. Starts the install; the outcome arrives at Done. */
-    static void install(Context c, File apk) throws Exception {
+    static void install(Context c, File apk, long code) throws Exception {
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(c.getPackageName());
@@ -106,7 +117,7 @@ public final class AppUpdate {
                 in.close();
                 out.close();
             }
-            Intent done = new Intent(c, Done.class); // explicit and not exported: only this app reaches it
+            Intent done = new Intent(c, Done.class).putExtra("code", code); // explicit, not exported: only this app reaches it
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             session.commit(PendingIntent.getBroadcast(c, id, done, flags).getIntentSender());
             committed = true;
@@ -125,7 +136,19 @@ public final class AppUpdate {
         @Override
         public void onReceive(Context c, Intent i) {
             int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            long code = i.getLongExtra("code", -1);
             boolean ko = "ko".equals(Locale.getDefault().getLanguage());
+            if (status == PackageInstaller.STATUS_SUCCESS) return; // this process ends as the new version takes over
+            if (!MainActivity.foreground) {
+                // a silent attempt from the background that Android will not finish on its own: drop it,
+                // and let the home screen ask next time (MainActivity.offerAppUpdate)
+                c.getSharedPreferences("brickmaster", Context.MODE_PRIVATE).edit().putLong("confirmFor", code).apply();
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) try {
+                    c.getPackageManager().getPackageInstaller().abandonSession(i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1));
+                } catch (Exception ignored) {
+                }
+                return;
+            }
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm == null) return;
@@ -135,7 +158,7 @@ public final class AppUpdate {
                 } catch (Exception e) {
                     Toast.makeText(c, ko ? "업데이트 창을 열지 못했어요" : "Could not open the update screen", Toast.LENGTH_LONG).show();
                 }
-            } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
                 String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toast.makeText(c, (ko ? "업데이트 실패" : "Update failed") + (msg != null && msg.length() > 0 ? ": " + msg : ""), Toast.LENGTH_LONG).show();
             }

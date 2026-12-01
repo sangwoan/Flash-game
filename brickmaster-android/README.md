@@ -30,11 +30,20 @@ installing a new APK once.
 The launcher icon and this code live in the APK, which the game update above cannot change. So
 `build.sh` also writes `version.json` (versionCode, versionName, size, SHA-256, a one-line note in
 Korean and English from `NOTE_KO` / `NOTE_EN`). Each launch the app reads it from the same branch;
-if it names a newer versionCode, the app downloads `brickmaster.apk`, checks size, SHA-256, package
-name and version code, and, when the game is on its home screen, asks whether to update. The
-install goes through PackageInstaller: Android shows its confirmation (the first time it also asks
-to allow installs from this app; on Android 12+ it may skip the confirmation for a self-update).
-The app closes as the new version replaces it; the save stays because the signature is the same.
+if it names a newer versionCode, the app downloads `brickmaster.apk` and checks size, SHA-256,
+package name and version code (`AppUpdate.java`). Then:
+
+- Android 12+, with installs from this app allowed ("Allow from this source"): the update is
+  installed without asking when the user leaves the app from the game's home screen (never in the
+  middle of a run). Android allows this for an app updating itself that declares
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and targets a recent SDK (34+ on Android 16, 35+ on 17;
+  this app targets 35). Next time the app opens, it is the new version.
+- The app asks once, on the home screen, to turn that permission on (again after a week if declined).
+- Otherwise (older Android, permission off, or Android asked for a confirmation last time) the home
+  screen offers the update and Android shows its confirmation.
+
+The save stays because the signature is the same. A late game download (after the 3.5 s start) that
+lands within 30 s is swapped in on the home screen. Settings in the game show the game and app versions.
 
 To ship an app update: raise `VERSION_CODE`, build, and commit `brickmaster.apk` together with
 `version.json`. Apps from before v3.5 (versionCode 4) do not have this and need one manual install.
@@ -70,7 +79,7 @@ still opens offline. It needs a web host. With GitHub Pages:
 
 | Path | What |
 |---|---|
-| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet, vibration, installing its own updates |
+| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet, vibration, installing its own updates (target SDK 35, set in `build.sh`) |
 | `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode, camera cutout insets (`__BM_SAFE`), app update prompt |
 | `src/com/brickmaster/game/AppUpdate.java` | app (APK) update: read `version.json`, download and verify, install through PackageInstaller |
 | `res/` | launcher icons (adaptive, round, themed monochrome), splash logo, theme |

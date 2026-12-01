@@ -289,6 +289,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .skin.on{border-color:var(--gold)}
 .skin:disabled{opacity:.4;cursor:default}
 #settings{justify-content:flex-start;padding-top:calc(var(--s)*40px)}
+#verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
@@ -400,6 +401,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
+    <p id="verLine" class="note"></p>
   </div>
 
   <div id="confirm" class="ov" hidden>

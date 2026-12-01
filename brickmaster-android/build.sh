@@ -3,6 +3,8 @@
 #   aapt2 (resources + manifest) -> javac -> d8 (dex) -> zipalign -> apksigner.
 # Usage: KEYSTORE=path/to/brickmaster.p12 KS_PASS=... ./build.sh
 # The signing key must stay the same for every later build, or phones refuse the update.
+# Target SDK 35: Android 17 installs an app's own update silently only if it targets 35 or higher
+# (34 on Android 16); see AppUpdate.java.
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-/opt/android-sdk}
@@ -15,7 +17,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/assets"
 cp ../brickmaster/index.html "$OUT/assets/game.html"   # offline copy; the app fetches newer builds itself
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/app.unsigned.apk" -I "$JAR" --manifest AndroidManifest.xml --java "$OUT/gen" -A "$OUT/assets" \
-  --min-sdk-version 24 --target-sdk-version 34 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$OUT/res.zip"
+  --min-sdk-version 24 --target-sdk-version 35 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$OUT/res.zip"
 javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" $(find src "$OUT/gen" -name '*.java') 2>&1 | grep -v "^warning: \[options\]" || true
 "$BT/d8" --release --min-api 24 --lib "$JAR" --output "$OUT" $(find "$OUT/classes" -name '*.class')
 (cd "$OUT" && zip -q app.unsigned.apk classes.dex)

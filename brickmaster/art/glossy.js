@@ -2,6 +2,9 @@
 // icon reads at launcher size. Board 1024. The foreground stays inside a circle of radius 460 around
 // the centre, so no launcher mask cuts it; backgrounds take `ext` to paint past the board for the
 // Android adaptive background layer, whose visible part is only the middle two thirds.
+//   arcade  (v3.6 icon) smash in the game's own look: neon bricks (dark glass, lit edge), white
+//           glowing balls, the break afterimage and sparks, and the NEON DAWN backdrop (slit sun,
+//           ridges, grid floor). No numbers.
 //   smash   (v3.5 icon) a stream of balls breaks into a wall of numbered bricks
 //   crack3d one big numbered brick splits as the ball punches through
 //   aim     the game in one frame: launcher ball, dotted aim line, numbered wall
@@ -33,6 +36,13 @@ const defs = () => `<defs>
   <radialGradient id="vig" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="727"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
   <linearGradient id="gridFade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
   <mask id="gridMask" maskUnits="userSpaceOnUse" x="-400" y="-400" width="1824" height="1824"><rect x="-400" y="-400" width="1824" height="1824" fill="url(#gridFade)"/></mask>
+  <linearGradient id="nHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="dawnSky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="700"><stop offset="0" stop-color="#04050a"/><stop offset=".55" stop-color="#0d0a24"/><stop offset=".85" stop-color="#2a0f3f"/><stop offset="1" stop-color="#4a1050"/></linearGradient>
+  <linearGradient id="sunG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".45" stop-color="#ff9893"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient>
+  <radialGradient id="sunHalo"><stop offset="0" stop-color="#ff2bd6" stop-opacity=".55"/><stop offset=".5" stop-color="#ff2bd6" stop-opacity=".18"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ballGlow"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".3" stop-color="#9ff6ff" stop-opacity=".6"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="hitGlow"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#ffd0f4" stop-opacity=".8"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ridgeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140d2c"/><stop offset="1" stop-color="#05060c"/></linearGradient>
 </defs>`;
 
 // The whole board plus ext on every side, drawn at size px.
@@ -109,7 +119,84 @@ function smashLayout() {
     bricks: [[X(0), y1, 'violet', 24], [X(1), y1, 'orange', 37], [X(2), y1, 'gold', 52], [X(0), y2, 'cyan', 8], [X(2), y2, 'blue', 15]] };
 }
 
+// ---------- the game's own look (v3.6) ----------
+const RAMP = { cyan: '#00e5ff', blue: '#3d7bff', violet: '#9b4dff', magenta: '#ff2bd6', orange: '#ff6a3d', gold: '#ffd000' }; // NEON_RAMP
+// A neon brick as the game draws it (brickBody 'neonx'): dark glass core tinted by its colour, a soft
+// highlight on top, a wide faint bloom and a crisp lit edge; thicker here so it holds at icon size.
+function neonBrick(x, y, w, h, col, o = {}) {
+  const r = o.r ?? 22, c = RAMP[col] || col, id = 'n' + (++uid);
+  return `<g opacity="${o.op ?? 1}">
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" opacity=".22" filter="url(#b24)"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="${c}" stroke-width="30" opacity=".35" filter="url(#b10)"/>
+  <clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
+  <g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#070912" opacity=".9"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity=".16"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#nHi)"/></g>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="${c}" stroke-width="11"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="#ffffff" stroke-width="3.5" opacity=".6"/>
+</g>`;
+}
+// The game's ball: a white core in a cyan glow, with a fading trail of glow behind it.
+function neonBall(x, y, r, ux, uy) {
+  const id = 'q' + (++uid), len = r * 4.2, tx = x - ux * len, ty = y - uy * len, px = -uy, py = ux;
+  return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x}" y1="${y}" x2="${tx}" y2="${ty}"><stop offset="0" stop-color="#9ff6ff" stop-opacity=".7"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></linearGradient>
+  <path d="M${x + px * r} ${y + py * r} L${tx} ${ty} L${x - px * r} ${y - py * r} Z" fill="url(#${id})" filter="url(#b4)"/>
+  <circle cx="${x}" cy="${y}" r="${r * 2.6}" fill="url(#ballGlow)"/>
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff"/>`;
+}
+// NEON DAWN, the first zone: dark sky, slit sun with its halo, two ridges with lit edges, grid floor.
+function dawn(ext) {
+  const H0 = 712, sun = [512, 648, 196];
+  let slits = '';
+  for (let i = 0; i < 8; i++) { const t = (i + 0.5) / 8, yy = sun[1] + sun[2] * (-0.62 + t * 1.25), th = 3 + t * sun[2] * 0.12; /* the game's slits: thin up top, wider lower down */ slits += `<rect x="${sun[0] - sun[2] - 4}" y="${(yy - th / 2).toFixed(1)}" width="${2 * sun[2] + 8}" height="${th.toFixed(1)}" fill="#000"/>`; }
+  const ridge = (pts, edge, op) => { const d = 'M' + (-ext - 10) + ' ' + pts[0][1] + ' ' + pts.map(p => `L${p[0]} ${p[1]}`).join(' ') + ` L${1034 + ext} ${pts[pts.length - 1][1]}`; return `<path d="${d} L${1034 + ext} ${1100 + ext} L${-ext - 10} ${1100 + ext} Z" fill="url(#ridgeFill)"/><path d="${d}" fill="none" stroke="${edge}" stroke-width="6" opacity="${op}" stroke-linejoin="round" filter="url(#b4)"/><path d="${d}" fill="none" stroke="${edge}" stroke-width="2.5" opacity="${Math.min(1, op + 0.25)}" stroke-linejoin="round"/>`; };
+  let stars = '';
+  rs = 77;
+  for (let i = 0; i < 26; i++) { const x = -ext + rnd() * (1024 + 2 * ext), y = -ext + rnd() * (520 + ext); stars += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.5 + rnd() * 2.5).toFixed(1)}" fill="#ffffff" opacity="${(0.25 + rnd() * 0.5).toFixed(2)}"/>`; }
+  return plate(ext, '#04050a') + `<rect x="${-ext}" y="${-ext}" width="${1024 + 2 * ext}" height="${H0 + ext}" fill="url(#dawnSky)"/>` + stars
+    + `<path d="M150 120 L330 194" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".45"/>`
+    + `<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2] * 2.4}" fill="url(#sunHalo)"/>`
+    + `<mask id="slit" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>${slits}</mask>`
+    + `<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="url(#sunG)" mask="url(#slit)" opacity=".92"/>`
+    + ridge([[-ext - 10, 640], [90, 612], [210, 650], [330, 590], [470, 660], [600, 618], [730, 668], [860, 600], [1034 + ext, 640]], '#9b4dff', 0.55)
+    + ridge([[-ext - 10, 700], [120, 672], [260, 706], [400, 684], [540, 712], [700, 678], [850, 708], [1034 + ext, 684]], '#00e5ff', 0.7)
+    + grid(H0 + 6, '#ff2bd6', 0.55, ext) + plate(ext, 'url(#vig)');
+}
+function arcadeLayout() {
+  const w = 228, h = 116, g = 18, x0 = 512 - (3 * w + 2 * g) / 2, y1 = 226, y2 = y1 + h + g, X = i => x0 + i * (w + g);
+  const lead = [500, y2 + h + 52], u = [0.45, -0.893], gap = 120;
+  const balls = [3, 2, 1, 0].map(i => [lead[0] - u[0] * gap * i, lead[1] - u[1] * gap * i, 40 - i * 2]);
+  return { w, h, X, y1, y2, u, balls, slot: [X(1) + w / 2, y2 + h / 2],
+    bricks: [[X(0), y1, 'violet'], [X(1), y1, 'orange'], [X(2), y1, 'gold'], [X(0), y2, 'cyan'], [X(2), y2, 'blue']] };
+}
+
 const CONCEPTS = {
+  arcade: {
+    bg: (ext = 0) => dawn(ext),
+    fg() {
+      const L = arcadeLayout(), { w, h, X, y2, slot, u } = L;
+      // the break, as in the game: a brick-shaped afterimage growing out of the slot, thin sparks in
+      // the brick's colour, a small white flash where the ball hit
+      let sparks = '';
+      rs = 41;
+      for (let i = 0; i < 11; i++) { // short sparks that stay in the empty slot and fall below it
+        const a = (i / 11) * Math.PI * 2 + (rnd() - 0.5) * 0.4, down = Math.sin(a) > 0.2, r0 = 34 + rnd() * 16, r1 = r0 + (down ? 60 : 34) + rnd() * 26;
+        const col = i % 3 === 0 ? '#ffffff' : '#ff2bd6', ky = down ? 1.15 : 0.55;
+        sparks += `<path d="M${(slot[0] + Math.cos(a) * r0 * 1.5).toFixed(1)} ${(slot[1] + 8 + Math.sin(a) * r0 * ky).toFixed(1)} L${(slot[0] + Math.cos(a) * r1 * 1.5).toFixed(1)} ${(slot[1] + 8 + Math.sin(a) * r1 * ky).toFixed(1)}" stroke="${col}" stroke-width="7" stroke-linecap="round"/>`;
+      }
+      const after = (k, op, sw) => `<rect x="${slot[0] - w * k / 2}" y="${slot[1] - h * k / 2}" width="${w * k}" height="${h * k}" rx="${22 * k}" fill="none" stroke="#ff2bd6" stroke-width="${sw}" opacity="${op}"/>`;
+      return L.bricks.map(([x, y, c]) => neonBrick(x, y, w, h, c)).join('')
+        + `<ellipse cx="${slot[0]}" cy="${slot[1] + 24}" rx="150" ry="104" fill="url(#hitGlow)" opacity=".9"/>`
+        + `<g filter="url(#b10)">${after(0.9, 0.9, 12)}</g>${after(0.9, 0.95, 6)}${after(1.06, 0.45, 4)}`
+        + `<g filter="url(#b4)">${sparks}</g>${sparks}`
+        + L.balls.map(([x, y, r]) => neonBall(x, y, r, u[0], u[1])).join('');
+    },
+    mono() {
+      const L = arcadeLayout(), [sx, sy] = L.slot;
+      let star = '';
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 - Math.PI / 2, r = i % 2 ? 30 : 86; star += `${i ? 'L' : 'M'}${(sx + Math.cos(a) * r).toFixed(1)} ${(sy + 20 + Math.sin(a) * r).toFixed(1)} `; }
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="22"/>`).join('')}
+        <path d="${star}Z"/>${L.balls.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
+    },
+  },
   smash: {
     bg: (ext = 0) => plate(ext, 'url(#bgA)') + grid(700, '#ff3ea5', 0.42, ext)
       + `<ellipse cx="512" cy="380" rx="420" ry="300" fill="#7a3cff" opacity=".22" filter="url(#b50)"/>` + plate(ext, 'url(#vig)'),

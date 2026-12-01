@@ -1,5 +1,6 @@
-// Brickmaster app icon. Since v3.5 it is 'smash' from glossy.js: a stream of balls breaks into a wall
-// of numbered bricks, drawn as solid glossy shapes so it reads at launcher size. The earlier neon-tube
+// Brickmaster app icon. Since v3.6 it is 'arcade' from glossy.js: a stream of balls breaks into a wall
+// of bricks, drawn the way the game draws them (neon bricks, glowing balls, the NEON DAWN backdrop).
+// v3.5 'smash' was the same scene as solid glossy shapes with numbers. The earlier neon-tube
 // signs on a dark brick wall stay below (SIGNS: v3.2 'b', v3.3 'crack', v3.4 'ricochet', and two
 // unused drafts). LOGO=<name> picks any of them; node logo.js --options writes one SVG per concept.
 // node logo.js -> writes the SVGs (full icon, adaptive foreground/background, monochrome, maskable).
@@ -140,7 +141,7 @@ const svg = (body, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" view
 
 // node logo.js            -> icons for LOGO (below)
 // node logo.js --options  -> options/<concept>.svg, one full icon per concept, to compare
-const LOGO = process.env.LOGO || 'smash'; // v3.5 'smash' (glossy), v3.4 'ricochet', v3.3 'crack', v3.2 'b'
+const LOGO = process.env.LOGO || 'arcade'; // v3.6 'arcade', v3.5 'smash', v3.4 'ricochet', v3.3 'crack', v3.2 'b'
 if (process.argv.includes('--options')) {
   fs.mkdirSync('options', { recursive: true });
   for (const [k, f] of Object.entries(SIGNS)) fs.writeFileSync(`options/${k}.svg`, svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${f()}</g>`));

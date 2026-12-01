@@ -289,6 +289,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .skin.on{border-color:var(--gold)}
 .skin:disabled{opacity:.4;cursor:default}
 #settings{justify-content:flex-start;padding-top:calc(var(--s)*40px)}
+#verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
@@ -400,6 +401,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <div id="skinList"></div>
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
+    <p id="verLine" class="note"></p>
   </div>
 
   <div id="confirm" class="ov" hidden>
@@ -450,6 +452,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 'use strict';
 // Field geometry (logical units; the canvas is scaled to the screen).
 const W = 420, H = 780, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
+const GAME_VER = '3.6'; // shown in settings, with the Android app's version when inside the app
 const FB = TOP + ROWS * RH;   // red line (688): a brick reaching it costs HP
 const LY = 716;               // launcher line
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2630,7 +2633,11 @@ function toggleOption(k) {
   if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); sfx.pick(); } else buzz(40);
   writeSave(); renderOptions();
 }
-function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+function openSettings() {
+  renderOptions(); renderSkins();
+  $('verLine').textContent = 'v' + GAME_VER + (window.__BM_APPVER ? ' · ' + L('앱', 'app') + ' v' + window.__BM_APPVER : '');
+  $('settings').hidden = false;
+}
 // Language: fixed HTML text carries its English in data-en (and data-en-aria for labels); everything
 // built in code asks L() when it is drawn, so switching re-renders what is on screen.
 function applyLangDom() {

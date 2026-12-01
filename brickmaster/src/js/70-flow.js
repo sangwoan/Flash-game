@@ -509,7 +509,11 @@ function toggleOption(k) {
   if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); sfx.pick(); } else buzz(40);
   writeSave(); renderOptions();
 }
-function openSettings() { renderOptions(); renderSkins(); $('settings').hidden = false; }
+function openSettings() {
+  renderOptions(); renderSkins();
+  $('verLine').textContent = 'v' + GAME_VER + (window.__BM_APPVER ? ' · ' + L('앱', 'app') + ' v' + window.__BM_APPVER : '');
+  $('settings').hidden = false;
+}
 // Language: fixed HTML text carries its English in data-en (and data-en-aria for labels); everything
 // built in code asks L() when it is drawn, so switching re-renders what is on screen.
 function applyLangDom() {

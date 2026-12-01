@@ -1,10 +1,10 @@
 {
- "versionCode": 4,
- "versionName": "3.5",
- "size": 669672,
- "sha256": "392fec72c6493cf293c04571223f1dfecec45c21bb4c9f0bb6c1db2f50c2f785",
+ "versionCode": 5,
+ "versionName": "3.6",
+ "size": 559080,
+ "sha256": "58bf012dfeb56e4962ba6ac1b0e889678ec5871d8981d1ed60601e482be3b2ba",
  "note": {
-  "ko": "새 아이콘(스매시)과 앱 자체 업데이트",
-  "en": "New icon (Smash) and in-app updates"
+  "ko": "게임 화면 스타일의 새 아이콘, 자동 업데이트",
+  "en": "New icon in the game's style, automatic updates"
  }
 }
