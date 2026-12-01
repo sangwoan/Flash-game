@@ -655,6 +655,7 @@ function updateFx(dt) {
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
+  for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max);
   // stage lights follow the combo: rise fast, fade slowly once the volley is over
   const tgt = S.fever ? 1 : S.phase === 'fire' ? clamp(S.combo / 22, 0, 1) : 0;
   S.energy += (tgt - S.energy) * Math.min(1, dt * (tgt > S.energy ? 4 : 0.7));

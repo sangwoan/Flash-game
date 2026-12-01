@@ -527,8 +527,10 @@ const BAL = {
   // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
   // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~150 runs to 20-5.
   // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
+  // v3.8: the empty top lane lets balls work the wall from above, which the bot turns into ~15% faster
+  // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brings it back to ~148 (1.03: ~188).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.025,
+  hpRamp: 1.0275,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -1548,7 +1550,7 @@ const nextLevelIndex = () => SAVE.unlocked;
 // Run state, the brick grid and row spawning.
 let S, uid = 0;
 const grid = new Array(COLS * ROWS).fill(null);
-let parts = [], rings = [], bolts = [], texts = [], beams = [], homers = [], pops = [], bigWords = [], flyers = [], shards = [];
+let parts = [], rings = [], bolts = [], texts = [], beams = [], homers = [], pops = [], bigWords = [], flyers = [], shards = [], mbFx = [];
 // Callouts share one lane: a new one quickly fades out whatever is showing, so words never pile up.
 function pushWord(w) { for (const o of bigWords) o.life = Math.min(o.life, 0.1); bigWords.push(w); }
 let pillars = [], blooms = [], bgFlashes = [];
@@ -1585,7 +1587,7 @@ function newRun() {
   // star reward: every run opens with one random card already at level 1
   if (starPerk(2)) { const pool = Object.keys(UPG).filter(k => cardOpen(k) && k !== 'xp'); const k = pool[Math.floor(rnd() * pool.length)]; S.lv[k]++; UPG[k].apply(); S.starCard = k; }
   S.bossTurns = rollBossTurns(); S.nextBossTurn = S.bossTurns ? S.bossTurns[0] : randIn(BAL.endlessFirst);
-  grid.fill(null); parts = []; rings = []; bolts = []; texts = []; beams = []; homers = []; pops = []; bigWords = []; flyers = []; shards = [];
+  grid.fill(null); parts = []; rings = []; bolts = []; texts = []; beams = []; homers = []; pops = []; bigWords = []; flyers = []; shards = []; mbFx = [];
   pillars = []; blooms = []; bgFlashes = [];
   for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); spawnRow(1 + i * BAL.startRowStep, false); }
   rebuildGrid();
@@ -1760,15 +1762,18 @@ function shockwave(cx, cy, rad, force) {
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
   }
 }
-// Several bricks broken within a quarter second escalate into slow motion and a camera punch.
+// Several bricks broken within a quarter second escalate into slow motion, a camera punch and a
+// callout. v3.8: light centred on where they broke, growing with the tier (multiFx), and everything
+// lasts a little longer (callout `life`, light `fx`, slow motion).
 const MULTI = [
-  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30 },
-  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.28, chroma: 0.35, hap: 60 },
-  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.45, chroma: 0.6, hap: 90 },
-  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.6, chroma: 0.9, hap: 140 },
+  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.8 },
+  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.34, chroma: 0.35, hap: 60, life: 1.7, fx: 1.0 },
+  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.55, chroma: 0.6, hap: 90, life: 1.95, fx: 1.25 },
+  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.2, fx: 1.55 },
 ];
-function countBurst() {
-  S.burstN++; S.burstT = 0.28;
+function countBurst(x, y) {
+  if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; }
+  S.burstN++; S.burstT = 0.28; S.burstSX += x; S.burstSY += y;
   const lv = MULTI.findIndex(m => m.n === S.burstN);
   if (lv < 0) return;
   const m = MULTI[lv];
@@ -1776,16 +1781,34 @@ function countBurst() {
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
   if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
-  pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, life: 1.1, max: 1.1, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
+  pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
+  multiFx(lv, S.burstSX / S.burstN, S.burstSY / S.burstN, m.fx);
+}
+// The light of a multi-break, centred on the bricks that broke. Every tier: rings and rays. SMASH
+// adds a flare across the field and a soft core; DEVASTATION a turning diamond, a glowing frame and
+// rising embers; ANNIHILATION all of it bigger, with gold glints raining from the top.
+const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
+function multiFx(lv, x, y, dur) {
+  const [c1, c2] = TIER_COL()[lv];
+  mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2 });
+  const n = [14, 28, 44, 64][lv], spd = [260, 340, 420, 520][lv];
+  for (let i = 0; i < n && parts.length < 700; i++) {
+    const a = rnd() * 6.283, v = spd * (0.35 + rnd() * 0.8);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.55 + rnd() * 0.5 + lv * 0.12, max: 1 + lv * 0.12, size: 2 + rnd() * 2, col: rnd() < 0.45 ? c1 : rnd() < 0.6 ? c2 : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 260 });
+  }
+  if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < 700; i++)
+    parts.push({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 });
+  if (lv >= 3) for (let i = 0; i < 44 && parts.length < 700; i++)
+    parts.push({ x: rnd() * W, y: TOP + rnd() * 80, vx: (rnd() - 0.5) * 24, vy: 50 + rnd() * 120, life: 1.3 + rnd() * 0.9, max: 2.2, size: 2 + rnd() * 2.5, col: rnd() < 0.7 ? TH.css.gold : '#ffffff', kind: 'glint', rot: rnd() * 6.283, vr: 3 + rnd() * 4, g: 50 });
 }
 function lineClear(br) {
   S.score += 200;
   const y = br.Y + br.Ht / 2;
   beams.push({ x: 0, y: y - 8, w: W, h: 16, life: 0.3, max: 0.3 });
   for (let x = 20; x < W; x += 40) burst(x, y, TH.accent, 3, 200);
-  texts.push(mkText(W / 2, y - 6, 'LINE CLEAR', TH.css.gold, 1.1, 14));
+  if (!bigWords.some(w => w.tier != null)) texts.push(mkText(W / 2, y - 6, 'LINE CLEAR', TH.css.gold, 1.1, 14)); // not over a multi-break callout
   addGold(3, W / 2, y); shake(5); S.camZ = Math.max(S.camZ, 0.02); sfx.laser(); buzz(40);
 }
 function perfectClear() {
@@ -1818,7 +1841,7 @@ function kill(br) {
   burst(cx, cy, br.col || brickColor(br), boss ? 50 : 5, boss ? 380 : 220);
   pops.push({ x: br.X, y: br.Y, w: br.Wd, h: br.Ht, life: 0.26, max: 0.26, col: lc });
   shockwave(cx, cy, CW * (boss ? 4 : 1.7), boss ? 14 : 5);
-  countBurst();
+  countBurst(cx, cy);
   // endless score: combo and how deep into the run you are both multiply it
   S.score += Math.round(10 * (1 + S.combo * 0.1) * (1 + S.turn / 20));
   sfx.crunch(S.burstN);
@@ -2782,6 +2805,7 @@ function updateFx(dt) {
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
+  for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max);
   // stage lights follow the combo: rise fast, fade slowly once the volley is over
   const tgt = S.fever ? 1 : S.phase === 'fire' ? clamp(S.combo / 22, 0, 1) : 0;
   S.energy += (tgt - S.energy) * Math.min(1, dt * (tgt > S.energy ? 4 : 0.7));
@@ -3206,6 +3230,12 @@ function drawParticles() {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
       ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
       ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    } else if (p.kind === 'glint') { // a four-point twinkle (ANNIHILATION's gold rain)
+      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
+      const r = s * 2.4 * (0.55 + 0.45 * Math.sin(p.rot * 2.2));
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
+      ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'dust') {
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
       ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.6, 0, Math.PI * 2); ctx.fill();
@@ -3216,13 +3246,78 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+// ---------- multi-break light (v3.8), centred on the bricks that broke; see multiFx ----------
+function drawMultiFx() {
+  if (!mbFx.length) return;
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
+  for (const f of mbFx) {
+    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y;
+    if (lv >= 1) { // soft core
+      const kc = Math.min(1, k / 0.45), rc = [0, 95, 125, 165][lv] * (0.6 + 0.4 * kc);
+      if (kc < 1) { ctx.globalAlpha = (1 - kc) * 0.42; ctx.drawImage(glow(f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    }
+    const R = [120, 175, 235, 310][lv]; // rings, one more per tier (up to three), staggered
+    for (let i = 0; i <= Math.min(lv, 2); i++) {
+      const ki = (f.t - i * 0.09) / (f.max * 0.75); if (ki <= 0 || ki >= 1) continue;
+      const r = R * (0.12 + 0.88 * (1 - Math.pow(1 - ki, 3)));
+      ctx.globalAlpha = (1 - ki) * (0.95 - i * 0.2); ctx.strokeStyle = i % 2 ? f.c2 : f.c1; ctx.lineWidth = (2 + lv) * (1 - ki) + 0.6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    const nr = [10, 16, 22, 30][lv], len = [100, 160, 220, 310][lv], kr = Math.min(1, k / 0.6); // rays
+    if (kr < 1) {
+      const rot = f.seed + (lv >= 2 ? f.t * 0.6 : 0), reach = Math.sin(Math.min(1, kr * 1.6) * Math.PI / 2);
+      for (let i = 0; i < nr; i++) {
+        const a = rot + i / nr * Math.PI * 2, v = 0.65 + 0.35 * (((i * 37) % 11) / 10), l0 = 14 + len * 0.25 * kr, l1 = l0 + len * reach * v;
+        const x0 = x + Math.cos(a) * l0, y0 = y + Math.sin(a) * l0, x1 = x + Math.cos(a) * l1, y1 = y + Math.sin(a) * l1;
+        const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, i % 3 ? f.c2 : '#ffffff'); g.addColorStop(0.35, i % 2 ? f.c1 : f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kr) * 0.8; ctx.strokeStyle = g; ctx.lineWidth = (1.4 + lv * 0.45) * (1 - kr * 0.6);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+    }
+    if (lv >= 1) { // a flare across the field, and from DEVASTATION a vertical one too
+      const kf = Math.min(1, k / 0.55);
+      if (kf < 1) {
+        const hw = W * (0.25 + 0.75 * Math.sqrt(kf)), th = (1.2 + lv * 0.9) * (1 - kf);
+        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
+        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.3; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3, hw * 2, th * 6);
+        if (lv >= 2) {
+          const hh = 160 + 140 * Math.sqrt(kf) + lv * 40; g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+          g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.globalAlpha = (1 - kf) * 0.7; ctx.fillStyle = g; ctx.fillRect(x - th / 2, y - hh, th, hh * 2);
+        }
+      }
+    }
+    if (lv >= 2) { // a turning diamond (two at ANNIHILATION)
+      const kd = Math.min(1, k / 0.8);
+      if (kd < 1) {
+        const r = (lv >= 3 ? 150 : 110) * (0.2 + 0.8 * (1 - Math.pow(1 - kd, 2)));
+        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + f.t * 1.2); ctx.globalAlpha = (1 - kd) * 0.8; ctx.strokeStyle = f.c2; ctx.lineWidth = 2 * (1 - kd) + 0.6;
+        ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
+        if (lv >= 3) { ctx.rotate(Math.PI / 4); ctx.strokeStyle = f.c1; ctx.strokeRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.2); }
+        ctx.restore();
+      }
+      const a = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75); // the screen's edges light up
+      if (a > 0.01) {
+        const top = -FOY, bot = VH - FOY, g = ctx.createLinearGradient(0, top, 0, bot);
+        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, TH.accent); g.addColorStop(1, TH.accent2); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
+        ctx.strokeStyle = g;
+        for (const [lw, al] of [[14, 0.12], [6, 0.3], [2, 0.9]]) { ctx.globalAlpha = a * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // ---------- callouts: one lane, thin type with a soft glow and hairlines that open out ----------
 const CALLOUT_Y = H * 0.4;
 function drawCallout(bw) {
   const age = bw.max - bw.life, e = 1 - Math.pow(1 - Math.min(1, age / 0.18), 3); // ease-out in
-  const out = Math.min(1, bw.life / 0.24), col = bw.col || TH.accent;
+  const tier = bw.tier ?? -1; // multi-break tier 0-3 (BREAK ... ANNIHILATION), -1 for other callouts
+  const out = Math.min(1, bw.life / 0.24), col = tier >= 0 ? TIER_COL()[tier][0] : bw.col || TH.accent;
   const size = Math.round(bw.size * 0.8), y = (S.banner ? H * 0.24 : CALLOUT_Y) - (1 - out) * 10; // above a banner
-  ctx.save(); ctx.globalAlpha = e * out; ctx.translate(W / 2, y); const sc = 1.1 - 0.1 * e; ctx.scale(sc, sc);
+  ctx.save(); ctx.globalAlpha = e * out; ctx.translate(W / 2, y); const sc = 1 + (0.1 + Math.max(0, tier) * 0.06) * (1 - e); ctx.scale(sc, sc);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = DISP(size);
   const sp = (0.34 - 0.16 * e) * size;
   if ('letterSpacing' in ctx) ctx.letterSpacing = sp + 'px';
@@ -3233,18 +3328,36 @@ function drawCallout(bw) {
     bg.addColorStop(0, 'rgba(3,4,9,0)'); bg.addColorStop(0.5, 'rgba(3,4,9,.5)'); bg.addColorStop(1, 'rgba(3,4,9,0)');
     ctx.fillStyle = bg; ctx.fillRect(-W / 2, by - bh / 2, W, bh);
   }
-  // hairlines either side
+  // hairlines either side (from DEVASTATION a second, thinner pair and a diamond at the inner ends)
   for (const d of [-1, 1]) {
     const g = ctx.createLinearGradient(d * half, 0, d * (half + L), 0);
     g.addColorStop(0, hexOf(col) + 'ee'); g.addColorStop(1, hexOf(col) + '00');
     ctx.fillStyle = g; ctx.fillRect(d > 0 ? half : -half - L, -0.75, L, 1.5);
+    if (tier >= 2) {
+      ctx.globalAlpha = e * out * 0.6; ctx.fillRect(d > 0 ? half + 6 : -half - L * 0.7 - 6, -4.5, L * 0.7, 0.8); ctx.fillRect(d > 0 ? half + 6 : -half - L * 0.7 - 6, 3.7, L * 0.7, 0.8);
+      ctx.globalAlpha = e * out; ctx.fillStyle = col; ctx.save(); ctx.translate(d * (half - 2), 0); ctx.rotate(Math.PI / 4); ctx.fillRect(-2.2, -2.2, 4.4, 4.4); ctx.restore();
+    }
   }
   const g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, col);
-  ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  if (tier >= 3 && age < 0.5) { // ANNIHILATION: the word arrives split into red and cyan
+    const k = 1 - age / 0.5; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e * out * 0.55 * k;
+    ctx.fillStyle = '#ff2b6a'; ctx.fillText(bw.s, sp / 2 - 3 * k - 1, 0); ctx.fillStyle = '#00e5ff'; ctx.fillText(bw.s, sp / 2 + 3 * k + 1, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = e * out;
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  if (tier >= 0) { // a band of light sweeps across the word once
+    const p = (age - 0.14) / (0.5 + tier * 0.08);
+    if (p > 0 && p < 1) {
+      const sx = -tw / 2 - 40 + (tw + 80) * p, sg = ctx.createLinearGradient(sx - 26, 0, sx + 26, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.95)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; ctx.fillText(bw.s, sp / 2, 0); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
   if (bw.sub) {
+    const sub = bw.n ? `${Math.max(1, Math.min(bw.n, Math.ceil(bw.n * Math.min(1, age / 0.35))))} BREAKS` : bw.sub; // the count runs up
     ctx.font = DISP(Math.max(6, Math.round(size * 0.4))); if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-    ctx.fillStyle = col; ctx.globalAlpha = e * out * 0.9; ctx.fillText(bw.sub, 1.5, size * TH.dsz * 0.72);
+    ctx.fillStyle = col; ctx.globalAlpha = e * out * 0.9; ctx.fillText(sub, 1.5, size * TH.dsz * 0.72);
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.restore();
@@ -3685,6 +3798,7 @@ function draw(now) {
     ctx.globalAlpha = 0.06 * (1 - t); ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+  drawMultiFx();
   ctx.globalAlpha = 1;
   for (const b of bolts) {
     ctx.globalAlpha = b.life / b.max;
@@ -4073,6 +4187,7 @@ window.__bm = {
   get state() { return S; },
   geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
+  smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)
   get save() { return SAVE; },
   BAL,
   tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },

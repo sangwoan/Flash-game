@@ -384,6 +384,12 @@ function drawParticles() {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
       ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
       ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    } else if (p.kind === 'glint') { // a four-point twinkle (ANNIHILATION's gold rain)
+      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
+      const r = s * 2.4 * (0.55 + 0.45 * Math.sin(p.rot * 2.2));
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
+      ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'dust') {
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
       ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.6, 0, Math.PI * 2); ctx.fill();
@@ -394,13 +400,78 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+// ---------- multi-break light (v3.8), centred on the bricks that broke; see multiFx ----------
+function drawMultiFx() {
+  if (!mbFx.length) return;
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
+  for (const f of mbFx) {
+    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y;
+    if (lv >= 1) { // soft core
+      const kc = Math.min(1, k / 0.45), rc = [0, 95, 125, 165][lv] * (0.6 + 0.4 * kc);
+      if (kc < 1) { ctx.globalAlpha = (1 - kc) * 0.42; ctx.drawImage(glow(f.c1), x - rc, y - rc, rc * 2, rc * 2); }
+    }
+    const R = [120, 175, 235, 310][lv]; // rings, one more per tier (up to three), staggered
+    for (let i = 0; i <= Math.min(lv, 2); i++) {
+      const ki = (f.t - i * 0.09) / (f.max * 0.75); if (ki <= 0 || ki >= 1) continue;
+      const r = R * (0.12 + 0.88 * (1 - Math.pow(1 - ki, 3)));
+      ctx.globalAlpha = (1 - ki) * (0.95 - i * 0.2); ctx.strokeStyle = i % 2 ? f.c2 : f.c1; ctx.lineWidth = (2 + lv) * (1 - ki) + 0.6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    const nr = [10, 16, 22, 30][lv], len = [100, 160, 220, 310][lv], kr = Math.min(1, k / 0.6); // rays
+    if (kr < 1) {
+      const rot = f.seed + (lv >= 2 ? f.t * 0.6 : 0), reach = Math.sin(Math.min(1, kr * 1.6) * Math.PI / 2);
+      for (let i = 0; i < nr; i++) {
+        const a = rot + i / nr * Math.PI * 2, v = 0.65 + 0.35 * (((i * 37) % 11) / 10), l0 = 14 + len * 0.25 * kr, l1 = l0 + len * reach * v;
+        const x0 = x + Math.cos(a) * l0, y0 = y + Math.sin(a) * l0, x1 = x + Math.cos(a) * l1, y1 = y + Math.sin(a) * l1;
+        const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, i % 3 ? f.c2 : '#ffffff'); g.addColorStop(0.35, i % 2 ? f.c1 : f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kr) * 0.8; ctx.strokeStyle = g; ctx.lineWidth = (1.4 + lv * 0.45) * (1 - kr * 0.6);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+    }
+    if (lv >= 1) { // a flare across the field, and from DEVASTATION a vertical one too
+      const kf = Math.min(1, k / 0.55);
+      if (kf < 1) {
+        const hw = W * (0.25 + 0.75 * Math.sqrt(kf)), th = (1.2 + lv * 0.9) * (1 - kf);
+        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
+        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = (1 - kf) * 0.3; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3, hw * 2, th * 6);
+        if (lv >= 2) {
+          const hh = 160 + 140 * Math.sqrt(kf) + lv * 40; g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+          g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.globalAlpha = (1 - kf) * 0.7; ctx.fillStyle = g; ctx.fillRect(x - th / 2, y - hh, th, hh * 2);
+        }
+      }
+    }
+    if (lv >= 2) { // a turning diamond (two at ANNIHILATION)
+      const kd = Math.min(1, k / 0.8);
+      if (kd < 1) {
+        const r = (lv >= 3 ? 150 : 110) * (0.2 + 0.8 * (1 - Math.pow(1 - kd, 2)));
+        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + f.t * 1.2); ctx.globalAlpha = (1 - kd) * 0.8; ctx.strokeStyle = f.c2; ctx.lineWidth = 2 * (1 - kd) + 0.6;
+        ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
+        if (lv >= 3) { ctx.rotate(Math.PI / 4); ctx.strokeStyle = f.c1; ctx.strokeRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.2); }
+        ctx.restore();
+      }
+      const a = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75); // the screen's edges light up
+      if (a > 0.01) {
+        const top = -FOY, bot = VH - FOY, g = ctx.createLinearGradient(0, top, 0, bot);
+        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, TH.accent); g.addColorStop(1, TH.accent2); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
+        ctx.strokeStyle = g;
+        for (const [lw, al] of [[14, 0.12], [6, 0.3], [2, 0.9]]) { ctx.globalAlpha = a * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // ---------- callouts: one lane, thin type with a soft glow and hairlines that open out ----------
 const CALLOUT_Y = H * 0.4;
 function drawCallout(bw) {
   const age = bw.max - bw.life, e = 1 - Math.pow(1 - Math.min(1, age / 0.18), 3); // ease-out in
-  const out = Math.min(1, bw.life / 0.24), col = bw.col || TH.accent;
+  const tier = bw.tier ?? -1; // multi-break tier 0-3 (BREAK ... ANNIHILATION), -1 for other callouts
+  const out = Math.min(1, bw.life / 0.24), col = tier >= 0 ? TIER_COL()[tier][0] : bw.col || TH.accent;
   const size = Math.round(bw.size * 0.8), y = (S.banner ? H * 0.24 : CALLOUT_Y) - (1 - out) * 10; // above a banner
-  ctx.save(); ctx.globalAlpha = e * out; ctx.translate(W / 2, y); const sc = 1.1 - 0.1 * e; ctx.scale(sc, sc);
+  ctx.save(); ctx.globalAlpha = e * out; ctx.translate(W / 2, y); const sc = 1 + (0.1 + Math.max(0, tier) * 0.06) * (1 - e); ctx.scale(sc, sc);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = DISP(size);
   const sp = (0.34 - 0.16 * e) * size;
   if ('letterSpacing' in ctx) ctx.letterSpacing = sp + 'px';
@@ -411,18 +482,36 @@ function drawCallout(bw) {
     bg.addColorStop(0, 'rgba(3,4,9,0)'); bg.addColorStop(0.5, 'rgba(3,4,9,.5)'); bg.addColorStop(1, 'rgba(3,4,9,0)');
     ctx.fillStyle = bg; ctx.fillRect(-W / 2, by - bh / 2, W, bh);
   }
-  // hairlines either side
+  // hairlines either side (from DEVASTATION a second, thinner pair and a diamond at the inner ends)
   for (const d of [-1, 1]) {
     const g = ctx.createLinearGradient(d * half, 0, d * (half + L), 0);
     g.addColorStop(0, hexOf(col) + 'ee'); g.addColorStop(1, hexOf(col) + '00');
     ctx.fillStyle = g; ctx.fillRect(d > 0 ? half : -half - L, -0.75, L, 1.5);
+    if (tier >= 2) {
+      ctx.globalAlpha = e * out * 0.6; ctx.fillRect(d > 0 ? half + 6 : -half - L * 0.7 - 6, -4.5, L * 0.7, 0.8); ctx.fillRect(d > 0 ? half + 6 : -half - L * 0.7 - 6, 3.7, L * 0.7, 0.8);
+      ctx.globalAlpha = e * out; ctx.fillStyle = col; ctx.save(); ctx.translate(d * (half - 2), 0); ctx.rotate(Math.PI / 4); ctx.fillRect(-2.2, -2.2, 4.4, 4.4); ctx.restore();
+    }
   }
   const g = ctx.createLinearGradient(0, -size * 0.7, 0, size * 0.7);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, col);
-  ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  if (tier >= 3 && age < 0.5) { // ANNIHILATION: the word arrives split into red and cyan
+    const k = 1 - age / 0.5; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e * out * 0.55 * k;
+    ctx.fillStyle = '#ff2b6a'; ctx.fillText(bw.s, sp / 2 - 3 * k - 1, 0); ctx.fillStyle = '#00e5ff'; ctx.fillText(bw.s, sp / 2 + 3 * k + 1, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = e * out;
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.max(0, tier) * 5; ctx.fillStyle = g; ctx.fillText(bw.s, sp / 2, 0); ctx.shadowBlur = 0;
+  if (tier >= 0) { // a band of light sweeps across the word once
+    const p = (age - 0.14) / (0.5 + tier * 0.08);
+    if (p > 0 && p < 1) {
+      const sx = -tw / 2 - 40 + (tw + 80) * p, sg = ctx.createLinearGradient(sx - 26, 0, sx + 26, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.95)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; ctx.fillText(bw.s, sp / 2, 0); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
   if (bw.sub) {
+    const sub = bw.n ? `${Math.max(1, Math.min(bw.n, Math.ceil(bw.n * Math.min(1, age / 0.35))))} BREAKS` : bw.sub; // the count runs up
     ctx.font = DISP(Math.max(6, Math.round(size * 0.4))); if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-    ctx.fillStyle = col; ctx.globalAlpha = e * out * 0.9; ctx.fillText(bw.sub, 1.5, size * TH.dsz * 0.72);
+    ctx.fillStyle = col; ctx.globalAlpha = e * out * 0.9; ctx.fillText(sub, 1.5, size * TH.dsz * 0.72);
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.restore();
@@ -863,6 +952,7 @@ function draw(now) {
     ctx.globalAlpha = 0.06 * (1 - t); ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+  drawMultiFx();
   ctx.globalAlpha = 1;
   for (const b of bolts) {
     ctx.globalAlpha = b.life / b.max;

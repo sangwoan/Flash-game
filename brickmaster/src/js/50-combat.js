@@ -80,15 +80,18 @@ function shockwave(cx, cy, rad, force) {
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
   }
 }
-// Several bricks broken within a quarter second escalate into slow motion and a camera punch.
+// Several bricks broken within a quarter second escalate into slow motion, a camera punch and a
+// callout. v3.8: light centred on where they broke, growing with the tier (multiFx), and everything
+// lasts a little longer (callout `life`, light `fx`, slow motion).
 const MULTI = [
-  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30 },
-  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.28, chroma: 0.35, hap: 60 },
-  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.45, chroma: 0.6, hap: 90 },
-  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.6, chroma: 0.9, hap: 140 },
+  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.8 },
+  { n: 8, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.34, chroma: 0.35, hap: 60, life: 1.7, fx: 1.0 },
+  { n: 14, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.55, chroma: 0.6, hap: 90, life: 1.95, fx: 1.25 },
+  { n: 22, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.2, fx: 1.55 },
 ];
-function countBurst() {
-  S.burstN++; S.burstT = 0.28;
+function countBurst(x, y) {
+  if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; }
+  S.burstN++; S.burstT = 0.28; S.burstSX += x; S.burstSY += y;
   const lv = MULTI.findIndex(m => m.n === S.burstN);
   if (lv < 0) return;
   const m = MULTI[lv];
@@ -96,16 +99,34 @@ function countBurst() {
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
   if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
-  pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, life: 1.1, max: 1.1, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
+  pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
+  multiFx(lv, S.burstSX / S.burstN, S.burstSY / S.burstN, m.fx);
+}
+// The light of a multi-break, centred on the bricks that broke. Every tier: rings and rays. SMASH
+// adds a flare across the field and a soft core; DEVASTATION a turning diamond, a glowing frame and
+// rising embers; ANNIHILATION all of it bigger, with gold glints raining from the top.
+const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
+function multiFx(lv, x, y, dur) {
+  const [c1, c2] = TIER_COL()[lv];
+  mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2 });
+  const n = [14, 28, 44, 64][lv], spd = [260, 340, 420, 520][lv];
+  for (let i = 0; i < n && parts.length < 700; i++) {
+    const a = rnd() * 6.283, v = spd * (0.35 + rnd() * 0.8);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.55 + rnd() * 0.5 + lv * 0.12, max: 1 + lv * 0.12, size: 2 + rnd() * 2, col: rnd() < 0.45 ? c1 : rnd() < 0.6 ? c2 : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 260 });
+  }
+  if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < 700; i++)
+    parts.push({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 });
+  if (lv >= 3) for (let i = 0; i < 44 && parts.length < 700; i++)
+    parts.push({ x: rnd() * W, y: TOP + rnd() * 80, vx: (rnd() - 0.5) * 24, vy: 50 + rnd() * 120, life: 1.3 + rnd() * 0.9, max: 2.2, size: 2 + rnd() * 2.5, col: rnd() < 0.7 ? TH.css.gold : '#ffffff', kind: 'glint', rot: rnd() * 6.283, vr: 3 + rnd() * 4, g: 50 });
 }
 function lineClear(br) {
   S.score += 200;
   const y = br.Y + br.Ht / 2;
   beams.push({ x: 0, y: y - 8, w: W, h: 16, life: 0.3, max: 0.3 });
   for (let x = 20; x < W; x += 40) burst(x, y, TH.accent, 3, 200);
-  texts.push(mkText(W / 2, y - 6, 'LINE CLEAR', TH.css.gold, 1.1, 14));
+  if (!bigWords.some(w => w.tier != null)) texts.push(mkText(W / 2, y - 6, 'LINE CLEAR', TH.css.gold, 1.1, 14)); // not over a multi-break callout
   addGold(3, W / 2, y); shake(5); S.camZ = Math.max(S.camZ, 0.02); sfx.laser(); buzz(40);
 }
 function perfectClear() {
@@ -138,7 +159,7 @@ function kill(br) {
   burst(cx, cy, br.col || brickColor(br), boss ? 50 : 5, boss ? 380 : 220);
   pops.push({ x: br.X, y: br.Y, w: br.Wd, h: br.Ht, life: 0.26, max: 0.26, col: lc });
   shockwave(cx, cy, CW * (boss ? 4 : 1.7), boss ? 14 : 5);
-  countBurst();
+  countBurst(cx, cy);
   // endless score: combo and how deep into the run you are both multiply it
   S.score += Math.round(10 * (1 + S.combo * 0.1) * (1 + S.turn / 20));
   sfx.crunch(S.burstN);

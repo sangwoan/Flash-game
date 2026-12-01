@@ -76,8 +76,10 @@ const BAL = {
   // (x1.15 at 5-5, x1.8 at 10-5, x3.9 at 15-5, x11 at 20-5). Without it a random-aim bot cleared almost
   // every level first try; with it the bot needs ~1.9 runs a level from 12-1 and ~150 runs to 20-5.
   // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
+  // v3.8: the empty top lane lets balls work the wall from above, which the bot turns into ~15% faster
+  // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brings it back to ~148 (1.03: ~188).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.025,
+  hpRamp: 1.0275,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
