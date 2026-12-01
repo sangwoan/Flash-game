@@ -57,10 +57,25 @@ function levelInfo(g) {
     hpMul: BAL.levelHp(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }
 // Endless: one long run; every boss raises the level and moves to the next landscape.
-// Brick HP is scaled by the player's workshop damage multiplier, so 기본 화력 doesn't trivialise it
-// (and the weekly ranking stays fair); gold pays like the furthest classic level reached.
+// Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
+// fair): the workshop damage multiplier, raised (v3.13) toward BAL.endlessHp x the HP of the furthest
+// classic level reached, which also reflects cards, balls, mastery and boosts, by at most endlessHpMax.
+// Gold follows the bricks: it pays like the classic level whose bricks are as tough (see levelForHp).
 const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
-const endlessInfo = () => ({ ...ENDLESS, hpMul: progressDmgMult(), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
+const endlessInfo = () => {
+  const D = progressDmgMult(), hpMul = D * clamp(BAL.endlessHp * BAL.levelHp(SAVE.unlocked) / D, 1, BAL.endlessHpMax);
+  return { ...ENDLESS, hpMul, goldMul: Math.pow(BAL.goldGrowth, levelForHp(hpMul / BAL.endlessHp, SAVE.unlocked)) };
+};
+// The (fractional) classic level whose brick HP multiplier is h, at most top: endless bricks pay gold like
+// the classic level they are as tough as (v3.13), never more than the furthest level reached.
+function levelForHp(h, top) {
+  if (BAL.levelHp(top) <= h) return top;
+  let lo = 0, hi = top;
+  if (BAL.levelHp(0) >= h) return 0;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (BAL.levelHp(m) <= h) lo = m; else hi = m; }
+  const a = Math.log(BAL.levelHp(lo)), b = Math.log(BAL.levelHp(hi));
+  return lo + (Math.log(h) - a) / (b - a);
+}
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 

@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.12'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.13'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,6 +100,11 @@ const BAL = {
   xpNeed: lvl => Math.round(5 + 1.5 * lvl + 0.06 * lvl * lvl),
   xpBrick: 0.38, xpSteel: 2, xpBoss: 15, xpTurnBonus: 0, // xpTurnBonus: +1 XP per that many turns (0 = off)
   goldPerKill: 0.1, goldPerTurn: 0.5, goldBoss: 25, goldChapter: ch => ch * 15,
+  // v3.13: endless brick HP follows the player's whole strength, not only the workshop damage multiplier
+  // D: D x clamp(endlessHp x HP of the furthest classic level reached / D, 1, endlessHpMax). Before, cards,
+  // balls, mastery and boosts made endless ever easier (from 13-1 on a bot lasted 150-200 turns, clearing
+  // the field again and again) and it paid 2.5-7x a classic level's gold per turn played.
+  endlessHp: 0.75, endlessHpMax: 3.5,
 };
 
 const chapterOf = t => Math.ceil(t / BAL.chapterLen);

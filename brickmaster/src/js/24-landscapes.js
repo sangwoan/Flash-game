@@ -691,6 +691,16 @@ const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', 
   atacama: 'Atacama Star Desert', wadirum: 'Wadi Rum Red Canyon', uluru: 'Uluru Red Rock', namib: 'Namib Deadvlei', angkor: 'Angkor Wat Lotus Pond', arenal: 'Arenal Volcano Cloud Forest',
   kerala: 'Kerala Backwaters', seoul: 'Seoul Namsan and Han River', tokyo: 'Tokyo Tower and Mt Fuji', hongkong: 'Hong Kong Victoria Harbour', newyork: 'Manhattan at Night',
   dubai: 'Dubai Burj Khalifa', giza: 'Pyramids of Giza', petra: 'Petra Treasury', machupicchu: 'Machu Picchu', tajmahal: 'Taj Mahal Reflection', greatwall: 'Great Wall Ridge' };
+// Short names (Korean, English), for the all-stages list.
+const LAND_SHORT = { moraine: ['모레인 호수', 'Moraine Lake'], kyoto: ['교토', 'Kyoto'], provence: ['프로방스', 'Provence'], bali: ['발리', 'Bali'], newzealand: ['뉴질랜드', 'New Zealand'],
+  maldives: ['몰디브', 'Maldives'], halong: ['하롱베이', 'Ha Long Bay'], boracay: ['보라카이', 'Boracay'], uyuni: ['우유니', 'Uyuni'], fjord: ['피오르', 'Fjord'],
+  sahara: ['사하라', 'Sahara'], canyon: ['그랜드 캐니언', 'Grand Canyon'], baobab: ['바오밥 길', 'Baobabs'], haleakala: ['할레아칼라', 'Haleakala'], aegean: ['에게해', 'Aegean'],
+  iceland: ['아이슬란드', 'Iceland'], antarctica: ['남극', 'Antarctica'], patagonia: ['파타고니아', 'Patagonia'], zhangjiajie: ['장가계', 'Zhangjiajie'], guilin: ['계림', 'Guilin'],
+  mongolia: ['몽골', 'Mongolia'], atacama: ['아타카마', 'Atacama'], wadirum: ['와디럼', 'Wadi Rum'], uluru: ['울루루', 'Uluru'], namib: ['나미브', 'Namib'],
+  amazon: ['아마존', 'Amazon'], iguazu: ['이구아수', 'Iguazu'], angkor: ['앙코르와트', 'Angkor Wat'], arenal: ['아레날', 'Arenal'], kerala: ['케랄라', 'Kerala'],
+  seoul: ['서울', 'Seoul'], tokyo: ['도쿄', 'Tokyo'], hongkong: ['홍콩', 'Hong Kong'], newyork: ['뉴욕', 'New York'], dubai: ['두바이', 'Dubai'],
+  giza: ['기자', 'Giza'], petra: ['페트라', 'Petra'], machupicchu: ['마추픽추', 'Machu Picchu'], tajmahal: ['타지마할', 'Taj Mahal'], greatwall: ['만리장성', 'Great Wall'],
+  maple: ['단풍 숲', 'Maple Forest'], jeju: ['제주', 'Jeju'] };
 // Where each place is (latitude, longitude), for the world map.
 const LAND_GEO = { moraine: [51.3, -116.2], kyoto: [35, 135.8], provence: [43.9, 5.2], bali: [-8.4, 115.2], newzealand: [-44, 170.5],
   maldives: [3.2, 73.2], halong: [20.9, 107.2], boracay: [12, 121.9], uyuni: [-20.1, -67.5], fjord: [62.1, 7.2],

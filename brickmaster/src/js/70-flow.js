@@ -422,7 +422,7 @@ function closeMap() {
   if (mapReturn) mapReturn.hidden = false;
   refreshTitle();
 }
-function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
+function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
 
 // ---------- home, pause, settings, confirm ----------
 // Back to the home screen: a fresh, empty board behind the title (no stray bricks).
@@ -491,6 +491,7 @@ function setLang(lang) {
   renderOptions(); renderSkins(); refreshTitle();
   if (!$('shop').hidden) renderShop();
   if (!$('map').hidden) renderMap();
+  if (!$('stageList').hidden) openStageList();
   sfx.pick();
 }
 function renderSkins() {

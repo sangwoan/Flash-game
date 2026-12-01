@@ -70,6 +70,7 @@ window.__bmPause = pauseGame;
 window.__bmBack = () => {
   if (!$('confirm').hidden) return closeConfirm(false);
   if (!$('starsOv').hidden) { $('starsOv').hidden = true; return; }
+  if (!$('stageList').hidden) return closeStageList();
   for (const id of ['settings', 'shop', 'map', 'rank']) if (!$(id).hidden) {
     if (id === 'settings') $('settings').hidden = true; else if (id === 'shop') closeShop(); else if (id === 'map') closeMap(); else closeRank();
     return;
@@ -96,6 +97,8 @@ $('overMap').onclick = () => openMap(overEl);
 $('mapClose').onclick = closeMap;
 $('mapPlay').onclick = () => startLevel(mapSel);
 $('mapInner').onclick = mapTap;
+$('mapListBtn').onclick = openStageList;
+$('slClose').onclick = () => { closeStageList(); sfx.pick(); };
 $('titleRank').onclick = () => openRank(titleEl);
 $('overRank').onclick = () => openRank(overEl);
 $('rankClose').onclick = closeRank;

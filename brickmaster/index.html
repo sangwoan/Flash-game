@@ -142,6 +142,33 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .wcall.left{transform:translate(calc(-100% - var(--s)*14px),-50%)}
 .wcall b{display:block;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.12em;color:#fff}
 .wcall small{display:block;font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));letter-spacing:.14em;color:var(--pc);margin-top:calc(var(--s)*2px)}
+.mapTool{position:absolute;right:calc(var(--s)*14px);top:calc(var(--s)*12px);z-index:2;display:flex;align-items:center;gap:calc(var(--s)*5px);padding:calc(var(--s)*6px) calc(var(--s)*10px);border-radius:999px;cursor:pointer;
+  background:rgba(8,10,20,.85);border:1px solid color-mix(in srgb,var(--cool) 60%,transparent);color:#fff;font-family:var(--ko);font-size:calc(var(--s)*13px);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--cool) 30%,transparent)}
+.mapTool svg{width:calc(var(--s)*14px);height:calc(var(--s)*14px);fill:none;stroke:currentColor;stroke-width:2.2}
+#stageList{justify-content:flex-start;gap:calc(var(--s)*8px);z-index:7;padding-top:calc(var(--s)*14px);padding-bottom:calc(var(--s)*14px)}
+#slGrid{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;align-content:start;gap:calc(var(--s)*5px);padding:calc(var(--s)*2px);box-sizing:border-box;scrollbar-width:none}
+#slGrid::-webkit-scrollbar{display:none}
+.slz{display:flex;align-items:baseline;gap:calc(var(--s)*8px);padding:calc(var(--s)*5px) calc(var(--s)*2px) 0;text-align:left}
+.slz b{font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.12em;color:var(--wa);text-shadow:0 0 calc(var(--s)*8px) var(--wa)}
+.slz span{font-size:calc(var(--s)*12px);color:var(--dim)}
+.slz em{margin-left:auto;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));color:#ffd23f}
+.slrow{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--s)*6px)}
+.slt{position:relative;aspect-ratio:1.19;border-radius:calc(var(--s)*10px);overflow:hidden;padding:0;cursor:pointer;background:#0b0d18;border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);color:#fff;font-family:var(--ko)}
+.slt .tp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .35s}
+.slt .tp.on{opacity:1}
+.slt::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(4,5,10,.6),transparent 36%,transparent 48%,rgba(4,5,10,.94));pointer-events:none}
+.slt b{position:absolute;left:calc(var(--s)*5px);top:calc(var(--s)*4px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt em{position:absolute;right:calc(var(--s)*4px);top:calc(var(--s)*4px);z-index:1;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));line-height:1.2;color:#ffd23f;text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt em.now{color:#04050a;background:var(--wa);padding:calc(var(--s)*1.5px) calc(var(--s)*3px);border-radius:calc(var(--s)*3px);text-shadow:none}
+.slt em.lk{width:calc(var(--s)*11px);height:calc(var(--s)*11px);color:rgba(255,255,255,.7)}
+.slt em.lk svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4}
+.slt span{position:absolute;left:calc(var(--s)*5px);right:calc(var(--s)*3px);bottom:calc(var(--s)*6px);z-index:1;font-size:calc(var(--s)*10.5px);line-height:1.05;text-align:left;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt u{position:absolute;left:0;bottom:0;z-index:1;height:calc(var(--s)*2.5px);background:var(--wa);box-shadow:0 0 calc(var(--s)*6px) var(--wa)}
+.slt.lock{border-color:rgba(255,255,255,.13)}
+.slt.lock .tp{filter:grayscale(.7) brightness(.42)}
+.slt.lock span{color:rgba(255,255,255,.6)}
+.slt.cur{border-color:var(--wa);box-shadow:0 0 0 calc(var(--s)*1.5px) var(--wa),0 0 calc(var(--s)*12px) var(--wa)}
+.slt.sel{outline:calc(var(--s)*2px) solid #fff;outline-offset:calc(var(--s)*1.5px)}
 .pcard{position:relative;width:100%;flex:none;border-radius:calc(var(--s)*16px);overflow:hidden;background:rgba(8,10,20,.94);border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);box-shadow:0 0 calc(var(--s)*20px) color-mix(in srgb,var(--wa) 25%,transparent);text-align:left}
 .pimg{position:relative;height:calc(var(--s)*148px);background:#04050a}
 .pimg>img,.pimg>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -409,6 +436,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     </div>
   </div>
 
+  <div id="stageList" class="ov" hidden>
+    <h2>ALL STAGES</h2>
+    <p class="note" id="slSum"></p>
+    <div id="slGrid"></div>
+    <button id="slClose" class="btn ko" type="button" data-en="Back to map">지도로</button>
+  </div>
+
   <div id="starsOv" class="ov" hidden>
     <h2>STAR REWARDS</h2>
     <p class="note" id="starTotal"></p>
@@ -461,7 +495,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>STAGE MAP</h2>
     <p class="gold" id="mapInfo"></p>
     <button id="starBtn" class="starStrip" type="button"><b id="starNow"></b><span id="starNext"></span><i class="sbar"><i id="starFill"></i></i></button>
-    <div id="mapWorld"><div id="mapInner" class="mwIn"></div></div><div id="mapCard" class="pcard"></div>
+    <button id="mapListBtn" class="mapTool" type="button" aria-label="전체 스테이지" data-en-aria="All stages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-en="List">목록</span></button><div id="mapWorld"><div id="mapInner" class="mwIn"></div></div><div id="mapCard" class="pcard"></div>
     <div class="mapSel">
       <p class="note" id="mapSelInfo"></p>
       <div class="row">
@@ -488,7 +522,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.12'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.13'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -584,6 +618,11 @@ const BAL = {
   xpNeed: lvl => Math.round(5 + 1.5 * lvl + 0.06 * lvl * lvl),
   xpBrick: 0.38, xpSteel: 2, xpBoss: 15, xpTurnBonus: 0, // xpTurnBonus: +1 XP per that many turns (0 = off)
   goldPerKill: 0.1, goldPerTurn: 0.5, goldBoss: 25, goldChapter: ch => ch * 15,
+  // v3.13: endless brick HP follows the player's whole strength, not only the workshop damage multiplier
+  // D: D x clamp(endlessHp x HP of the furthest classic level reached / D, 1, endlessHpMax). Before, cards,
+  // balls, mastery and boosts made endless ever easier (from 13-1 on a bot lasted 150-200 turns, clearing
+  // the field again and again) and it paid 2.5-7x a classic level's gold per turn played.
+  endlessHp: 0.75, endlessHpMax: 3.5,
 };
 
 const chapterOf = t => Math.ceil(t / BAL.chapterLen);
@@ -1899,6 +1938,16 @@ const LAND_EN = { moraine: 'Dawn at Moraine Lake', kyoto: 'Kyoto Cherry Hills', 
   atacama: 'Atacama Star Desert', wadirum: 'Wadi Rum Red Canyon', uluru: 'Uluru Red Rock', namib: 'Namib Deadvlei', angkor: 'Angkor Wat Lotus Pond', arenal: 'Arenal Volcano Cloud Forest',
   kerala: 'Kerala Backwaters', seoul: 'Seoul Namsan and Han River', tokyo: 'Tokyo Tower and Mt Fuji', hongkong: 'Hong Kong Victoria Harbour', newyork: 'Manhattan at Night',
   dubai: 'Dubai Burj Khalifa', giza: 'Pyramids of Giza', petra: 'Petra Treasury', machupicchu: 'Machu Picchu', tajmahal: 'Taj Mahal Reflection', greatwall: 'Great Wall Ridge' };
+// Short names (Korean, English), for the all-stages list.
+const LAND_SHORT = { moraine: ['모레인 호수', 'Moraine Lake'], kyoto: ['교토', 'Kyoto'], provence: ['프로방스', 'Provence'], bali: ['발리', 'Bali'], newzealand: ['뉴질랜드', 'New Zealand'],
+  maldives: ['몰디브', 'Maldives'], halong: ['하롱베이', 'Ha Long Bay'], boracay: ['보라카이', 'Boracay'], uyuni: ['우유니', 'Uyuni'], fjord: ['피오르', 'Fjord'],
+  sahara: ['사하라', 'Sahara'], canyon: ['그랜드 캐니언', 'Grand Canyon'], baobab: ['바오밥 길', 'Baobabs'], haleakala: ['할레아칼라', 'Haleakala'], aegean: ['에게해', 'Aegean'],
+  iceland: ['아이슬란드', 'Iceland'], antarctica: ['남극', 'Antarctica'], patagonia: ['파타고니아', 'Patagonia'], zhangjiajie: ['장가계', 'Zhangjiajie'], guilin: ['계림', 'Guilin'],
+  mongolia: ['몽골', 'Mongolia'], atacama: ['아타카마', 'Atacama'], wadirum: ['와디럼', 'Wadi Rum'], uluru: ['울루루', 'Uluru'], namib: ['나미브', 'Namib'],
+  amazon: ['아마존', 'Amazon'], iguazu: ['이구아수', 'Iguazu'], angkor: ['앙코르와트', 'Angkor Wat'], arenal: ['아레날', 'Arenal'], kerala: ['케랄라', 'Kerala'],
+  seoul: ['서울', 'Seoul'], tokyo: ['도쿄', 'Tokyo'], hongkong: ['홍콩', 'Hong Kong'], newyork: ['뉴욕', 'New York'], dubai: ['두바이', 'Dubai'],
+  giza: ['기자', 'Giza'], petra: ['페트라', 'Petra'], machupicchu: ['마추픽추', 'Machu Picchu'], tajmahal: ['타지마할', 'Taj Mahal'], greatwall: ['만리장성', 'Great Wall'],
+  maple: ['단풍 숲', 'Maple Forest'], jeju: ['제주', 'Jeju'] };
 // Where each place is (latitude, longitude), for the world map.
 const LAND_GEO = { moraine: [51.3, -116.2], kyoto: [35, 135.8], provence: [43.9, 5.2], bali: [-8.4, 115.2], newzealand: [-44, 170.5],
   maldives: [3.2, 73.2], halong: [20.9, 107.2], boracay: [12, 121.9], uyuni: [-20.1, -67.5], fjord: [62.1, 7.2],
@@ -2114,10 +2163,25 @@ function levelInfo(g) {
     hpMul: BAL.levelHp(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }
 // Endless: one long run; every boss raises the level and moves to the next landscape.
-// Brick HP is scaled by the player's workshop damage multiplier, so 기본 화력 doesn't trivialise it
-// (and the weekly ranking stays fair); gold pays like the furthest classic level reached.
+// Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
+// fair): the workshop damage multiplier, raised (v3.13) toward BAL.endlessHp x the HP of the furthest
+// classic level reached, which also reflects cards, balls, mastery and boosts, by at most endlessHpMax.
+// Gold follows the bricks: it pays like the classic level whose bricks are as tough (see levelForHp).
 const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
-const endlessInfo = () => ({ ...ENDLESS, hpMul: progressDmgMult(), goldMul: Math.pow(BAL.goldGrowth, SAVE.unlocked) });
+const endlessInfo = () => {
+  const D = progressDmgMult(), hpMul = D * clamp(BAL.endlessHp * BAL.levelHp(SAVE.unlocked) / D, 1, BAL.endlessHpMax);
+  return { ...ENDLESS, hpMul, goldMul: Math.pow(BAL.goldGrowth, levelForHp(hpMul / BAL.endlessHp, SAVE.unlocked)) };
+};
+// The (fractional) classic level whose brick HP multiplier is h, at most top: endless bricks pay gold like
+// the classic level they are as tough as (v3.13), never more than the furthest level reached.
+function levelForHp(h, top) {
+  if (BAL.levelHp(top) <= h) return top;
+  let lo = 0, hi = top;
+  if (BAL.levelHp(0) >= h) return 0;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (BAL.levelHp(m) <= h) lo = m; else hi = m; }
+  const a = Math.log(BAL.levelHp(lo)), b = Math.log(BAL.levelHp(hi));
+  return lo + (Math.log(h) - a) / (b - a);
+}
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 
@@ -3183,7 +3247,7 @@ function closeMap() {
   if (mapReturn) mapReturn.hidden = false;
   refreshTitle();
 }
-function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
+function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
 
 // ---------- home, pause, settings, confirm ----------
 // Back to the home screen: a fresh, empty board behind the title (no stray bricks).
@@ -3252,6 +3316,7 @@ function setLang(lang) {
   renderOptions(); renderSkins(); refreshTitle();
   if (!$('shop').hidden) renderShop();
   if (!$('map').hidden) renderMap();
+  if (!$('stageList').hidden) openStageList();
   sfx.pick();
 }
 function renderSkins() {
@@ -3573,9 +3638,11 @@ function pickStage(s) {
 const cardCache = {}, CARD_BAND = 172; // field units of the scene shown (the card picture is 372x148)
 // Where the postcard looks: the band with the most of the place's neon lines (its landmark, skyline,
 // hills, and above all its landmark), counting the part under the title less. A recipe can set cardY (0..1).
+const focusCache = {};
 function cardFocus(Ld) {
   const R = Ld.R;
   if (R.cardY != null) return R.cardY * H;
+  if (focusCache[Ld.key] != null) return focusCache[Ld.key];
   const q = 4, c = document.createElement('canvas'); c.width = Math.round(W / q); c.height = Math.round(H / q);
   const rows = new Float32Array(c.height), g = c.getContext('2d');
   const add = (paint, wt) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.scale(1 / q, 1 / q); paint(g);
@@ -3586,7 +3653,7 @@ function cardFocus(Ld) {
   if (marks.length) add(g => { for (const e of marks) extraPaint(g, e, Ld.pal); }, 5);
   const V = Math.round(CARD_BAND / q); let best = -1, by = 0;
   for (let y = Math.round(TOP / q); y + V <= c.height; y++) { let e = 0; for (let k = 0; k < V; k++) e += rows[y + k] * (k < V * 0.66 ? 1 : 0.45); if (e > best) { best = e; by = y; } }
-  return (by + V / 2) * q;
+  return (focusCache[Ld.key] = (by + V / 2) * q);
 }
 function landCard(s, fy) { // fy: a test override of the focus (0..1), not cached
   const Ld = landOf(s), R = Ld.R;
@@ -3645,6 +3712,63 @@ function renderMap(smooth) {
   renderCard(lv.s); // the card and the text first: the map takes the height they leave
   renderWorld(lv.s, smooth);
 }
+// ---------- all stages at once (the map's list button) ----------
+// Every stage of the campaign (and past it, up to two stages beyond yours) as small tiles grouped by
+// zone: a crop of the place, its number and name, stars, a bar of the levels cleared, NOW or a lock.
+// Tapping one picks it on the map. The pictures are drawn a few at a time after the list opens.
+const landShort = s => { const n = LAND_SHORT[landOf(s).R.key]; return n ? L(n[0], n[1]) : landOf(s).name; };
+const tileCache = {};
+function landTile(s) {
+  const Ld = landOf(s), R = Ld.R;
+  if (tileCache[Ld.key]) return tileCache[Ld.key];
+  const tw = 164, th = 138; // field units shown, about the tile's shape
+  const mk = (R.extras || []).filter(e => e.k === 'mark').sort((a, b) => (b.s || 1) - (a.s || 1))[0];
+  const x0 = clamp((mk ? mk.x * W : W / 2) - tw / 2, 0, W - tw), y0 = clamp(cardFocus(Ld) - th * 0.56, 0, H - th);
+  const f = clamp(76 * scale * dpr / tw, 0.5, 1.6);
+  const c = document.createElement('canvas'); c.width = Math.round(tw * f); c.height = Math.round(th * f);
+  const g = c.getContext('2d'); g.fillStyle = '#04050a'; g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(f, 0, 0, f, -x0 * f, -y0 * f);
+  sceneSky(g, R, Ld.pal, Ld.Z); sceneHero(g, R, Ld.pal, Ld.Z, 0, 0); sceneShapes(g, R, Ld.pal); sceneFront(g, R, Ld.pal, Ld.Z, 0, 0);
+  const edge = document.createElement('canvas'); edge.width = c.width; edge.height = c.height;
+  const eg = edge.getContext('2d'); eg.setTransform(f, 0, 0, f, -x0 * f, -y0 * f); neonStatic(eg, R, Ld.pal);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(edge, 0, 0);
+  return (tileCache[Ld.key] = c.toDataURL('image/jpeg', 0.82));
+}
+let slJob = 0;
+function openStageList() {
+  const last = lastMapStage(), selS = Math.floor(mapSel / LEVELS_PER_STAGE);
+  let html = '', done = 0, stars = 0;
+  for (let s = 0; s <= last; s++) {
+    if (s % STAGES_PER_ZONE === 0) {
+      const Z = zoneOf(s); let zs = 0;
+      for (let g = s * LEVELS_PER_STAGE; g < (s + STAGES_PER_ZONE) * LEVELS_PER_STAGE; g++) zs += SAVE.stars[g] || 0;
+      html += (s ? '</div>' : '') + `<div class="slz" style="--wa:${Z.pals[0][0]}"><b>ZONE ${Z.n + 1} · ${Z.title}</b><span>${LANG === 'ko' ? Z.ko : ''}</span><em>★ ${zs}/${STAGES_PER_ZONE * LEVELS_PER_STAGE * 3}</em></div><div class="slrow">`;
+    }
+    let got = 0, cleared = 0;
+    for (let l = 0; l < LEVELS_PER_STAGE; l++) { const g = s * LEVELS_PER_STAGE + l; got += SAVE.stars[g] || 0; if (g < SAVE.unlocked) cleared++; }
+    if (s < MAIN_STAGES) { stars += got; if (stageDone(s)) done++; }
+    const st = stageDone(s) ? 'done' : stageOpen(s) ? 'cur' : 'lock';
+    const badge = st === 'done' ? `<em>★${got}</em>` : st === 'cur' ? '<em class="now">NOW</em>' : `<em class="lk">${LOCK_SVG}</em>`;
+    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
+  }
+  const grid = $('slGrid');
+  grid.innerHTML = html + '</div>';
+  $('slSum').textContent = L(`클리어 ${done}/${MAIN_STAGES} 스테이지 · ★ ${stars}/${MAIN_STAGES * LEVELS_PER_STAGE * 3}`, `${done}/${MAIN_STAGES} stages cleared · ★ ${stars}/${MAIN_STAGES * LEVELS_PER_STAGE * 3}`);
+  for (const b of grid.querySelectorAll('.slt')) b.onclick = () => { closeStageList(); pickStage(+b.dataset.s); };
+  $('stageList').hidden = false; sfx.pick();
+  const sel = grid.querySelector('.slt.sel');
+  if (sel) sel.scrollIntoView({ block: 'center' });
+  // pictures: a few per frame, nearest the chosen stage first
+  const job = ++slJob, todo = [...grid.querySelectorAll('.slt')].sort((a, b) => Math.abs(a.dataset.s - selS) - Math.abs(b.dataset.s - selS));
+  const step = () => {
+    if (job !== slJob || $('stageList').hidden) return;
+    const t0 = performance.now();
+    while (todo.length && performance.now() - t0 < 10) { const el = todo.shift(), tp = el.firstChild; tp.style.backgroundImage = `url(${landTile(+el.dataset.s)})`; tp.classList.add('on'); }
+    if (todo.length) setTimeout(step, 16);
+  };
+  setTimeout(step, 30);
+}
+function closeStageList() { $('stageList').hidden = true; slJob++; }
 // The map follows its box: a late font, a rotation or a resize changes the height it gets.
 if (window.ResizeObserver) new ResizeObserver(() => { const b = $('mapWorld'); if (!$('map').hidden && wmShown && b.clientHeight !== wmShown.h) renderWorld(levelInfo(mapSel).s); }).observe($('mapWorld'));
 // a new zoom after a resize or rotation (after the stage has been refitted)
@@ -4936,6 +5060,7 @@ window.__bmPause = pauseGame;
 window.__bmBack = () => {
   if (!$('confirm').hidden) return closeConfirm(false);
   if (!$('starsOv').hidden) { $('starsOv').hidden = true; return; }
+  if (!$('stageList').hidden) return closeStageList();
   for (const id of ['settings', 'shop', 'map', 'rank']) if (!$(id).hidden) {
     if (id === 'settings') $('settings').hidden = true; else if (id === 'shop') closeShop(); else if (id === 'map') closeMap(); else closeRank();
     return;
@@ -4962,6 +5087,8 @@ $('overMap').onclick = () => openMap(overEl);
 $('mapClose').onclick = closeMap;
 $('mapPlay').onclick = () => startLevel(mapSel);
 $('mapInner').onclick = mapTap;
+$('mapListBtn').onclick = openStageList;
+$('slClose').onclick = () => { closeStageList(); sfx.pick(); };
 $('titleRank').onclick = () => openRank(titleEl);
 $('overRank').onclick = () => openRank(overEl);
 $('rankClose').onclick = closeRank;

@@ -152,9 +152,11 @@ function pickStage(s) {
 const cardCache = {}, CARD_BAND = 172; // field units of the scene shown (the card picture is 372x148)
 // Where the postcard looks: the band with the most of the place's neon lines (its landmark, skyline,
 // hills, and above all its landmark), counting the part under the title less. A recipe can set cardY (0..1).
+const focusCache = {};
 function cardFocus(Ld) {
   const R = Ld.R;
   if (R.cardY != null) return R.cardY * H;
+  if (focusCache[Ld.key] != null) return focusCache[Ld.key];
   const q = 4, c = document.createElement('canvas'); c.width = Math.round(W / q); c.height = Math.round(H / q);
   const rows = new Float32Array(c.height), g = c.getContext('2d');
   const add = (paint, wt) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.scale(1 / q, 1 / q); paint(g);
@@ -165,7 +167,7 @@ function cardFocus(Ld) {
   if (marks.length) add(g => { for (const e of marks) extraPaint(g, e, Ld.pal); }, 5);
   const V = Math.round(CARD_BAND / q); let best = -1, by = 0;
   for (let y = Math.round(TOP / q); y + V <= c.height; y++) { let e = 0; for (let k = 0; k < V; k++) e += rows[y + k] * (k < V * 0.66 ? 1 : 0.45); if (e > best) { best = e; by = y; } }
-  return (by + V / 2) * q;
+  return (focusCache[Ld.key] = (by + V / 2) * q);
 }
 function landCard(s, fy) { // fy: a test override of the focus (0..1), not cached
   const Ld = landOf(s), R = Ld.R;
@@ -224,6 +226,63 @@ function renderMap(smooth) {
   renderCard(lv.s); // the card and the text first: the map takes the height they leave
   renderWorld(lv.s, smooth);
 }
+// ---------- all stages at once (the map's list button) ----------
+// Every stage of the campaign (and past it, up to two stages beyond yours) as small tiles grouped by
+// zone: a crop of the place, its number and name, stars, a bar of the levels cleared, NOW or a lock.
+// Tapping one picks it on the map. The pictures are drawn a few at a time after the list opens.
+const landShort = s => { const n = LAND_SHORT[landOf(s).R.key]; return n ? L(n[0], n[1]) : landOf(s).name; };
+const tileCache = {};
+function landTile(s) {
+  const Ld = landOf(s), R = Ld.R;
+  if (tileCache[Ld.key]) return tileCache[Ld.key];
+  const tw = 164, th = 138; // field units shown, about the tile's shape
+  const mk = (R.extras || []).filter(e => e.k === 'mark').sort((a, b) => (b.s || 1) - (a.s || 1))[0];
+  const x0 = clamp((mk ? mk.x * W : W / 2) - tw / 2, 0, W - tw), y0 = clamp(cardFocus(Ld) - th * 0.56, 0, H - th);
+  const f = clamp(76 * scale * dpr / tw, 0.5, 1.6);
+  const c = document.createElement('canvas'); c.width = Math.round(tw * f); c.height = Math.round(th * f);
+  const g = c.getContext('2d'); g.fillStyle = '#04050a'; g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(f, 0, 0, f, -x0 * f, -y0 * f);
+  sceneSky(g, R, Ld.pal, Ld.Z); sceneHero(g, R, Ld.pal, Ld.Z, 0, 0); sceneShapes(g, R, Ld.pal); sceneFront(g, R, Ld.pal, Ld.Z, 0, 0);
+  const edge = document.createElement('canvas'); edge.width = c.width; edge.height = c.height;
+  const eg = edge.getContext('2d'); eg.setTransform(f, 0, 0, f, -x0 * f, -y0 * f); neonStatic(eg, R, Ld.pal);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(edge, 0, 0);
+  return (tileCache[Ld.key] = c.toDataURL('image/jpeg', 0.82));
+}
+let slJob = 0;
+function openStageList() {
+  const last = lastMapStage(), selS = Math.floor(mapSel / LEVELS_PER_STAGE);
+  let html = '', done = 0, stars = 0;
+  for (let s = 0; s <= last; s++) {
+    if (s % STAGES_PER_ZONE === 0) {
+      const Z = zoneOf(s); let zs = 0;
+      for (let g = s * LEVELS_PER_STAGE; g < (s + STAGES_PER_ZONE) * LEVELS_PER_STAGE; g++) zs += SAVE.stars[g] || 0;
+      html += (s ? '</div>' : '') + `<div class="slz" style="--wa:${Z.pals[0][0]}"><b>ZONE ${Z.n + 1} · ${Z.title}</b><span>${LANG === 'ko' ? Z.ko : ''}</span><em>★ ${zs}/${STAGES_PER_ZONE * LEVELS_PER_STAGE * 3}</em></div><div class="slrow">`;
+    }
+    let got = 0, cleared = 0;
+    for (let l = 0; l < LEVELS_PER_STAGE; l++) { const g = s * LEVELS_PER_STAGE + l; got += SAVE.stars[g] || 0; if (g < SAVE.unlocked) cleared++; }
+    if (s < MAIN_STAGES) { stars += got; if (stageDone(s)) done++; }
+    const st = stageDone(s) ? 'done' : stageOpen(s) ? 'cur' : 'lock';
+    const badge = st === 'done' ? `<em>★${got}</em>` : st === 'cur' ? '<em class="now">NOW</em>' : `<em class="lk">${LOCK_SVG}</em>`;
+    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
+  }
+  const grid = $('slGrid');
+  grid.innerHTML = html + '</div>';
+  $('slSum').textContent = L(`클리어 ${done}/${MAIN_STAGES} 스테이지 · ★ ${stars}/${MAIN_STAGES * LEVELS_PER_STAGE * 3}`, `${done}/${MAIN_STAGES} stages cleared · ★ ${stars}/${MAIN_STAGES * LEVELS_PER_STAGE * 3}`);
+  for (const b of grid.querySelectorAll('.slt')) b.onclick = () => { closeStageList(); pickStage(+b.dataset.s); };
+  $('stageList').hidden = false; sfx.pick();
+  const sel = grid.querySelector('.slt.sel');
+  if (sel) sel.scrollIntoView({ block: 'center' });
+  // pictures: a few per frame, nearest the chosen stage first
+  const job = ++slJob, todo = [...grid.querySelectorAll('.slt')].sort((a, b) => Math.abs(a.dataset.s - selS) - Math.abs(b.dataset.s - selS));
+  const step = () => {
+    if (job !== slJob || $('stageList').hidden) return;
+    const t0 = performance.now();
+    while (todo.length && performance.now() - t0 < 10) { const el = todo.shift(), tp = el.firstChild; tp.style.backgroundImage = `url(${landTile(+el.dataset.s)})`; tp.classList.add('on'); }
+    if (todo.length) setTimeout(step, 16);
+  };
+  setTimeout(step, 30);
+}
+function closeStageList() { $('stageList').hidden = true; slJob++; }
 // The map follows its box: a late font, a rotation or a resize changes the height it gets.
 if (window.ResizeObserver) new ResizeObserver(() => { const b = $('mapWorld'); if (!$('map').hidden && wmShown && b.clientHeight !== wmShown.h) renderWorld(levelInfo(mapSel).s); }).observe($('mapWorld'));
 // a new zoom after a resize or rotation (after the stage has been refitted)

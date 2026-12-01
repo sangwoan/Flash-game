@@ -142,6 +142,33 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .wcall.left{transform:translate(calc(-100% - var(--s)*14px),-50%)}
 .wcall b{display:block;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.12em;color:#fff}
 .wcall small{display:block;font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));letter-spacing:.14em;color:var(--pc);margin-top:calc(var(--s)*2px)}
+.mapTool{position:absolute;right:calc(var(--s)*14px);top:calc(var(--s)*12px);z-index:2;display:flex;align-items:center;gap:calc(var(--s)*5px);padding:calc(var(--s)*6px) calc(var(--s)*10px);border-radius:999px;cursor:pointer;
+  background:rgba(8,10,20,.85);border:1px solid color-mix(in srgb,var(--cool) 60%,transparent);color:#fff;font-family:var(--ko);font-size:calc(var(--s)*13px);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--cool) 30%,transparent)}
+.mapTool svg{width:calc(var(--s)*14px);height:calc(var(--s)*14px);fill:none;stroke:currentColor;stroke-width:2.2}
+#stageList{justify-content:flex-start;gap:calc(var(--s)*8px);z-index:7;padding-top:calc(var(--s)*14px);padding-bottom:calc(var(--s)*14px)}
+#slGrid{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;align-content:start;gap:calc(var(--s)*5px);padding:calc(var(--s)*2px);box-sizing:border-box;scrollbar-width:none}
+#slGrid::-webkit-scrollbar{display:none}
+.slz{display:flex;align-items:baseline;gap:calc(var(--s)*8px);padding:calc(var(--s)*5px) calc(var(--s)*2px) 0;text-align:left}
+.slz b{font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.12em;color:var(--wa);text-shadow:0 0 calc(var(--s)*8px) var(--wa)}
+.slz span{font-size:calc(var(--s)*12px);color:var(--dim)}
+.slz em{margin-left:auto;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));color:#ffd23f}
+.slrow{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--s)*6px)}
+.slt{position:relative;aspect-ratio:1.19;border-radius:calc(var(--s)*10px);overflow:hidden;padding:0;cursor:pointer;background:#0b0d18;border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);color:#fff;font-family:var(--ko)}
+.slt .tp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .35s}
+.slt .tp.on{opacity:1}
+.slt::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(4,5,10,.6),transparent 36%,transparent 48%,rgba(4,5,10,.94));pointer-events:none}
+.slt b{position:absolute;left:calc(var(--s)*5px);top:calc(var(--s)*4px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt em{position:absolute;right:calc(var(--s)*4px);top:calc(var(--s)*4px);z-index:1;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));line-height:1.2;color:#ffd23f;text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt em.now{color:#04050a;background:var(--wa);padding:calc(var(--s)*1.5px) calc(var(--s)*3px);border-radius:calc(var(--s)*3px);text-shadow:none}
+.slt em.lk{width:calc(var(--s)*11px);height:calc(var(--s)*11px);color:rgba(255,255,255,.7)}
+.slt em.lk svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4}
+.slt span{position:absolute;left:calc(var(--s)*5px);right:calc(var(--s)*3px);bottom:calc(var(--s)*6px);z-index:1;font-size:calc(var(--s)*10.5px);line-height:1.05;text-align:left;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;text-shadow:0 0 calc(var(--s)*4px) #000}
+.slt u{position:absolute;left:0;bottom:0;z-index:1;height:calc(var(--s)*2.5px);background:var(--wa);box-shadow:0 0 calc(var(--s)*6px) var(--wa)}
+.slt.lock{border-color:rgba(255,255,255,.13)}
+.slt.lock .tp{filter:grayscale(.7) brightness(.42)}
+.slt.lock span{color:rgba(255,255,255,.6)}
+.slt.cur{border-color:var(--wa);box-shadow:0 0 0 calc(var(--s)*1.5px) var(--wa),0 0 calc(var(--s)*12px) var(--wa)}
+.slt.sel{outline:calc(var(--s)*2px) solid #fff;outline-offset:calc(var(--s)*1.5px)}
 .pcard{position:relative;width:100%;flex:none;border-radius:calc(var(--s)*16px);overflow:hidden;background:rgba(8,10,20,.94);border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);box-shadow:0 0 calc(var(--s)*20px) color-mix(in srgb,var(--wa) 25%,transparent);text-align:left}
 .pimg{position:relative;height:calc(var(--s)*148px);background:#04050a}
 .pimg>img,.pimg>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -409,6 +436,13 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     </div>
   </div>
 
+  <div id="stageList" class="ov" hidden>
+    <h2>ALL STAGES</h2>
+    <p class="note" id="slSum"></p>
+    <div id="slGrid"></div>
+    <button id="slClose" class="btn ko" type="button" data-en="Back to map">지도로</button>
+  </div>
+
   <div id="starsOv" class="ov" hidden>
     <h2>STAR REWARDS</h2>
     <p class="note" id="starTotal"></p>
@@ -461,7 +495,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
     <h2>STAGE MAP</h2>
     <p class="gold" id="mapInfo"></p>
     <button id="starBtn" class="starStrip" type="button"><b id="starNow"></b><span id="starNext"></span><i class="sbar"><i id="starFill"></i></i></button>
-    <div id="mapWorld"><div id="mapInner" class="mwIn"></div></div><div id="mapCard" class="pcard"></div>
+    <button id="mapListBtn" class="mapTool" type="button" aria-label="전체 스테이지" data-en-aria="All stages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-en="List">목록</span></button><div id="mapWorld"><div id="mapInner" class="mwIn"></div></div><div id="mapCard" class="pcard"></div>
     <div class="mapSel">
       <p class="note" id="mapSelInfo"></p>
       <div class="row">
