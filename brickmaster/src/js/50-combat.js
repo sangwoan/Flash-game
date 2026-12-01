@@ -1,7 +1,7 @@
 // Damage, kills, explosions, lasers, XP and gold.
 
 function gainXp(n) {
-  S.xp += n * (S.xpBase + 0.3 * S.lv.xp * S.mf.xp);
+  S.xp += n * (S.xpBase + 0.4 * S.lv.xp * S.mf.xp); // 학습 (v3.11): +40% a level, no free pick any more
   while (S.xp >= S.xpNeed) {
     S.xp -= S.xpNeed; S.level++; S.pendingLevels++; S.xpFlash = 1;
     S.xpNeed = BAL.xpNeed(S.level);
@@ -201,7 +201,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.11: was x(1.5+n), r 1.1+0.2n
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -251,7 +251,7 @@ function zap(from) {
     for (let i = 1; i < 6; i++) pts.push([px + (tx - px) * i / 6 + (rnd() - 0.5) * 16, py + (ty - py) * i / 6 + (rnd() - 0.5) * 16]);
     pts.push([tx, ty]);
     bolts.push({ pts, life: 0.16, max: 0.16 });
-    dealDamage(b, S.dmg * 1.5 * S.mf.chain, false);
+    dealDamage(b, S.dmg * 2 * S.mf.chain, false); // v3.11: x2 (was x1.5)
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -285,7 +285,7 @@ function acidTick() {
   let any = false;
   for (const br of S.bricks) {
     if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.3 * S.mf.acid;
+    const d = br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
     texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
     burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
     br.acid = Math.floor(br.acid / 2);
@@ -326,9 +326,12 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) br.acid = (br.acid || 0) + S.lv.acid;
-  if (S.crit && rnd() < S.crit) { d *= 3; crit = true; }
+  if (S.crit && rnd() < S.crit) { d *= 4; crit = true; } // v3.11: x4 (was x3)
   if (br.type === 'steel') sfx.steel(); else sfx.hit();
   dealDamage(br, d, crit);
+  // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
+  if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) br.frostUntil = S.turn + 1; // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);

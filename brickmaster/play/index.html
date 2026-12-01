@@ -456,7 +456,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.10'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.11'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -536,8 +536,10 @@ const BAL = {
   // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gave ~151.
   // v3.10: mastery reworked (bigger late levels, up to +60%): 1.026 -> ~125 runs, 1.029 -> ~192,
   // 1.0276 -> 139/161/150/145/158 (~151).
+  // v3.11: card rebalance (학습 lost its free pick; 공 추가, 화염탄, 연쇄 번개, 치명타, 부식 got stronger),
+  // a stronger bot overall: 1.029 -> 164/131, 1.030 -> 145/143/146/129, 1.031 -> 153/150.
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.0276,
+  hpRamp: 1.031,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -637,10 +639,10 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // 철구 damage: x1 at level 1 (piercing everything is the strength), then +1.2 a level.
 const ironMul = n => Math.round((1.2 * n - 0.2) * 10) / 10;
 const UPG = {
-  multi:  { tag: 'BALL+4', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${Math.round(4 * S.mf.multi)}개`, `+${Math.round(4 * S.mf.multi)} balls per shot`), apply() { S.balls += Math.round(4 * S.mf.multi); } },
+  multi:  { tag: 'BALL+6', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${Math.round(6 * S.mf.multi)}개`, `+${Math.round(6 * S.mf.multi)} balls per shot`), apply() { S.balls += Math.round(6 * S.mf.multi); } },
   power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * 0.6 * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
-  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${15 * n}% 확률로 3배 피해`, `${15 * n}% chance of 3× damage`), apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
-  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수면 주변에 불꽃 폭발 (공격력 ×${n + 1.5}, 레벨마다 범위도 커짐)`, `Broken bricks burst into fire (×${n + 1.5} power, wider each level)`), apply() {} },
+  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${15 * n}% 확률로 4배 피해`, `${15 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${2.5 + 1.5 * n}, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd hit on a boss, sets off a fire blast (×${2.5 + 1.5 * n} power, wider each level)`), apply() {} },
   chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
   pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${10 * n}% 확률로 벽돌을 뚫고 지나감`, `${10 * n}% chance to pass through a brick`), apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
@@ -648,8 +650,8 @@ const UPG = {
   iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 쇠공이 되어 벽돌을 모두 뚫고 ${ironMul(n)}배 피해`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to iron: pierces every brick, ×${ironMul(n)} damage`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
   bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${20 + 15 * n}% of the time (up to ${n}× each)`), apply() {} },
-  acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 30% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 30% of power`), apply() {} },
-  xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 4,  col: '#c6ff5e', w: 1.2, desc: n => L(`바로 능력 하나 더 고르기 + 경험치 획득 +${30 * n}%`, `Pick one more ability now + ${30 * n}% XP`), apply() { S.pendingLevels++; } },
+  acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
+  xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
   meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, `Each shot drops meteors on ${n + 2} random bricks (×4 power)`), apply() {} },
@@ -1698,7 +1700,7 @@ function bossEntrance(rank) {
 // Damage, kills, explosions, lasers, XP and gold.
 
 function gainXp(n) {
-  S.xp += n * (S.xpBase + 0.3 * S.lv.xp * S.mf.xp);
+  S.xp += n * (S.xpBase + 0.4 * S.lv.xp * S.mf.xp); // 학습 (v3.11): +40% a level, no free pick any more
   while (S.xp >= S.xpNeed) {
     S.xp -= S.xpNeed; S.level++; S.pendingLevels++; S.xpFlash = 1;
     S.xpNeed = BAL.xpNeed(S.level);
@@ -1898,7 +1900,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.1 + 0.2 * S.lv.fire), dmg: S.dmg * (1.5 + S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 });
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.11: was x(1.5+n), r 1.1+0.2n
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -1948,7 +1950,7 @@ function zap(from) {
     for (let i = 1; i < 6; i++) pts.push([px + (tx - px) * i / 6 + (rnd() - 0.5) * 16, py + (ty - py) * i / 6 + (rnd() - 0.5) * 16]);
     pts.push([tx, ty]);
     bolts.push({ pts, life: 0.16, max: 0.16 });
-    dealDamage(b, S.dmg * 1.5 * S.mf.chain, false);
+    dealDamage(b, S.dmg * 2 * S.mf.chain, false); // v3.11: x2 (was x1.5)
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -1982,7 +1984,7 @@ function acidTick() {
   let any = false;
   for (const br of S.bricks) {
     if (br.dead || isItem(br) || !br.acid) continue;
-    const d = br.acid * S.dmg * 0.3 * S.mf.acid;
+    const d = br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
     texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, fmtDmg(Math.round(d * 10) / 10), UPG.acid.col, 0.8, 9));
     burst(br.X + br.Wd / 2, br.Y + br.Ht / 2, UPG.acid.col, 4, 120);
     br.acid = Math.floor(br.acid / 2);
@@ -2023,9 +2025,12 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) br.acid = (br.acid || 0) + S.lv.acid;
-  if (S.crit && rnd() < S.crit) { d *= 3; crit = true; }
+  if (S.crit && rnd() < S.crit) { d *= 4; crit = true; } // v3.11: x4 (was x3)
   if (br.type === 'steel') sfx.steel(); else sfx.hit();
   dealDamage(br, d, crit);
+  // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
+  if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) br.frostUntil = S.turn + 1; // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
@@ -4220,6 +4225,7 @@ window.__bm = {
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)
   get save() { return SAVE; },
+  get choices() { return curChoices; }, // the cards on offer (balance benches)
   BAL,
   tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },
   shoot(angle) { if (S.phase !== 'aim') return; S.aim = { x: Math.cos(angle), y: Math.sin(angle) }; fire(); },

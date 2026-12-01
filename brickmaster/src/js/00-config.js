@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.10'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.11'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,8 +84,10 @@ const BAL = {
   // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gave ~151.
   // v3.10: mastery reworked (bigger late levels, up to +60%): 1.026 -> ~125 runs, 1.029 -> ~192,
   // 1.0276 -> 139/161/150/145/158 (~151).
+  // v3.11: card rebalance (학습 lost its free pick; 공 추가, 화염탄, 연쇄 번개, 치명타, 부식 got stronger),
+  // a stronger bot overall: 1.029 -> 164/131, 1.030 -> 145/143/146/129, 1.031 -> 153/150.
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.0276,
+  hpRamp: 1.031,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.

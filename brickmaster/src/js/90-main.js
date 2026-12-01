@@ -138,6 +138,7 @@ window.__bm = {
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)
   get save() { return SAVE; },
+  get choices() { return curChoices; }, // the cards on offer (balance benches)
   BAL,
   tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },
   shoot(angle) { if (S.phase !== 'aim') return; S.aim = { x: Math.cos(angle), y: Math.sin(angle) }; fire(); },
