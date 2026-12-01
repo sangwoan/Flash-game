@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.9'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.10'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,10 +81,11 @@ const BAL = {
   // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
   // v3.8: the empty top lane lets balls work the wall from above, which the bot turns into ~15% faster
   // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brought it back to ~148 (1.03: ~188).
-  // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gives ~151
-  // (1.025: ~140).
+  // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gave ~151.
+  // v3.10: mastery reworked (bigger late levels, up to +60%): 1.026 -> ~125 runs, 1.029 -> ~192,
+  // 1.0276 -> 139/161/150/145/158 (~151).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.026,
+  hpRamp: 1.0276,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.

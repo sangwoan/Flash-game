@@ -83,12 +83,17 @@ const STAR_REWARDS = [
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
-// Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
-// Mastery level L needs 3L + 0.4L² points in total and makes that card's effect 1% stronger, up to
-// level 30 (+30%): the first level comes after a run or two, the last after about 450 points.
-// (v2.5 had 5 levels of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
-const MASTERY_MAX = 30;
-const masteryNeed = L => Math.ceil(3 * L + 0.4 * L * L);
+// Card mastery: a card gains points from every run it is held in: its level, +2 on a clear. Endless
+// runs level up so often that they earn a fifth of that (MASTERY_ENDLESS).
+// v3.10: early levels come quickly and later ones slowly, but each later level is worth more.
+// Level L costs 2.2·1.14^(L-1) points (cumulative masteryNeed: level 10 at 43, 20 at 201, 30 at 785)
+// and adds +1% for levels 1-10, +2% for 11-20, +3% for 21-30 (+10/+30/+60% in total).
+// (v3.1-v3.9: 3L + 0.4L² points and +1% a level, +30% at level 30 after 450 points. v2.5: 5 levels
+// of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
+const MASTERY_MAX = 30, MASTERY_ENDLESS = 0.2;
+const masteryNeed = L => Math.ceil(2.2 * (Math.pow(1.14, L) - 1) / 0.14);
+const masteryStep = L => L <= 10 ? 1 : L <= 20 ? 2 : 3; // % that reaching level L adds
+const masteryBonus = L => (Math.min(L, 10) + 2 * clamp(L - 10, 0, 10) + 3 * clamp(L - 20, 0, 10)) / 100;
 const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; let L = 0; while (L < MASTERY_MAX && p >= masteryNeed(L + 1)) L++; return L; };
 
 // Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
@@ -104,7 +109,7 @@ const SPECS = {
 const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
 const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + 0.01 * masteryLv(k) + ENH_STEP * enhLv(k);
+const cardMul = k => 1 + masteryBonus(masteryLv(k)) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [

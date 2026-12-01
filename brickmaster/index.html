@@ -272,6 +272,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .spec.on b{color:var(--gold)}
 .spec:disabled{opacity:.45;cursor:default}
 .mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
+.mhow{margin:0 0 calc(var(--s)*4px);text-align:left;font-size:calc(var(--s)*11.5px);line-height:1.45;color:var(--dim)}
 .mrow{display:grid;grid-template-columns:1fr auto;row-gap:calc(var(--s)*4px);column-gap:calc(var(--s)*6px);align-items:center;padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
 .mrow b{font-size:calc(var(--s)*14px)}
 .mrow i{font-style:normal;color:#ffd23f;font-size:calc(var(--s)*11px);letter-spacing:.03em}
@@ -455,7 +456,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.9'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.10'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -532,10 +533,11 @@ const BAL = {
   // (v2.8 used 1.0275 after BRICK RUSH; v3.1's slower card mastery brought it back to 1.025.)
   // v3.8: the empty top lane lets balls work the wall from above, which the bot turns into ~15% faster
   // progress late (20-5 at ~128 runs instead of ~150); 1.0275 brought it back to ~148 (1.03: ~188).
-  // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gives ~151
-  // (1.025: ~140).
+  // v3.9: split-off balls deal half damage, which slowed the bot to ~173 runs; 1.026 gave ~151.
+  // v3.10: mastery reworked (bigger late levels, up to +60%): 1.026 -> ~125 runs, 1.029 -> ~192,
+  // 1.0276 -> 139/161/150/145/158 (~151).
   levelHp: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
-  hpRamp: 1.026,
+  hpRamp: 1.0276,
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -714,12 +716,17 @@ const STAR_REWARDS = [
 ];
 const starPerk = i => totalStars() >= STAR_REWARDS[i].at;
 
-// Card mastery: a card gains points from every run it is held in (its level, +2 on a clear).
-// Mastery level L needs 3L + 0.4L² points in total and makes that card's effect 1% stronger, up to
-// level 30 (+30%): the first level comes after a run or two, the last after about 450 points.
-// (v2.5 had 5 levels of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
-const MASTERY_MAX = 30;
-const masteryNeed = L => Math.ceil(3 * L + 0.4 * L * L);
+// Card mastery: a card gains points from every run it is held in: its level, +2 on a clear. Endless
+// runs level up so often that they earn a fifth of that (MASTERY_ENDLESS).
+// v3.10: early levels come quickly and later ones slowly, but each later level is worth more.
+// Level L costs 2.2·1.14^(L-1) points (cumulative masteryNeed: level 10 at 43, 20 at 201, 30 at 785)
+// and adds +1% for levels 1-10, +2% for 11-20, +3% for 21-30 (+10/+30/+60% in total).
+// (v3.1-v3.9: 3L + 0.4L² points and +1% a level, +30% at level 30 after 450 points. v2.5: 5 levels
+// of +6% at 4/12/30/60/100 points, so one run could already give +6%.)
+const MASTERY_MAX = 30, MASTERY_ENDLESS = 0.2;
+const masteryNeed = L => Math.ceil(2.2 * (Math.pow(1.14, L) - 1) / 0.14);
+const masteryStep = L => L <= 10 ? 1 : L <= 20 ? 2 : 3; // % that reaching level L adds
+const masteryBonus = L => (Math.min(L, 10) + 2 * clamp(L - 10, 0, 10) + 3 * clamp(L - 20, 0, 10)) / 100;
 const masteryLv = k => { const p = (SAVE.mastery && SAVE.mastery[k]) || 0; let L = 0; while (L < MASTERY_MAX && p >= masteryNeed(L + 1)) L++; return L; };
 
 // Specialisations: one playstyle at a time, free to switch between runs (need = levels cleared).
@@ -735,7 +742,7 @@ const SPECS = {
 const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
 const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + 0.01 * masteryLv(k) + ENH_STEP * enhLv(k);
+const cardMul = k => 1 + masteryBonus(masteryLv(k)) + ENH_STEP * enhLv(k);
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -2364,7 +2371,7 @@ function hideShieldOffer() { $('shieldOffer').hidden = true; clearTimeout(offerT
 let runGold = 0, runCleared = false;
 function showResults(cleared = false) {
   hideShieldOffer();
-  S.phase = 'over';
+  S.phase = 'over'; pauseBtn.hidden = true; // at once, not on the next frame
   runCleared = cleared;
   const reached = S.turn - 1;
   let stars = 0, bonus = 0, first = false, note = '';
@@ -2393,11 +2400,11 @@ function showResults(cleared = false) {
     if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
     note = notes.join(' · ');
   }
-  // mastery: every card held this run earns its level in points (+2 each on a clear)
+  // mastery: every card held this run earns its level in points (+2 each on a clear); endless a fifth
   const mNotes = [];
   for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
     const was = masteryLv(k);
-    SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
+    SAVE.mastery[k] = Math.round(((SAVE.mastery[k] || 0) + (S.lv[k] + (cleared ? 2 : 0)) * (STG.endless ? MASTERY_ENDLESS : 1)) * 10) / 10;
     if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
@@ -2491,6 +2498,10 @@ function renderShop() {
 // Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
   list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
+  const how = document.createElement('p'); how.className = 'mhow';
+  how.textContent = L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
+    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.');
+  list.appendChild(how);
   const open = SAVE.unlocked >= ENH_NEED;
   if (!open) {
     const row = document.createElement('div'); row.className = 'meta lockedRow';
@@ -2504,7 +2515,7 @@ function renderShopExtras(list) {
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
     el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `${L('다음', 'Next')} ${p}/${next}` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `${L('다음', 'Next')} ${Math.floor(p)}/${next} (+${masteryStep(ml + 1)}%)` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;

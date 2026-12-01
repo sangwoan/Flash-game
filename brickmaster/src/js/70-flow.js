@@ -202,7 +202,7 @@ function hideShieldOffer() { $('shieldOffer').hidden = true; clearTimeout(offerT
 let runGold = 0, runCleared = false;
 function showResults(cleared = false) {
   hideShieldOffer();
-  S.phase = 'over';
+  S.phase = 'over'; pauseBtn.hidden = true; // at once, not on the next frame
   runCleared = cleared;
   const reached = S.turn - 1;
   let stars = 0, bonus = 0, first = false, note = '';
@@ -231,11 +231,11 @@ function showResults(cleared = false) {
     if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
     note = notes.join(' · ');
   }
-  // mastery: every card held this run earns its level in points (+2 each on a clear)
+  // mastery: every card held this run earns its level in points (+2 each on a clear); endless a fifth
   const mNotes = [];
   for (const k of Object.keys(UPG)) if (S.lv[k] > 0) {
     const was = masteryLv(k);
-    SAVE.mastery[k] = (SAVE.mastery[k] || 0) + S.lv[k] + (cleared ? 2 : 0);
+    SAVE.mastery[k] = Math.round(((SAVE.mastery[k] || 0) + (S.lv[k] + (cleared ? 2 : 0)) * (STG.endless ? MASTERY_ENDLESS : 1)) * 10) / 10;
     if (masteryLv(k) > was) mNotes.push(`${UPG[k].name} Lv${masteryLv(k)}`);
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
@@ -329,6 +329,10 @@ function renderShop() {
 // Card enhancement and mastery, one tile per card the player can draw.
 function renderShopExtras(list) {
   list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
+  const how = document.createElement('p'); how.className = 'mhow';
+  how.textContent = L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
+    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.');
+  list.appendChild(how);
   const open = SAVE.unlocked >= ENH_NEED;
   if (!open) {
     const row = document.createElement('div'); row.className = 'meta lockedRow';
@@ -342,7 +346,7 @@ function renderShopExtras(list) {
     const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
     el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
       + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `${L('다음', 'Next')} ${p}/${next}` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+      + `<small>${next ? `${L('다음', 'Next')} ${Math.floor(p)}/${next} (+${masteryStep(ml + 1)}%)` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
       btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
