@@ -364,27 +364,92 @@ function drawShards() {
 }
 
 // ---------- particles ----------
-// 부식 (v3.14): the brick fills from below with acid, higher the more stacks it holds (1: about a quarter,
-// 7: two thirds, 14: four fifths), and right to the top, glowing, when the stacks will eat all of its HP
-// at the end of the turn; the surface sloshes and bubbles rise.
-function drawAcid(br, w, h, now) {
-  const ripe = br.acid && acidDmg(br) >= br.hp, target = !br.acid ? 0 : ripe ? 1 : 0.16 + 0.74 * (1 - Math.exp(-br.acid / 7));
-  br.acidVis = (br.acidVis || 0) + (target - (br.acidVis || 0)) * 0.16; // rises smoothly after each hit
-  if (br.acidVis < 0.02) return;
-  const lvl = br.acidVis, top = h * (1 - lvl), t = now / 1000 + br.id * 0.7, full = ripe && lvl > 0.97;
-  const surf = x => top + Math.sin(t * 3.1 + x / 8) * 1.5 + Math.sin(t * 5.7 + x / 4.6) * 0.7;
-  ctx.save(); brickPath(0, 0, w, h); ctx.clip();
-  ctx.beginPath(); ctx.moveTo(0, h); for (let x = 0; x <= w; x += 4) ctx.lineTo(x, surf(x)); ctx.lineTo(w, h); ctx.closePath();
-  const g = ctx.createLinearGradient(0, top, 0, h); g.addColorStop(0, full ? 'rgba(190,255,90,.62)' : 'rgba(166,255,61,.46)'); g.addColorStop(1, 'rgba(40,120,10,.3)');
-  ctx.fillStyle = g; ctx.fill();
-  if (full) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now / 110 + br.id); ctx.fillStyle = '#d8ff9a'; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; } // ripe: it will dissolve this turn
-  ctx.beginPath(); for (let x = 0; x <= w; x += 4) x ? ctx.lineTo(x, surf(x)) : ctx.moveTo(x, surf(x));
-  ctx.strokeStyle = full ? `rgba(235,255,190,${0.75 + 0.25 * Math.sin(now / 80)})` : 'rgba(200,255,120,.85)'; ctx.lineWidth = full ? 1.8 : 1.3; ctx.stroke();
-  ctx.fillStyle = 'rgba(232,255,200,.6)';
-  for (let i = 0; i < 3; i++) {
-    const ph = (t * (0.5 + i * 0.13) + i / 3) % 1, bx = w * (0.22 + 0.28 * i) + Math.sin(t * 2.3 + i * 2) * 2.5, by = h - 2 - (h - top) * ph;
-    if (by > top + 2.5) { ctx.beginPath(); ctx.arc(bx, by, 0.9 + ph * 1.3, 0, Math.PI * 2); ctx.fill(); }
+// 부식 (v3.16): acid eats the brick instead of filling it. Blotches of corroded sludge with burning
+// toxic-green rims spread in from its edges as the stacks build (eating into its neon outline), pitted
+// with holes; bubbles fizz and pop on them, a drop of acid swells under the brick and falls, and a wisp
+// of vapour rises. Stacks set how much is eaten (1: one small blotch, 7: most of the edges, 14+: nearly
+// all); a brick the stacks will dissolve this turn is almost covered and its outline pulses. When the
+// acid bursts at the end of the turn the blotches flare. The blotches are drawn once per brick and level
+// into a small canvas (acidLayer); bubbles, drops and vapour are drawn live.
+const ACID_SPOTS = 7;
+function acidSpots(br) { // where a brick's blotches go (fixed per brick): five from its edges, two inside
+  if (br._aS && br._aS.w === br.Wd && br._aS.h === br.Ht) return br._aS;
+  const r = seeded((br.id * 7919) % 233280), w = br.Wd, h = br.Ht, spots = [];
+  for (let i = 0; i < ACID_SPOTS; i++) {
+    let x, y;
+    if (i < 5) { const side = Math.floor(r() * 4); x = side < 2 ? 4 + r() * (w - 8) : side === 2 ? 1 : w - 1; y = side < 2 ? (side ? h - 1 : 1) : 4 + r() * (h - 8); }
+    else { x = w * (0.22 + 0.56 * r()); y = h * (0.3 + 0.4 * r()); }
+    const k = []; for (let j = 0; j < 13; j++) k.push(j % 2 ? 0.48 + 0.3 * r() : 0.75 + 0.25 * r()); // ragged, eaten edge
+    const cracks = []; for (let j = 0; j < 3; j++) cracks.push([r() * Math.PI * 2, 0.5 + r() * 0.6, (r() - 0.5) * 0.9]); // hairline cracks out of the hole
+    spots.push({ x, y, r0: 4 + r() * 3, grow: 7 + r() * 8, k, cracks, pits: [[r() - 0.5, r() - 0.5, 0.8 + r() * 0.9], [r() - 0.5, r() - 0.5, 0.5 + r() * 0.8]] });
   }
+  spots.w = w; spots.h = h;
+  return (br._aS = spots);
+}
+function blobPath(g, x, y, R, k) { // a lumpy closed curve through len(k) points round (x, y)
+  const n = k.length, P = k.map((kk, i) => [x + Math.cos(i / n * Math.PI * 2) * R * kk, y + Math.sin(i / n * Math.PI * 2) * R * kk]);
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m0 = mid(P[n - 1], P[0]);
+  g.beginPath(); g.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) { const m = mid(P[i], P[(i + 1) % n]); g.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
+  g.closePath();
+}
+const acidCount = (sev) => Math.max(1, Math.ceil(sev * ACID_SPOTS));
+const acidR = (s, i, n, sev) => s.r0 + s.grow * sev * (i < n - 1 ? 1 : Math.max(0.25, sev * ACID_SPOTS - (n - 1))); // the newest blotch grows in
+function acidLayer(br, sev, ripe) {
+  const f = Math.min(3, scale * dpr), key = Math.round(sev * 14) + (ripe ? 'r' : '') + '@' + f.toFixed(2);
+  if (br._aL && br._aL.key === key) return br._aL.c;
+  const w = br.Wd, h = br.Ht, c = (br._aL && br._aL.c) || document.createElement('canvas');
+  c.width = Math.ceil(w * f); c.height = Math.ceil(h * f);
+  const g = c.getContext('2d'); g.setTransform(f, 0, 0, f, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round';
+  const sp = acidSpots(br), n = acidCount(sev);
+  for (let i = 0; i < n; i++) {
+    const s = sp[i], R = acidR(s, i, n, sev);
+    const sc = g.createRadialGradient(s.x, s.y, R * 0.8, s.x, s.y, R * 1.45); // scorched, weakened material round the hole
+    sc.addColorStop(0, 'rgba(10,20,4,.55)'); sc.addColorStop(1, 'rgba(10,20,4,0)'); g.fillStyle = sc; g.beginPath(); g.arc(s.x, s.y, R * 1.45, 0, Math.PI * 2); g.fill();
+    const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, R); // the hole: black, a sickly green at its lip
+    gr.addColorStop(0, 'rgba(1,4,1,.97)'); gr.addColorStop(0.72, 'rgba(6,18,3,.95)'); gr.addColorStop(1, 'rgba(40,95,10,.85)');
+    blobPath(g, s.x, s.y, R, s.k); g.fillStyle = gr; g.fill();
+    g.strokeStyle = 'rgba(166,255,61,.38)'; g.lineWidth = 2.6; g.stroke(); // the burning edge: a glow and a hot line
+    g.strokeStyle = 'rgba(236,255,150,.95)'; g.lineWidth = 0.7; g.stroke();
+    g.strokeStyle = 'rgba(150,230,60,.55)'; g.lineWidth = 0.6; g.beginPath(); // hairline cracks spreading from it
+    for (const [a, l, bend] of s.cracks) { const x0 = s.x + Math.cos(a) * R * 0.95, y0 = s.y + Math.sin(a) * R * 0.95, L = R * l * (0.6 + sev); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a + bend) * L * 0.55, y0 + Math.sin(a + bend) * L * 0.55); g.lineTo(x0 + Math.cos(a - bend * 0.6) * L, y0 + Math.sin(a - bend * 0.6) * L); }
+    g.stroke();
+    for (const [px, py, pr] of s.pits) { // pits eaten into the sludge
+      const x = s.x + px * R, y = s.y + py * R; g.beginPath(); g.arc(x, y, pr * (0.6 + sev * 0.6), 0, Math.PI * 2);
+      g.fillStyle = 'rgba(0,0,0,.8)'; g.fill(); g.strokeStyle = 'rgba(190,255,90,.75)'; g.lineWidth = 0.5; g.stroke();
+    }
+  }
+  br._aL = { key, c }; return c;
+}
+function drawAcid(br, w, h, now) {
+  const ripe = br.acid && acidDmg(br) >= br.hp, target = !br.acid ? 0 : ripe ? 1 : 0.2 + 0.7 * (1 - Math.exp(-br.acid / 7)), cur = br.acidVis || 0;
+  br.acidVis = cur + (target - cur) * (target > cur ? 0.12 : 0.03); // eats in quickly, recedes slowly
+  const sev = br.acidVis; if (sev < 0.03) return;
+  const t = now / 1000 + br.id * 0.13, sp = acidSpots(br), n = acidCount(sev), layer = acidLayer(br, sev, ripe);
+  ctx.save(); brickPath(0, 0, w, h); ctx.clip();
+  ctx.drawImage(layer, 0, 0, w, h);
+  if (br.acidFlash > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.acidFlash; ctx.drawImage(layer, 0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; br.acidFlash *= 0.9; } // it bursts: the burns flare
+  ctx.lineWidth = 0.7; // fizz: bubbles swell on the blotches and pop
+  for (let i = 0; i < n; i++) {
+    const s = sp[i], R = acidR(s, i, n, sev);
+    for (let j = 0; j < 2; j++) {
+      const ph = (t * (0.85 + j * 0.37 + i * 0.09) + i * 0.29 + j * 0.5) % 1, an = (i * 3 + j * 5) * 0.9 + Math.floor(t * 0.85 + i * 0.4 + j * 0.6) * 2.1;
+      const bx = s.x + Math.cos(an) * R * 0.45, by = s.y + Math.sin(an) * R * 0.45;
+      if (ph < 0.82) { ctx.globalAlpha = 0.8; ctx.strokeStyle = '#d8ff9a'; ctx.beginPath(); ctx.arc(bx, by, 0.5 + ph * 2, 0, Math.PI * 2); ctx.stroke(); }
+      else { ctx.globalAlpha = (1 - ph) * 3.2; ctx.strokeStyle = '#a6ff3d'; ctx.beginPath(); ctx.arc(bx, by, 2.2 + (ph - 0.82) * 14, 0, Math.PI * 2); ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+  if (ripe) { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 90 + br.id); ctx.strokeStyle = '#c8ff6a'; ctx.lineWidth = 2; brickPath(0, 0, w, h); ctx.stroke(); ctx.restore(); }
+  if (sev < 0.3) return;
+  // a drop of acid swells under the brick, then falls
+  const dp = 1.5 + (br.id % 5) * 0.21, ph = (t / dp) % 1, dx = 6 + (w - 12) * (((br.id * 7) % 10) / 10);
+  ctx.save(); ctx.fillStyle = '#a6ff3d';
+  if (ph < 0.62) { const k = ph / 0.62, rr2 = 0.6 + 1.6 * k; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(dx, h + rr2 * 0.8, rr2, 0, Math.PI * 2); ctx.fill(); }
+  else { const k = (ph - 0.62) / 0.38, dy = h + 2 + 70 * k * k, rr2 = 2.1; ctx.globalAlpha = 0.9 * (1 - k); ctx.beginPath(); ctx.arc(dx, dy, rr2, 0, Math.PI * 2); ctx.moveTo(dx - rr2 * 0.8, dy - rr2 * 0.5); ctx.lineTo(dx, dy - rr2 * 2.6); ctx.lineTo(dx + rr2 * 0.8, dy - rr2 * 0.5); ctx.fill(); }
+  // and a wisp of vapour rises off the top
+  const vq = (t / 1.9 + 0.5) % 1, vx = sp[0].x + Math.sin(t * 2 + br.id) * 3, vr = 5 + 10 * vq;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - vq) * 0.32 * sev; ctx.drawImage(glow('#a6ff3d'), vx - vr, -4 - 20 * vq - vr, vr * 2, vr * 2);
   ctx.restore();
 }
 // The ACID total over the field while the corroded bricks burst (counts up, pops on each one).
@@ -426,6 +491,9 @@ function drawParticles() {
     } else if (p.kind === 'bit') { // a digital bit: a crisp square that blinks as it fades
       if (p.life < 0.6 && Math.floor(p.life * 20) % 2) continue;
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s); ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'fume') { // acid vapour: a soft green puff that swells as it rises
+      const r = s * (1 + (1 - p.life / p.max) * 2.2); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.globalAlpha = a * 0.3;
+      ctx.drawImage(glow(p.col), p.x - r, p.y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'bubble') { // acid: a hollow bubble with a glint
       ctx.strokeStyle = p.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#f2ffe0'; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, Math.max(0.5, s * 0.28), 0, Math.PI * 2); ctx.fill();
@@ -674,10 +742,10 @@ function drawCallout(bw) {
   ctx.restore();
 }
 // ---------- multi-break callout (v3.15): a HUD panel ----------
-// The word decrypts in (random glyphs settle into letters, left to right) inside a dark panel with corner
+// The word is revealed by a bright cursor sweeping left to right (letters flash white as it passes; v3.16,
+// the scrambled glyphs of v3.15 read as typos) inside a dark panel with corner
 // brackets, a CHAIN xN readout and four tier bars; it holds in the middle lane for about 1.5 s, then
 // docks as a small chip in the empty top lane until the effect ends, and glitches out.
-const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789<>/#';
 function drawTierCallout(bw) {
   const age = bw.max - bw.life, tier = bw.tier, gold = tier >= 3, col = gold ? TH.css.gold : TIER_COL()[tier][0], col2 = gold ? '#ffffff' : TIER_COL()[tier][1];
   const de = easeOut(clamp((age - 1.5) / 0.45, 0, 1)), out = clamp(bw.life / 0.3, 0, 1), inn = easeOut(clamp(age / 0.16, 0, 1));
@@ -713,19 +781,27 @@ function drawTierCallout(bw) {
   // the word: decrypting glyphs, a red/cyan split behind, a glow, a sheen passing once (gold foil at the top tier)
   ctx.font = DISP(size); ctx.textAlign = 'center';
   let gx = -tw / 2; const cy = size * TH.dsz * 0.12, xs = ws.map(w => { const c = gx + w / 2; gx += w + sp; return c; });
-  const chars = [...word].map((c, i) => age >= 0.05 + i * 0.34 / word.length ? c : GLYPHS[(i * 31 + Math.floor(age * 28) * 17) % GLYPHS.length]);
+  const chars = [...word], cur = -tw / 2 - 8 + (tw + 16) * easeOut(clamp(age / 0.42, 0, 1));
+  const vis = xs.map((x, i) => clamp((cur - (x + ws[i] / 2) - 2) / 5, 0, 1)), each = (a, f) => chars.forEach((c, i) => { if (vis[i] > 0) { ctx.globalAlpha = a * vis[i]; f(c, i); } }); // a letter shows once the cursor is past it, so the cursor never crosses a visible letter
   const ga = ctx.globalAlpha, docked = de > 0.6; // docked: no split or blur (cheap for the seconds it stays)
   if (!docked) {
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * 0.55; ctx.fillStyle = '#ff2b6a'; chars.forEach((c, i) => ctx.fillText(c, xs[i] - 1.4, cy));
-    ctx.fillStyle = '#00e5ff'; chars.forEach((c, i) => ctx.fillText(c, xs[i] + 1.4, cy));
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ff2b6a'; each(ga * 0.4, (c, i) => ctx.fillText(c, xs[i] - 1, cy));
+    ctx.fillStyle = '#00e5ff'; each(ga * 0.4, (c, i) => ctx.fillText(c, xs[i] + 1, cy));
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga;
   }
   let fill = '#ffffff';
   if (gold) { const off = ((age * 220) % (tw * 2 + 120)) - tw - 60, g = ctx.createLinearGradient(off - 80, -size, off + 80, size); g.addColorStop(0, '#ffd23f'); g.addColorStop(0.45, '#fff6d0'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#ff9f1a'); fill = g; }
   if (!docked) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
-  ctx.fillStyle = fill; chars.forEach((c, i) => ctx.fillText(c, xs[i], cy)); ctx.shadowBlur = 0;
+  ctx.fillStyle = fill; each(ga, (c, i) => ctx.fillText(c, xs[i], cy)); ctx.shadowBlur = 0;
+  if (age < 0.6) { // the cursor, and the letters it just passed flashing white
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffffff';
+    each(ga, (c, i) => { const k = clamp(1 - (cur - xs[i]) / 40, 0, 1); if (k > 0) { ctx.globalAlpha *= k * 0.9; ctx.fillText(c, xs[i], cy); } });
+    const ca = ga * clamp(1 - (age - 0.42) / 0.18, 0, 1), cx2 = Math.min(cur, tw / 2 + 8); ctx.globalAlpha = ca; ctx.fillRect(cx2 - 1, -size * 0.75, 2, size * 1.5);
+    ctx.globalAlpha = ca * 0.3; ctx.fillStyle = col; ctx.fillRect(cx2 - 2, -size * 0.8, 6, size * 1.6);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga;
+  }
   const p = (age - 0.4) / 0.6;
-  if (p > 0 && p < 1) { const sx = -tw / 2 - 30 + (tw + 60) * p, sg = ctx.createLinearGradient(sx - 22, 0, sx + 22, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; chars.forEach((c, i) => ctx.fillText(c, xs[i], cy)); ctx.globalCompositeOperation = 'source-over'; }
+  if (p > 0 && p < 1) { const sx = -tw / 2 - 30 + (tw + 60) * p, sg = ctx.createLinearGradient(sx - 22, 0, sx + 22, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; each(ga, (c, i) => ctx.fillText(c, xs[i], cy)); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga; }
   // a timer line that drains along the bottom edge for the rest of the effect
   const left = clamp(bw.life / (bw.max - 0.2), 0, 1); ctx.fillStyle = col2; ctx.globalAlpha = ga * 0.8; ctx.fillRect(-hw + 12, hh - 4, (hw * 2 - 24) * left, 1.5);
   ctx.restore();

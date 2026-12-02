@@ -309,7 +309,8 @@ function acidStep(dt) {
     for (let k = 0; k < 7 && parts.length < 700; k++)
       parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
     if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
-    br.acid = Math.floor(br.acid / 2); br.acidVis = 0;
+    for (let k = 0; k < 3 && parts.length < 700; k++) parts.push({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 });
+    br.acid = Math.floor(br.acid / 2); br.acidFlash = 0.9; // the burns flare, then the corrosion recedes a little
     q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
     sfx.sizzle(q.i);
     dealDamage(br, d, false);
