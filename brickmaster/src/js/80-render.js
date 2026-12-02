@@ -465,6 +465,11 @@ function drawAcidLabel() {
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 46, -15); ctx.lineTo(d * 74, -15); ctx.stroke(); }
   ctx.restore();
 }
+let smokeCv = null; // a soft grey puff, drawn over (not added to) what is behind it
+function smokeSprite() {
+  if (!smokeCv) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(120,112,130,1)'); gr.addColorStop(0.5, 'rgba(80,76,92,.55)'); gr.addColorStop(1, 'rgba(50,48,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); smokeCv = c; }
+  return smokeCv;
+}
 function drawParticles() {
   for (const p of parts) {
     const a = Math.min(1, p.life / p.max * 1.6), s = p.size;
@@ -488,6 +493,19 @@ function drawParticles() {
       ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
       ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'ember') { // a glowing ember with a short trail (fire, meteors)
+      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.strokeStyle = p.col; ctx.lineWidth = s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
+      ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'smoke') { // a soft dark puff that swells as it rises
+      const r = s * (1 + (1 - p.life / p.max) * 1.6); ctx.globalAlpha = a * 0.38; ctx.drawImage(smokeSprite(), p.x - r, p.y - r, r * 2, r * 2);
+    } else if (p.kind === 'drop') { // a drop of acid with a glint
+      ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, 6.283); ctx.fill(); ctx.fillStyle = '#f2ffe0'; ctx.globalAlpha = a * 0.8; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, s * 0.35, 0, 6.283); ctx.fill();
+    } else if (p.kind === 'chip') { // a chip of brick knocked off by the iron ball
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-s / 2, -s * 0.35, s, s * 0.7); ctx.restore();
+    } else if (p.kind === 'ice') { // a shard of ice from a frozen brick
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.55, s * 0.6); ctx.lineTo(-s * 0.5, s * 0.4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();
     } else if (p.kind === 'bit') { // a digital bit: a crisp square that blinks as it fades
       if (p.life < 0.6 && Math.floor(p.life * 20) % 2) continue;
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s); ctx.globalCompositeOperation = 'source-over';
@@ -1087,12 +1105,16 @@ function drawBalls(now) {
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // iron balls: heavy steel spheres
+  // iron balls: heavy steel spheres with a motion streak; after a hit they glow hot for a moment
   for (const b of S.movers) if (b.iron) {
+    const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = '#c9d1e3'; ctx.lineWidth = b.r * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - ux * b.r * 2.4, b.y - uy * b.r * 2.4); ctx.stroke(); ctx.globalAlpha = 1;
     const g = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.4, 1, b.x, b.y, b.r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#c9d1e3'); g.addColorStop(1, '#4b5368');
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#c9d1e3'); g.addColorStop(0.75, '#6b7389'); g.addColorStop(1, '#3a4152');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#2a2f3d'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = '#1e222d'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (b.heat > 0.03) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = b.heat; ctx.drawImage(glow('#ff8a3d'), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2); ctx.fillStyle = '#ffb36b'; ctx.globalAlpha = b.heat * 0.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; b.heat *= 0.9; }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 2, -2.5, -1.0); ctx.stroke();
   }
 }
 
@@ -1243,6 +1265,7 @@ function draw(now) {
   if (S.orbsGot) outlined('+' + S.orbsGot, clamp(S.nextLaunchX ?? S.launchX, 30, W - 30), LY + 42, TH.accent, 8);
 
   drawParticles();
+  drawSkillFx(); // the cards' own effects (55-skillfx.js)
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (const g of rings) {
     const t = 1 - g.life / g.max, e = 1 - Math.pow(1 - t, 3), r = g.r * (0.3 + 0.7 * e);
@@ -1253,13 +1276,14 @@ function draw(now) {
   ctx.restore();
   drawMultiFx();
   ctx.globalAlpha = 1;
-  for (const b of bolts) {
-    ctx.globalAlpha = b.life / b.max;
-    for (const [col, lw] of [[b.col || TH.accent, 3], ['#ffffff', 1.2]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-      b.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-    }
+  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const b of bolts) { // 연쇄 번개 (v3.17): a wide glow, a bright body, a white core and forks, flickering
+    const a = b.life / b.max, fl = b.zap ? 0.6 + 0.4 * rnd() : 1, col = b.col || (b.zap ? '#a5e9ff' : TH.accent);
+    ctx.beginPath(); b.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    if (b.branches) for (const [x0, y0, x1, y1, x2, y2] of b.branches) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); }
+    for (const [c, lw, al] of b.zap ? [[col, 10, 0.18], [col, 3.4, 0.9], ['#ffffff', 1.4, 1]] : [[col, 3, 1], ['#ffffff', 1.2, 1]]) { ctx.globalAlpha = a * al * fl; ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.stroke(); }
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const refined = TH.wordStyle === 'refined';

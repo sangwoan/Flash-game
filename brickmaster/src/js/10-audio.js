@@ -49,6 +49,8 @@ const sfx = {
   wall() { if (gate('wall', 60)) tone(180, 0.02, 'triangle', 0.02); },
   brk(c) { if (!gate('brk', 32)) return; const f = 330 * Math.pow(2, Math.min(c, 24) / 12); tone(f, 0.09, 'triangle', 0.09); tone(f * 2, 0.05, 'square', 0.02); },
   boom() { if (!gate('boom', 70)) return; noise(0.28, 0.22, 800); tone(120, 0.22, 'sine', 0.2, 0.35); },
+  fire() { if (!gate('fire', 70)) return; noise(0.18, 0.08, 1100); tone(150, 0.16, 'sine', 0.07, 0.5); }, // 화염탄: a soft whoomp
+  clang() { if (!gate('clang', 45)) return; tone(68, 0.22, 'sine', 0.26, 0.55); noise(0.07, 0.12, 2600); tone(1180 + rnd() * 160, 0.28, 'triangle', 0.045, 0.85); tone(2350, 0.12, 'square', 0.012, 0.9); }, // 철구: a thud and a ring of metal
   zap() { if (gate('zap', 60)) tone(1500, 0.09, 'sawtooth', 0.03, 0.25); },
   laser() { if (gate('laser', 50)) { tone(2200, 0.12, 'sawtooth', 0.035, 0.2); noise(0.08, 0.05, 4000); } },
   slime() { if (gate('slime', 60)) tone(200, 0.12, 'sine', 0.1, 2.2); },

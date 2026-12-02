@@ -156,6 +156,7 @@ function mainBossDown(br) {
 
 function kill(br) {
   br.dead = true; clearCells(br);
+  if (br.frostUntil >= S.turn) iceShatterFx(br);
   const cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2, boss = br.type === 'boss';
   shatter(br);
   // light: a bloom where it broke, a pillar of light, and a flash on the black behind it
@@ -230,12 +231,11 @@ function processBlasts(dt) {
   const due = S.blasts.filter(b => b.t <= 0);
   S.blasts = S.blasts.filter(b => b.t > 0);
   for (const b of due) {
-    const col = b.kind === 'bomb' ? TH.css.hot : b.kind === 'meteor' ? UPG.meteor.col : b.kind === 'void' ? UPG.void.col : '#ff8a3d';
-    const big = b.kind === 'bomb' || b.kind === 'void'; // the ring traces the area actually hit
-    rings.push({ x: b.x, y: b.y, r: b.rad * (big ? 0.8 : 0.62), life: b.kind === 'void' ? 0.5 : 0.3, max: b.kind === 'void' ? 0.5 : 0.3, col });
-    burst(b.x, b.y, col, big ? 18 : 6, b.kind === 'void' ? 340 : 240);
+    if (b.kind === 'void') { // the vortex implodes (vortexFx draws it); a ring traces the area hit
+      rings.push({ x: b.x, y: b.y, r: b.rad * 0.8, life: 0.5, max: 0.5, col: UPG.void.col }); burst(b.x, b.y, UPG.void.col, 18, 340);
+    } else fireBlastFx(b.x, b.y, b.rad, b.kind); // fire, bombs and meteors: a fireball (55-skillfx.js)
     if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); S.hitstop = Math.max(S.hitstop, 0.04); }
-    else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else shake(1.2);
+    else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else { shake(1.2); sfx.fire(); }
     for (const br of S.bricks) {
       if (br.dead || isItem(br)) continue;
       const dx = Math.max(br.X - b.x, 0, b.x - (br.X + br.Wd)), dy = Math.max(br.Y - b.y, 0, b.y - (br.Y + br.Ht));
@@ -258,7 +258,10 @@ function zap(from) {
     const tx = b.X + b.Wd / 2, ty = b.Y + b.Ht / 2, pts = [[px, py]];
     for (let i = 1; i < 6; i++) pts.push([px + (tx - px) * i / 6 + (rnd() - 0.5) * 16, py + (ty - py) * i / 6 + (rnd() - 0.5) * 16]);
     pts.push([tx, ty]);
-    bolts.push({ pts, life: 0.16, max: 0.16 });
+    const branches = []; // short forks off the bolt
+    for (let i = 1; i < pts.length - 1; i++) if (rnd() < 0.45) { const [x0, y0] = pts[i], a = Math.atan2(ty - py, tx - px) + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 10 + rnd() * 18; branches.push([x0, y0, x0 + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y0 + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]); }
+    bolts.push({ pts, branches, zap: true, life: 0.22, max: 0.22 });
+    zapHitFx(tx, ty);
     dealDamage(b, S.dmg * 2 * S.mf.chain, false); // v3.11: x2 (was x1.5)
     px = tx; py = ty;
   }
@@ -270,8 +273,8 @@ function meteors() {
   const pool = S.bricks.filter(b => !b.dead && !isItem(b));
   for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
     const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.12 + i * 0.09 });
-    bolts.push({ pts: [[x - 70, TOP], [x - 35, (TOP + y) / 2], [x, y]], life: 0.25 + i * 0.09, max: 0.25 + i * 0.09, col: UPG.meteor.col });
+    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });
+    meteorFx(x - 90 + rnd() * 40, TOP - 30, x, y, 0.26 + i * 0.1); // long enough to see it fall
   }
 }
 // 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest.
@@ -285,6 +288,7 @@ function voidBlast() {
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
   S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
+  vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
 }
@@ -310,6 +314,7 @@ function acidStep(dt) {
       parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
     if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
     for (let k = 0; k < 3 && parts.length < 700; k++) parts.push({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 });
+    acidPlumeFx(cx, br.Y + br.Ht * 0.4, br.Wd); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (rnd() - 0.5) * 2.8, v = 80 + rnd() * 120; addPart({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4 + rnd() * 0.3, max: 0.7, size: 1.4 + rnd() * 1.6, col: UPG.acid.col, kind: 'drop', g: 520 }); }
     br.acid = Math.floor(br.acid / 2); br.acidFlash = 0.9; // the burns flare, then the corrosion recedes a little
     q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
     sfx.sizzle(q.i);
@@ -331,6 +336,15 @@ function fireLaser(item) {
   sfx.laser();
 }
 
+// the bricks touching br on its four sides (by grid cell; a wide brick has several above and below)
+// The bricks round a brick: the four sides, and with diag the corners too.
+function neighbours(br, diag) {
+  const out = new Set(), at = (r, c) => { if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return; const o = grid[r * COLS + c]; if (o && o !== br && !o.dead && !isItem(o)) out.add(o); };
+  at(br.r, br.c - 1); at(br.r, br.c + br.span);
+  for (let k = br.c; k < br.c + br.span; k++) { at(br.r - 1, k); at(br.r + 1, k); }
+  if (diag) for (const r of [br.r - 1, br.r + 1]) { at(r, br.c - 1); at(r, br.c + br.span); }
+  return out;
+}
 function hitBrick(br, b) {
   let d = S.dmg, crit = false;
   // knockback and shards push the brick away from the ball
@@ -340,21 +354,26 @@ function hitBrick(br, b) {
     const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.2, v = 260 + rnd() * 220;
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
-  if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron;
+  if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron; // 철구: every hit lands hard (and shakes the bricks round it, below)
   if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
     d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
     b.rush = Math.min(20, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
-  if (S.lv.acid && !isItem(br)) br.acid = (br.acid || 0) + S.lv.acid;
-  if (S.crit && rnd() < S.crit) { d *= 4; crit = true; } // v3.11: x4 (was x3)
-  if (br.type === 'steel') sfx.steel(); else sfx.hit();
+  if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < 520 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
+  if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
+  if (br.type === 'steel') sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
+  if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
+    for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
+    ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang(); S.hitstop = Math.max(S.hitstop, 0.025); // a beat of hit-stop sells the weight
+    texts.push(mkText(b.x, b.y - 8, fmtDmg(Math.round(d * 10) / 10), '#e8eefc', 0.55, 10));
+  }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
   if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
     S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
-  if (S.lv.frost && !br.dead) br.frostUntil = S.turn + 1; // 서리: frozen this turn and the next
+  if (S.lv.frost && !br.dead) { if (!(br.frostUntil >= S.turn)) freezeFx(br.X + br.Wd / 2, br.Y + br.Ht / 2); br.frostUntil = S.turn + 1; } // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
   if (S.lv.split > 0 && !b.temp && !b.split) {

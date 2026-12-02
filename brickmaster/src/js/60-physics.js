@@ -36,8 +36,8 @@ function collide(b, axis, prev) {
     if (!br || br.dead) continue;
     if (isItem(br)) { touchItem(b, br, r, c); continue; }
     if (b.ghost.has(br) || !overlaps(b, br)) continue;
-    if (b.iron) { b.ghost.add(br); hitBrick(br, b); continue; } // iron ball ploughs through
-    if (S.pierce && rnd() < S.pierce) { b.ghost.add(br); hitBrick(br, b); continue; }
+    // v3.17: the iron ball no longer ploughs through; it bounces and hits hard (see hitBrick)
+    if (S.pierce && !b.iron && rnd() < S.pierce) { b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue; }
     // Push out on the side the ball's centre is on (not by velocity sign), and never
     // through a wall: a ball squeezed between a brick and the wall bounces vertically.
     let nx = null;

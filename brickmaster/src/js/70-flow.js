@@ -644,6 +644,9 @@ function updateFx(dt) {
   for (const p of pops) p.life -= dt; pops = pops.filter(p => p.life > 0);
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
+  for (const f of skfx) f.t += dt; skfx = skfx.filter(f => f.t < f.max);
+  if (S.lv && S.lv.fire > 0 && S.movers) for (const b of S.movers) if (!b.splitKid && rnd() < 9 * dt) // 화염탄: the balls trail embers
+    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 });
   if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
   for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max && (f.cutAt == null || f.t - f.cutAt < 0.25));

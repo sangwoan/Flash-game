@@ -164,4 +164,14 @@ window.__bm = {
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
   fxCount() { return mbFx.length + bigWords.length; }, fxClear() { mbFx = []; bigWords = []; }, // effect benchmarks
+  skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, // the card effects now on the board (tests)
+  demoFx(kind) { // show one card effect on the board (screenshots and tests)
+    const live = S.bricks.filter(b => !b.dead && !isItem(b)), br = live[Math.floor(live.length / 2)] || null, x = br ? br.X + br.Wd / 2 : W / 2, y = br ? br.Y + br.Ht / 2 : H / 2;
+    if (kind === 'fire') fireBlastFx(x, y, CW * 2, 'fire'); else if (kind === 'bomb') fireBlastFx(x, y, CW * 1.6, 'bomb');
+    else if (kind === 'iron') ironImpactFx(x, y + 14, 0, -1); else if (kind === 'zap' && br) zap(br);
+    else if (kind === 'meteor' && br) meteorFx(x - 70, TOP - 30, x, y, 0.3); else if (kind === 'meteorBoom') fireBlastFx(x, y, CW * 0.9, 'meteor');
+    else if (kind === 'void') vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
+    else if (kind === 'crit') critFx(x, y); else if (kind === 'freeze') freezeFx(x, y); else if (kind === 'ice' && br) iceShatterFx(br);
+    else if (kind === 'acid') { acidSplashFx(x, y); acidPlumeFx(x, y - 6, br ? br.Wd : 60); } else if (kind === 'pierce') pierceFx(x, y, 120, -300);
+  },
 };
