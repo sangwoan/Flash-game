@@ -62,6 +62,7 @@ const sfx = {
     if (lv >= 1) [659, 880, 1175, 1568, 2093].slice(0, 2 + lv).forEach((f, i) => tone(f, 0.16 + lv * 0.03, 'triangle', 0.035, 0, 0.06 + i * 0.055)); // a rising chime, longer each tier
   },
   whoosh() { noise(0.5, 0.1, 700); tone(500, 0.5, 'sine', 0.04, 0.3); },
+  hud(lv) { tone(160 + lv * 40, 0.28 + lv * 0.06, 'sawtooth', 0.02 + lv * 0.004, 5, 0); for (let i = 0; i < 3 + lv * 2; i++) tone(1700 + ((i * 7) % 5) * 260, 0.025, 'square', 0.016, 0, 0.04 + i * 0.038); }, // multi-break: a rising synth sweep and data blips
   beat() { if (!gate('beat', 300)) return; tone(62, 0.12, 'sine', 0.28); tone(55, 0.14, 'sine', 0.22, 0, 0.17); },
   tick() { if (gate('tick', 45)) tone(1760 + rnd() * 400, 0.03, 'square', 0.02); },
   coin() { tone(1318, 0.06, 'square', 0.04); tone(1760, 0.14, 'square', 0.04, 0, 0.06); },

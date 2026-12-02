@@ -423,6 +423,9 @@ function drawParticles() {
       ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
       ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'bit') { // a digital bit: a crisp square that blinks as it fades
+      if (p.life < 0.6 && Math.floor(p.life * 20) % 2) continue;
+      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s); ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'bubble') { // acid: a hollow bubble with a glint
       ctx.strokeStyle = p.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#f2ffe0'; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, Math.max(0.5, s * 0.28), 0, Math.PI * 2); ctx.fill();
@@ -436,111 +439,166 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-// ---------- multi-break light (v3.14 redesign), centred on the bricks that broke; see multiFx ----------
-// One signature shape per tier, each adding to the one before:
-// BREAK        a lens star (tapered spikes with a white root) and one thin ring
-// SMASH        a shockwave: speed lines rush in, then a bright-rimmed bubble bursts out; a flare across the field
-// DEVASTATION  a turning hexagon throws six prism shards; red/cyan split rings; a column of light; lit frame
-// ANNIHILATION a white core, a rainbow nova ring, three shock rings, a slow 12-point star; the frame in gold
+// ---------- multi-break light (v3.15 "holo"): a sci-fi HUD locks onto the bricks that broke ----------
+// Every tier: a targeting reticle snaps in and locks (it contracts, then turns slowly), and the field's
+// hidden hex grid lights up in a wave from the break, cells flickering afterwards. Each tier adds to the
+// one below:
+// SMASH        a scan beam sweeps the screen; the reticle grows a second ring of segments
+// DEVASTATION  laser lines shoot to the edges, data streams rise, the screen's corners get HUD brackets,
+//              scanlines and a glitch on impact
+// ANNIHILATION a turning wireframe globe with an orbit, a second hex wave, everything in gold and white
+// The first second is the impact; the rest (about 3 s more) is a quiet holographic afterglow.
 const easeOut = k => 1 - Math.pow(1 - k, 3);
-function lensStar(x, y, len, w, n, rot, col, a) {
-  for (let i = 0; i < n; i++) {
-    const t = rot + i / n * Math.PI * 2, L = len * (i % 2 ? 0.5 : 1), c = Math.cos(t), sn = Math.sin(t);
-    const g = ctx.createLinearGradient(x, y, x + c * L, y + sn * L);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath();
-    ctx.moveTo(x - sn * w, y + c * w); ctx.lineTo(x + c * L, y + sn * L); ctx.lineTo(x + sn * w, y - c * w); ctx.closePath(); ctx.fill();
+const HEX_R = 15;
+// hex cells (pointy-top, fixed to the field so the pattern doesn't move) within rMax of (cx, cy)
+function hexCells(cx, cy, rMax, fn) { // only cells on screen
+  const dx = Math.sqrt(3) * HEX_R, dy = 1.5 * HEX_R, y0 = Math.max(cy - rMax, -FOY - HEX_R), y1 = Math.min(cy + rMax, VH - FOY + HEX_R);
+  for (let row = Math.floor(y0 / dy); row <= Math.ceil(y1 / dy); row++) {
+    const y = row * dy, off = row & 1 ? dx / 2 : 0;
+    for (let col = Math.floor((Math.max(cx - rMax, -HEX_R) - off) / dx); col <= Math.ceil((Math.min(cx + rMax, W + HEX_R) - off) / dx); col++) {
+      const x = col * dx + off, d = Math.hypot(x - cx, y - cy);
+      if (d <= rMax) fn(x, y, d, (row * 977 + col * 131) >>> 0);
+    }
   }
 }
-function ringAt(x, y, r, lw, col, a) { if (r <= 0 || a <= 0.01) return; ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
-function polyAt(x, y, r, n, rot) { ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = rot + i / n * Math.PI * 2; i ? ctx.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r) : ctx.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } }
+function hexTo(P, x, y, r) { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; i ? P.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)) : P.moveTo(x + r * Math.cos(a), y + r * Math.sin(a)); } P.closePath(); }
+// the hex wave: cells near the expanding front glow (three brightness buckets, one stroke each)
+function hexWave(x, y, front, band, col, a) {
+  if (a <= 0.01) return;
+  const B = [new Path2D(), new Path2D(), new Path2D()]; let any = false;
+  hexCells(x, y, front + band, (cx, cy, d) => { const k = 1 - Math.abs(d - front) / band; if (k > 0) { hexTo(B[k > 0.66 ? 2 : k > 0.33 ? 1 : 0], cx, cy, HEX_R - 1.5); any = true; } });
+  if (!any) return;
+  ctx.strokeStyle = col; ctx.lineWidth = 1.3;
+  B.forEach((P, i) => { ctx.globalAlpha = a * [0.22, 0.5, 0.95][i]; ctx.stroke(P); });
+  ctx.globalAlpha = a * 0.09; ctx.fillStyle = col; ctx.fill(B[2]);
+}
+// afterglow: a scatter of cells inside rMax blink on and off
+function hexFlicker(x, y, rMax, t, col, a) {
+  if (a <= 0.01) return;
+  const P = new Path2D(), tick = Math.floor(t * 9);
+  hexCells(x, y, rMax, (cx, cy, d, h) => { if ((h + tick * 7) % 11 === 0 && d > 18) hexTo(P, cx, cy, HEX_R - 1.5); });
+  ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(P);
+}
+// the targeting reticle: ticked outer ring, four turning arc segments, a dashed inner ring, a crosshair
+// with a gap, corner brackets; from SMASH a second ring of finer segments turning the other way
+function reticle(x, y, R, rot, lv, c1, c2, a) {
+  ctx.globalAlpha = a; ctx.strokeStyle = c1; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 36; i++) { const t = rot * 0.4 + i / 36 * Math.PI * 2, l = i % 9 === 0 ? 9 : i % 3 === 0 ? 5 : 2.5; ctx.moveTo(x + Math.cos(t) * R, y + Math.sin(t) * R); ctx.lineTo(x + Math.cos(t) * (R - l), y + Math.sin(t) * (R - l)); }
+  ctx.stroke();
+  ctx.strokeStyle = c2; ctx.lineWidth = 3;
+  for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.74, -rot + k * Math.PI / 2 + 0.22, -rot + (k + 1) * Math.PI / 2 - 0.22); ctx.stroke(); }
+  if (lv >= 1) { ctx.lineWidth = 1.4; ctx.strokeStyle = '#ffffff'; for (let k = 0; k < 12; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.86, rot * 1.6 + k * Math.PI / 6, rot * 1.6 + k * Math.PI / 6 + 0.28); ctx.stroke(); } }
+  ctx.strokeStyle = c1; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, R * 0.46, rot * 2, rot * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2 + Math.PI / 4 * (lv >= 2 ? 1 : 0); ctx.moveTo(x + Math.cos(t) * R * 0.16, y + Math.sin(t) * R * 0.16); ctx.lineTo(x + Math.cos(t) * R * 0.34, y + Math.sin(t) * R * 0.34); }
+  ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+  const q = R * 1.18, l = R * 0.28; ctx.strokeStyle = c2; ctx.lineWidth = 1.6; ctx.beginPath();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + sx * q, y + sy * (q - l)); ctx.lineTo(x + sx * q, y + sy * q); ctx.lineTo(x + sx * (q - l), y + sy * q); }
+  ctx.stroke();
+}
+// a turning wireframe globe (ANNIHILATION): tilted latitudes, meridians, an orbit with a satellite
+function wireGlobe(x, y, R, t, c1, c2, a) {
+  const tilt = 0.38;
+  ctx.globalAlpha = a; ctx.lineWidth = 1; ctx.strokeStyle = c1;
+  for (let k = -3; k <= 3; k++) { const ph = k * Math.PI / 8; ctx.beginPath(); ctx.ellipse(x, y + R * Math.sin(ph) * Math.cos(tilt), R * Math.cos(ph), Math.max(0.1, R * Math.cos(ph) * Math.sin(tilt)), 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.strokeStyle = c2;
+  for (let j = 0, nm = bgLite ? 3 : 6; j < nm; j++) { const th = t * 0.9 + j * Math.PI / nm; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, R * Math.abs(Math.cos(th))), R, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = a * 0.8; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(x, y, R * 1.55, R * 0.36, -0.32, 0, Math.PI * 2); ctx.stroke();
+  const o = t * 1.7, sx = x + Math.cos(o) * R * 1.55, sy = y + Math.sin(o) * R * 0.36;
+  const rx = sx - x, ry = sy - y, c = Math.cos(-0.32), sn = Math.sin(-0.32);
+  ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + rx * c - ry * sn, y + rx * sn + ry * c, 2.6, 0, Math.PI * 2); ctx.fill();
+}
+// big L brackets in the screen's corners, with ticks along the edges
+function screenBrackets(col, a, grow) {
+  if (a <= 0.01) return;
+  const top = -FOY + 6, bot = VH - FOY - 6, l = 34 * grow, lft = 6, rgt = W - 6;
+  ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(lft, top + l); ctx.lineTo(lft, top); ctx.lineTo(lft + l, top); ctx.moveTo(rgt - l, top); ctx.lineTo(rgt, top); ctx.lineTo(rgt, top + l);
+  ctx.moveTo(rgt, bot - l); ctx.lineTo(rgt, bot); ctx.lineTo(rgt - l, bot); ctx.moveTo(lft + l, bot); ctx.lineTo(lft, bot); ctx.lineTo(lft, bot - l);
+  ctx.stroke(); ctx.lineWidth = 1; ctx.globalAlpha = a * 0.6; ctx.beginPath();
+  for (let y = top + 60; y < bot - 50; y += 38) { ctx.moveTo(lft, y); ctx.lineTo(lft + 6, y); ctx.moveTo(rgt, y); ctx.lineTo(rgt - 6, y); }
+  ctx.stroke();
+}
 function drawMultiFx() {
   if (!mbFx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const f of mbFx) {
-    const k = f.t / f.max, lv = f.lv, x = f.x, y = f.y, t = f.t;
-    // every tier: a core glow and a lens star (4 / 6 / 8 / 12 points), longer each tier
-    const kc = Math.min(1, t / (0.32 + lv * 0.08));
-    if (kc < 1) { const rc = [46, 80, 110, 165][lv] * (0.55 + 0.45 * easeOut(kc)); ctx.globalAlpha = (1 - kc) * [0.5, 0.55, 0.6, 0.55][lv]; ctx.drawImage(glow(lv >= 3 ? '#fff4d6' : f.c1), x - rc, y - rc, rc * 2, rc * 2); }
-    const ks = Math.min(1, t / (0.42 + lv * 0.14));
-    if (ks < 1) {
-      const n = [8, 12, 16, 24][lv], len = [70, 120, 170, 300][lv] * Math.sin(Math.min(1, ks * 2.2) * Math.PI / 2);
-      lensStar(x, y, len, [1.6, 2.2, 2.8, 3.6][lv] * (1 - ks * 0.5), n, f.seed + (lv >= 3 ? t * 0.35 : t * 0.12), f.c2, (1 - ks) * 0.9);
-    }
-    // every tier: a thin ring
-    { const kr = Math.min(1, t / (f.max * 0.7)), R = [92, 150, 205, 280][lv]; ringAt(x, y, R * easeOut(kr), 2.2 * (1 - kr) + 0.5, f.c1, (1 - kr) * 0.9); }
-    if (lv >= 1) {
-      // speed lines rush in for the first moment, then the shockwave bubble bursts out
-      if (t < 0.14) {
-        const ki = t / 0.14;
-        for (let i = 0; i < 14; i++) {
-          const a = f.seed + i / 14 * Math.PI * 2, r0 = 150 - 90 * ki, r1 = r0 + 34 * (1 - ki);
-          ctx.globalAlpha = 0.75 * (1 - ki * 0.6); ctx.strokeStyle = i % 2 ? f.c1 : '#ffffff'; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
-        }
-      }
-      const kw = Math.min(1, Math.max(0, t - 0.08) / (f.max * 0.55));
-      if (kw > 0 && kw < 1) {
-        const R = [0, 175, 230, 300][lv] * easeOut(kw), g = ctx.createRadialGradient(x, y, R * 0.55, x, y, R);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, hexOf(f.c1) + '33'); g.addColorStop(1, hexOf(f.c1) + '99');
-        ctx.globalAlpha = (1 - kw); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-        ringAt(x, y, R, 3.2 * (1 - kw) + 0.8, '#ffffff', (1 - kw) * 0.95);
-      }
-      // an anamorphic flare across the field
-      const kf = Math.min(1, t / (f.max * 0.5));
-      if (kf < 1) {
-        const hw = W * (0.3 + 0.7 * Math.sqrt(kf)), th = (1.4 + lv * 0.8) * (1 - kf);
-        let g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kf) * 0.9; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th / 2, hw * 2, th);
-        g = ctx.createLinearGradient(x - hw, 0, x + hw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kf) * 0.35; ctx.fillStyle = g; ctx.fillRect(x - hw, y - th * 3.5, hw * 2, th * 7);
+    const lv = f.lv, x = f.x, y = f.y, t = f.t, gold = lv >= 3;
+    const c1 = gold ? TH.css.gold : f.c1, c2 = gold ? '#ffffff' : f.c2;
+    // fade: the afterglow eases out over the last 60%; a tier superseded by a higher one in the same chain goes in 0.25 s
+    const tail = clamp(1 - (t / f.max - 0.4) / 0.6, 0, 1), cut = f.cutAt == null ? 1 : clamp(1 - (t - f.cutAt) / 0.25, 0, 1), A = tail * cut;
+    if (A <= 0.005) continue;
+    const imp = clamp(1 - t / 0.9, 0, 1); // 1 at impact, 0 after the first 0.9 s
+    // impact flash: a small hot core
+    if (t < 0.35) { const k = t / 0.35, rc = [40, 60, 80, 120][lv] * (0.5 + 0.5 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7 * cut; ctx.drawImage(glow(gold ? '#fff2cc' : c1), x - rc, y - rc, rc * 2, rc * 2); }
+    // hex wave from the break (ANNIHILATION sends a second, wider one), then flickering cells
+    const W1 = [150, 210, 280, 360][lv], kw = Math.min(1, t / (0.75 + lv * 0.12));
+    if (kw < 1) hexWave(x, y, W1 * easeOut(kw), 30, c1, (1 - kw) * cut);
+    if (gold) { const k2 = Math.min(1, Math.max(0, t - 0.3) / 1.1); if (k2 > 0 && k2 < 1) hexWave(x, y, 520 * easeOut(k2), 34, c2, (1 - k2) * 0.45 * cut); }
+    if (!bgLite) hexFlicker(x, y, W1 * 0.8, t, c1, A * 0.32 * clamp(t / 0.6, 0, 1)); // slow phones (bgLite) skip the afterglow's flicker
+    // the reticle: snaps in large, contracts onto the break with a brief blink, then turns slowly
+    const R0 = [34, 44, 56, 70][lv], ks = Math.min(1, t / 0.24), Rr = R0 * (1 + 0.9 * (1 - easeOut(ks))), blink = t < 0.24 && Math.floor(t * 30) % 2 ? 0.35 : 1;
+    reticle(x, y, Rr, f.seed + t * (0.9 + lv * 0.2), lv, c1, c2, Math.min(1, A * 1.1) * blink * (0.55 + 0.45 * imp));
+    if (lv >= 1) { // the scan beam: down the whole screen from the top, with a trail
+      const ksb = Math.min(1, t / 1.0);
+      if (ksb < 1) {
+        const top = -FOY, bot = VH - FOY, sy = top + (bot - top) * easeOut(ksb), g = ctx.createLinearGradient(0, sy - 90, 0, sy);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hexOf(c1) + '55');
+        ctx.globalAlpha = (1 - ksb) * cut; ctx.fillStyle = g; ctx.fillRect(0, sy - 90, W, 90);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, sy - 1, W, 2);
       }
     }
     if (lv >= 2) {
-      // a turning hexagon (two nested) that opens out, throwing six prism shards from its corners
-      const kh = Math.min(1, t / (f.max * 0.8)), rot = f.seed + t * 1.6, Rh = (lv >= 3 ? 170 : 135) * easeOut(kh);
-      if (kh < 1) {
-        ctx.globalAlpha = (1 - kh) * 0.85; ctx.strokeStyle = f.c2; ctx.lineWidth = 2.2 * (1 - kh) + 0.6; polyAt(x, y, Rh, 6, rot); ctx.stroke();
-        ctx.globalAlpha = (1 - kh) * 0.6; ctx.strokeStyle = f.c1; ctx.lineWidth = 1.2; polyAt(x, y, Rh * 0.62, 6, -rot * 0.8); ctx.stroke();
-        for (let i = 0; i < 6; i++) {
-          const a = rot + i / 6 * Math.PI * 2, d = 26 + (lv >= 3 ? 250 : 190) * easeOut(Math.min(1, t / (f.max * 0.7))), sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, sz = 11 + lv * 3;
-          ctx.globalAlpha = (1 - kh) * 0.5; ctx.strokeStyle = i % 2 ? f.c1 : f.c2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * d * 0.35, y + Math.sin(a) * d * 0.35); ctx.lineTo(sx, sy); ctx.stroke();
-          ctx.save(); ctx.translate(sx, sy); ctx.rotate(a + t * 5 * (i % 2 ? 1 : -1));
-          const g = ctx.createLinearGradient(-sz, 0, sz, 0); g.addColorStop(0, f.c1); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, f.c2);
-          ctx.globalAlpha = (1 - kh) * 0.95; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.6, -sz * 0.55); ctx.lineTo(-sz * 0.35, 0); ctx.lineTo(-sz * 0.6, sz * 0.55); ctx.closePath(); ctx.fill();
-          ctx.restore();
+      // laser lines to the edges: they shoot out, then thin into a faint fan
+      const kl = Math.min(1, t / 0.22), n = gold ? 28 : 18, rot = f.seed * 0.5, la = (0.2 + 0.7 * imp) * clamp(1 - (t - 1.1) / 0.9, 0, 1) * cut; // gone by 2 s
+      if (la > 0.01) {
+        const G = [new Path2D(), new Path2D(), new Path2D(), new Path2D()], r0 = R0 * 1.3; // by colour (white every 3rd) and brightness (every 2nd dimmer)
+        for (let i = 0; i < n; i++) { const an = rot + i / n * Math.PI * 2, L = (380 + ((i * 53) % 7) * 30) * easeOut(kl), P = G[(i % 3 ? 0 : 2) + (i % 2)]; P.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); P.lineTo(x + Math.cos(an) * (r0 + L), y + Math.sin(an) * (r0 + L)); }
+        ctx.lineWidth = 1; G.forEach((P, j) => { ctx.globalAlpha = la * (j % 2 ? 0.7 : 1); ctx.strokeStyle = j < 2 ? c1 : '#ffffff'; ctx.stroke(P); });
+      }
+      // data streams: columns of bits rising from the break
+      if (t < 2.4) {
+        const kd = t / 2.4;
+        for (let c = 0; c < 16; c++) {
+          const cx = x + (c - 7.5) * 15, sp = 120 + ((c * 37) % 5) * 30;
+          for (let k = 0; k < 6; k++) {
+            const yy = y - ((t * sp + k * 26 + c * 13) % 220), fade = 1 - Math.abs(yy - y) / 220;
+            ctx.globalAlpha = fade * (1 - kd) * 0.8 * cut; ctx.fillStyle = (c + k) % 4 ? c1 : '#ffffff';
+            ctx.fillRect(cx, yy, (c + k) % 3 ? 2 : 3, (c + k) % 3 ? 4 : 2);
+          }
         }
       }
-      // chromatic split rings
-      const kq = Math.min(1, Math.max(0, t - 0.05) / (f.max * 0.65));
-      if (kq > 0 && kq < 1) { const R = (lv >= 3 ? 330 : 250) * easeOut(kq), o = 4 * (1 - kq) + 1; ringAt(x - o, y, R, 2.4 * (1 - kq) + 0.5, '#ff2b6a', (1 - kq) * 0.7); ringAt(x + o, y, R, 2.4 * (1 - kq) + 0.5, '#00e5ff', (1 - kq) * 0.7); }
-      // a column of light through the break
-      const kv = Math.min(1, t / (f.max * 0.55));
-      if (kv < 1) {
-        const hh = VH, tw = (2 + lv) * (1 - kv) + 0.5; let g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kv) * 0.75; ctx.fillStyle = g; ctx.fillRect(x - tw / 2, y - hh, tw, hh * 2);
-        g = ctx.createLinearGradient(0, y - hh, 0, y + hh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, f.c1); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = (1 - kv) * 0.25; ctx.fillStyle = g; ctx.fillRect(x - tw * 4, y - hh, tw * 8, hh * 2);
-      }
-      // the screen's edges light up
-      const ea = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (lv >= 3 ? 1 : 0.75);
-      if (ea > 0.01) {
-        const top = -FOY, bot = VH - FOY, g = ctx.createLinearGradient(0, top, 0, bot);
-        if (lv >= 3) { g.addColorStop(0, TH.css.gold); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, TH.css.gold); } else { g.addColorStop(0, f.c1); g.addColorStop(1, f.c2); }
-        ctx.strokeStyle = g;
-        for (const [lw, al] of [[16, 0.1], [6, 0.28], [2, 0.9]]) { ctx.globalAlpha = ea * al; ctx.lineWidth = lw; rr(3, top + 3, W - 6, bot - top - 6, 14); ctx.stroke(); }
-      }
+      // screen corners in HUD brackets (they spring out, then stay faintly for the afterglow)
+      screenBrackets(gold ? TH.css.gold : c2, A * (0.45 + 0.55 * imp), 0.6 + 0.4 * easeOut(Math.min(1, t / 0.3)));
     }
-    if (lv >= 3) {
-      // a rainbow nova ring (16 arcs round the hue wheel, turning) and three shock rings behind it
-      const kn = Math.min(1, Math.max(0, t - 0.06) / (f.max * 0.75));
-      if (kn > 0 && kn < 1) {
-        const R = 340 * easeOut(kn), lw = 12 * (1 - kn) + 1, spin = f.seed + t * 1.4;
-        for (let i = 0; i < 16; i++) { ctx.globalAlpha = (1 - kn) * 0.85; ctx.strokeStyle = RAINBOW[i % RAINBOW.length]; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, spin + i / 16 * Math.PI * 2, spin + (i + 1.05) / 16 * Math.PI * 2); ctx.stroke(); }
-        for (let i = 0; i < 3; i++) { const kk = Math.min(1, Math.max(0, t - 0.12 - i * 0.1) / (f.max * 0.6)); if (kk > 0 && kk < 1) ringAt(x, y, (200 + i * 70) * easeOut(kk), 2.5 * (1 - kk) + 0.5, [TH.css.gold, '#ffffff', f.c2][i], (1 - kk) * 0.8); }
-      }
-    }
+    if (gold) wireGlobe(x, y, 62 + 10 * easeOut(Math.min(1, t / 0.5)), t + f.seed, c1, '#7ff6ff', A * (0.4 + 0.5 * imp));
+  }
+  // scanlines in a band round a DEVASTATION or ANNIHILATION for its first 2.5 s
+  for (const f of mbFx) {
+    if (f.lv < 2 || f.cutAt != null || f.t > 2.5) continue;
+    const a = clamp(1 - (f.t - 1.5), 0, 1) * Math.min(1, f.t / 0.1), off = (performance.now() / 40) % 4, y0 = Math.max(-FOY, f.y - 240), y1 = Math.min(VH - FOY, f.y + 240);
+    ctx.save(); ctx.translate(0, off); ctx.globalAlpha = a * 0.08; ctx.fillStyle = scanPattern(); ctx.fillRect(0, y0 - off, W, y1 - y0); ctx.restore();
+  }
+  ctx.restore();
+}
+let scanPat = null; // one 1-in-4 line, repeated: a single fill instead of hundreds
+function scanPattern() {
+  if (!scanPat) { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 4, 1); scanPat = ctx.createPattern(c, 'repeat'); }
+  return scanPat;
+}
+// right after the impact of a DEVASTATION or ANNIHILATION, a few horizontal bands of the frame slip
+// sideways (drawn over the finished frame, in device pixels)
+function glitchBands() {
+  let k = 0; for (const f of mbFx) if (f.lv >= 2 && f.t < 0.3) k = Math.max(k, 1 - f.t / 0.3);
+  if (k <= 0) return;
+  const n = 3 + Math.floor(k * 3), w = cv.width;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const h = Math.round((6 + rnd() * 22) * dpr * scale), y = Math.floor(rnd() * (cv.height - h)), dx = Math.round((rnd() - 0.5) * 24 * k * dpr * scale);
+    ctx.drawImage(cv, 0, y, w, h, dx, y, w, h);
   }
   ctx.restore();
 }
@@ -615,6 +673,63 @@ function drawCallout(bw) {
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.restore();
 }
+// ---------- multi-break callout (v3.15): a HUD panel ----------
+// The word decrypts in (random glyphs settle into letters, left to right) inside a dark panel with corner
+// brackets, a CHAIN xN readout and four tier bars; it holds in the middle lane for about 1.5 s, then
+// docks as a small chip in the empty top lane until the effect ends, and glitches out.
+const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789<>/#';
+function drawTierCallout(bw) {
+  const age = bw.max - bw.life, tier = bw.tier, gold = tier >= 3, col = gold ? TH.css.gold : TIER_COL()[tier][0], col2 = gold ? '#ffffff' : TIER_COL()[tier][1];
+  const de = easeOut(clamp((age - 1.5) / 0.45, 0, 1)), out = clamp(bw.life / 0.3, 0, 1), inn = easeOut(clamp(age / 0.16, 0, 1));
+  const size = [16, 19, 22, 25][tier], y = CALLOUT_Y + (GY - RH / 2 - CALLOUT_Y) * de, sc = 1 - 0.48 * de;
+  const glitch = bw.life < 0.3 || age < 0.12, jx = glitch ? (rnd() - 0.5) * 6 : 0;
+  ctx.save(); ctx.translate(W / 2 + jx, y); ctx.scale(sc, sc);
+  ctx.globalAlpha = out * (glitch && rnd() < 0.3 ? 0.4 : 1) * (1 - 0.12 * de);
+  ctx.font = DISP(size); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  const word = bw.s, sp = size * 0.32, ws = [...word].map(c => ctx.measureText(c).width), tw = ws.reduce((a, b) => a + b, 0) + sp * (word.length - 1);
+  const hw = (tw / 2 + 26) * inn, hh = size * TH.dsz * 1.15 + 8;
+  // panel and frame
+  ctx.fillStyle = 'rgba(3,5,12,.62)'; ctx.beginPath();
+  ctx.moveTo(-hw + 10, -hh); ctx.lineTo(hw, -hh); ctx.lineTo(hw, hh - 10); ctx.lineTo(hw - 10, hh); ctx.lineTo(-hw, hh); ctx.lineTo(-hw, -hh + 10); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.clip(); ctx.globalAlpha *= 0.5; ctx.fillStyle = hexOf(col) + '22'; for (let yy = -hh; yy < hh; yy += 3) ctx.fillRect(-hw, yy, hw * 2, 1); ctx.restore();
+  ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+  const L = 14;
+  ctx.moveTo(-hw, -hh + 10 + L); ctx.lineTo(-hw, -hh + 10); ctx.lineTo(-hw + 10, -hh); ctx.lineTo(-hw + 10 + L, -hh);
+  ctx.moveTo(hw - L, -hh); ctx.lineTo(hw, -hh); ctx.lineTo(hw, -hh + L);
+  ctx.moveTo(hw, hh - 10 - L); ctx.lineTo(hw, hh - 10); ctx.lineTo(hw - 10, hh); ctx.lineTo(hw - 10 - L, hh);
+  ctx.moveTo(-hw + L, hh); ctx.lineTo(-hw, hh); ctx.lineTo(-hw, hh - L); ctx.stroke();
+  // lines out to the screen's edges with ticks (gone once docked)
+  if (de < 1) {
+    ctx.globalAlpha *= 1 - de; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of [-1, 1]) { ctx.moveTo(d * hw, 0); ctx.lineTo(d * (W / 2 + 10), 0); for (let k = 1; k < 5; k++) { const xx = d * (hw + k * (W / 2 - hw) / 5); ctx.moveTo(xx, -3); ctx.lineTo(xx, 3); } }
+    ctx.stroke(); ctx.globalAlpha /= Math.max(0.001, 1 - de);
+  }
+  // header: CHAIN xN (counting up) and four tier bars
+  const n = Math.max(1, Math.min(bw.n, Math.ceil(bw.n * Math.min(1, age / 0.35))));
+  ctx.font = DISP(Math.max(5, size * 0.3)); if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(`CHAIN ×${n}`, -hw + 14, -hh + 9);
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = i <= tier ? (i === tier ? '#ffffff' : col) : 'rgba(255,255,255,.18)'; ctx.fillRect(hw - 14 - (4 - i) * 9, -hh + 6, 6, 6); }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  // the word: decrypting glyphs, a red/cyan split behind, a glow, a sheen passing once (gold foil at the top tier)
+  ctx.font = DISP(size); ctx.textAlign = 'center';
+  let gx = -tw / 2; const cy = size * TH.dsz * 0.12, xs = ws.map(w => { const c = gx + w / 2; gx += w + sp; return c; });
+  const chars = [...word].map((c, i) => age >= 0.05 + i * 0.34 / word.length ? c : GLYPHS[(i * 31 + Math.floor(age * 28) * 17) % GLYPHS.length]);
+  const ga = ctx.globalAlpha, docked = de > 0.6; // docked: no split or blur (cheap for the seconds it stays)
+  if (!docked) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * 0.55; ctx.fillStyle = '#ff2b6a'; chars.forEach((c, i) => ctx.fillText(c, xs[i] - 1.4, cy));
+    ctx.fillStyle = '#00e5ff'; chars.forEach((c, i) => ctx.fillText(c, xs[i] + 1.4, cy));
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga;
+  }
+  let fill = '#ffffff';
+  if (gold) { const off = ((age * 220) % (tw * 2 + 120)) - tw - 60, g = ctx.createLinearGradient(off - 80, -size, off + 80, size); g.addColorStop(0, '#ffd23f'); g.addColorStop(0.45, '#fff6d0'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#ff9f1a'); fill = g; }
+  if (!docked) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
+  ctx.fillStyle = fill; chars.forEach((c, i) => ctx.fillText(c, xs[i], cy)); ctx.shadowBlur = 0;
+  const p = (age - 0.4) / 0.6;
+  if (p > 0 && p < 1) { const sx = -tw / 2 - 30 + (tw + 60) * p, sg = ctx.createLinearGradient(sx - 22, 0, sx + 22, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; chars.forEach((c, i) => ctx.fillText(c, xs[i], cy)); ctx.globalCompositeOperation = 'source-over'; }
+  // a timer line that drains along the bottom edge for the rest of the effect
+  const left = clamp(bw.life / (bw.max - 0.2), 0, 1); ctx.fillStyle = col2; ctx.globalAlpha = ga * 0.8; ctx.fillRect(-hw + 12, hh - 4, (hw * 2 - 24) * left, 1.5);
+  ctx.restore();
+}
 // Floating labels (gold, +1, damage): plain type with a thin dark edge instead of a thick outline.
 function softText(s, x, y, col, size) {
   ctx.font = DISP(size); ctx.lineJoin = 'round';
@@ -624,6 +739,7 @@ function softText(s, x, y, col, size) {
 
 // ---------- big combo words ----------
 function drawBigWord(bw, now) {
+  if (bw.tier != null && bw.tier >= 0) { drawTierCallout(bw); return; }
   if (TH.wordStyle === 'refined') { drawCallout(bw); return; }
   const k = 1 - bw.life / bw.max, pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.9 : 1.3 - Math.min(0.3, (k - 0.12) * 1.2);
   const a = Math.min(1, bw.life / (bw.max * 0.3));
@@ -1097,6 +1213,7 @@ function draw(now) {
   for (const bw of bigWords) drawBigWord(bw, now);
   ctx.restore(); // end shake
 
+  glitchBands();
   // impact ghosting: two offset copies of the frame right after a big break
   if (S.chroma > 0.02) {
     const off = S.chroma * 7 * dpr * scale;

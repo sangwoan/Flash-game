@@ -86,14 +86,16 @@ function shockwave(cx, cy, rad, force) {
 // 4/8/14/22 a bot saw 8-35 BREAKs a run but SMASH 1-13, DEVASTATION 0.1-3 and ANNIHILATION almost never
 // (0-0.4); at 0.45 s and 4/7/12/20 it sees 11-36 / 2-21 / 0.6-8 / 0-1.5 (13-1 wall to 7-1).
 const BURST_WINDOW = 0.45;
+// v3.15: the holographic HUD look (drawMultiFx, drawTierCallout) and 3 s longer: the impact is the first
+// second, the rest a quiet afterglow; the callout docks in the top lane after 1.5 s.
 const MULTI = [
-  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 1.45, fx: 0.75 },
-  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 1.7, fx: 1.05 },
-  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 1.95, fx: 1.35 },
-  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 2.3, fx: 1.75 },
+  { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 4.4, fx: 3.8 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
 ];
 function countBurst(x, y) {
-  if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; }
+  if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; S.burstId = (S.burstId || 0) + 1; }
   S.burstN++; S.burstT = BURST_WINDOW; S.burstSX += x; S.burstSY += y;
   const lv = MULTI.findIndex(m => m.n === S.burstN);
   if (lv < 0) return;
@@ -103,7 +105,7 @@ function countBurst(x, y) {
   S.chroma = Math.max(S.chroma, m.chroma);
   if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
   pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
-  sfx.slam(lv); buzz(m.hap);
+  sfx.slam(lv); sfx.hud(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
   multiFx(lv, S.burstSX / S.burstN, S.burstSY / S.burstN, m.fx);
 }
@@ -112,7 +114,10 @@ function countBurst(x, y) {
 const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
 function multiFx(lv, x, y, dur) {
   const [c1, c2] = TIER_COL()[lv];
-  mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2 });
+  // a higher tier of the same chain takes over (it draws everything the lower one did); at most five lights
+  for (const o of mbFx) if (o.chain === S.burstId && o.cutAt == null) o.cutAt = o.t;
+  const live = mbFx.filter(o => o.cutAt == null); if (live.length >= 5) live[0].cutAt = live[0].t;
+  mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2, chain: S.burstId });
   const n = [14, 28, 44, 64][lv], spd = [260, 340, 420, 520][lv];
   for (let i = 0; i < n && parts.length < 700; i++) {
     const a = rnd() * 6.283, v = spd * (0.35 + rnd() * 0.8);
@@ -120,8 +125,9 @@ function multiFx(lv, x, y, dur) {
   }
   if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < 700; i++)
     parts.push({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 });
-  if (lv >= 3) for (let i = 0; i < 44 && parts.length < 700; i++)
-    parts.push({ x: rnd() * W, y: TOP + rnd() * 80, vx: (rnd() - 0.5) * 24, vy: 50 + rnd() * 120, life: 1.3 + rnd() * 0.9, max: 2.2, size: 2 + rnd() * 2.5, col: rnd() < 0.7 ? TH.css.gold : '#ffffff', kind: 'glint', rot: rnd() * 6.283, vr: 3 + rnd() * 4, g: 50 });
+  // digital bits: small squares that drift up and blink out (more each tier)
+  for (let i = 0; i < 8 + lv * 10 && parts.length < 700; i++)
+    parts.push({ x: x + (rnd() - 0.5) * (120 + lv * 60), y: y + (rnd() - 0.5) * 60, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 70, life: 0.8 + rnd() * 1.2 + lv * 0.2, max: 2.2, size: rnd() < 0.3 ? 3 : 2, col: rnd() < 0.5 ? (lv >= 3 ? TH.css.gold : c1) : '#ffffff', kind: 'bit', rot: 0, vr: 0, g: -10 });
 }
 function lineClear(br) {
   S.score += 200;

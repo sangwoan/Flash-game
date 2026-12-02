@@ -163,4 +163,5 @@ window.__bm = {
   cardPic(s, fy) { const c = landCard(s, fy); return typeof c === 'string' ? c : c.toDataURL('image/jpeg', 0.85); }, // map postcard image, for galleries
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
+  fxCount() { return mbFx.length + bigWords.length; }, fxClear() { mbFx = []; bigWords = []; }, // effect benchmarks
 };
