@@ -164,7 +164,7 @@ window.__bm = {
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
   fxCount() { return mbFx.length + bigWords.length; }, fxClear() { mbFx = []; bigWords = []; }, // effect benchmarks
-  skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, // the card effects now on the board (tests)
+  skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, skillFxClear() { skfx = []; }, partsClear() { parts = []; }, // the card effects now on the board (tests)
   demoFx(kind) { // show one card effect on the board (screenshots and tests)
     const live = S.bricks.filter(b => !b.dead && !isItem(b)), br = live[Math.floor(live.length / 2)] || null, x = br ? br.X + br.Wd / 2 : W / 2, y = br ? br.Y + br.Ht / 2 : H / 2;
     if (kind === 'fire') fireBlastFx(x, y, CW * 2, 'fire'); else if (kind === 'bomb') fireBlastFx(x, y, CW * 1.6, 'bomb');

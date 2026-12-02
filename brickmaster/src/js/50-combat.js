@@ -90,9 +90,9 @@ const BURST_WINDOW = 0.45;
 // second, the rest a quiet afterglow; the callout docks in the top lane after 1.5 s.
 const MULTI = [
   { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 4.4, fx: 3.8 },
-  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
-  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
-  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.3, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.5, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
 ];
 function countBurst(x, y) {
   if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; S.burstId = (S.burstId || 0) + 1; }
@@ -103,7 +103,7 @@ function countBurst(x, y) {
   S.score += 100 * (lv + 1) * S.burstN;
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
-  if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
+  if (m.slow && !(S.slowCd > 0)) { S.slowmo = Math.max(S.slowmo, m.slow); S.slowCd = 4; sfx.whoosh(); } // v3.18: from DEVASTATION only, at most every 4 s
   pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); sfx.hud(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
@@ -367,7 +367,7 @@ function hitBrick(br, b) {
   dealDamage(br, d, crit);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
-    ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang(); S.hitstop = Math.max(S.hitstop, 0.025); // a beat of hit-stop sells the weight
+    ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang();
     texts.push(mkText(b.x, b.y - 8, fmtDmg(Math.round(d * 10) / 10), '#e8eefc', 0.55, 10));
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights

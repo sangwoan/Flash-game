@@ -535,7 +535,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.17'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.18'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2276,7 +2276,7 @@ function newRun() {
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, rushes: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
-    camZ: 0, camR: 0, chroma: 0, slowmo: 0, burstN: 0, burstT: 0, beat: 0, perfectDone: false, energy: 0, pulse: 0,
+    camZ: 0, camR: 0, chroma: 0, slowmo: 0, slowCd: 0, burstN: 0, burstT: 0, beat: 0, perfectDone: false, energy: 0, pulse: 0,
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
     shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, acidSeq: null, acidLabel: null, cleared: false,
@@ -2469,9 +2469,9 @@ const BURST_WINDOW = 0.45;
 // second, the rest a quiet afterglow; the callout docks in the top lane after 1.5 s.
 const MULTI = [
   { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 4.4, fx: 3.8 },
-  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0.3, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
-  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.5, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
-  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.72, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.3, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.5, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
 ];
 function countBurst(x, y) {
   if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; S.burstId = (S.burstId || 0) + 1; }
@@ -2482,7 +2482,7 @@ function countBurst(x, y) {
   S.score += 100 * (lv + 1) * S.burstN;
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
-  if (m.slow) { S.slowmo = Math.max(S.slowmo, m.slow); sfx.whoosh(); }
+  if (m.slow && !(S.slowCd > 0)) { S.slowmo = Math.max(S.slowmo, m.slow); S.slowCd = 4; sfx.whoosh(); } // v3.18: from DEVASTATION only, at most every 4 s
   pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); sfx.hud(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
@@ -2746,7 +2746,7 @@ function hitBrick(br, b) {
   dealDamage(br, d, crit);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
-    ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang(); S.hitstop = Math.max(S.hitstop, 0.025); // a beat of hit-stop sells the weight
+    ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang();
     texts.push(mkText(b.x, b.y - 8, fmtDmg(Math.round(d * 10) / 10), '#e8eefc', 0.55, 10));
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
@@ -2784,11 +2784,11 @@ const FIRE_PAL = { fire: ['#fff3c4', '#ffd166', '#ff8a3d', '#ff3d2e'], bomb: ['#
 // 화염탄, bombs, meteors: a fireball. A white-hot flash, a fireball that swells and cools through
 // yellow, orange and red, flame tongues licking out, a thin shock ring; embers fly and a little smoke rises.
 function fireBlastFx(x, y, rad, kind = 'fire') {
-  const big = kind !== 'fire', r = rad * (big ? 0.85 : 0.75);
-  addFx({ k: 'fire', x, y, r, max: big ? 0.85 : 0.65, pal: FIRE_PAL[kind], seed: rnd() * 6.283 });
+  const big = kind !== 'fire', r = rad * (big ? 0.8 : 0.7);
+  addFx({ k: 'fire', x, y, r, max: big ? 0.8 : 0.6, pal: FIRE_PAL[kind], seed: rnd() * 6.283 });
   const pal = FIRE_PAL[kind], ne = big ? 14 : 6;
   for (let i = 0; i < ne; i++) { const a = rnd() * 6.283, v = 90 + rnd() * (big ? 260 : 160); addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.4 + rnd() * 0.5, max: 0.9, size: 1.6 + rnd() * 1.8, col: pal[1 + Math.floor(rnd() * 3)], kind: 'ember', g: 220 }); }
-  if (fxCount('fire') < 14) for (let i = 0; i < (big ? 4 : 2); i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.9 + rnd() * 0.6, max: 1.5, size: r * (0.4 + rnd() * 0.25), col: '#2a2630', kind: 'smoke', g: -10 });
+  if (big && !bgLite && parts.length < 350 && fxCount('fire') < 8) for (let i = 0; i < 2; i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.8 + rnd() * 0.5, max: 1.3, size: r * (0.3 + rnd() * 0.2), col: '#2a2630', kind: 'smoke', g: -10 });
 }
 // 철구: a heavy hit. A white-hot flash, a thick shock ring and a slower ring of dust, cracks out of the
 // point of impact, hot metal sparks and chips of brick; the camera thumps and the ball glows hot.
@@ -2796,7 +2796,7 @@ function ironImpactFx(x, y, nx, ny) {
   addFx({ k: 'impact', x, y, max: 0.42, a: Math.atan2(ny, nx), seed: rnd() * 6.283 });
   for (let i = 0; i < 9; i++) { const a = Math.atan2(-ny, -nx) + (rnd() - 0.5) * 2.4, v = 220 + rnd() * 320; addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + rnd() * 0.3, max: 0.55, size: 1.6 + rnd() * 1.4, col: rnd() < 0.4 ? '#ffffff' : '#ffc46b', kind: 'spark', g: 700 }); }
   for (let i = 0; i < 5; i++) { const a = rnd() * 6.283, v = 60 + rnd() * 140; addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.5 + rnd() * 0.4, max: 0.9, size: 2 + rnd() * 2.5, col: rnd() < 0.5 ? '#9aa3b8' : '#5d6478', kind: 'chip', rot: rnd() * 6, vr: (rnd() - 0.5) * 20, g: 900 }); }
-  shake(2.6); S.camZ = Math.max(S.camZ, 0.012);
+  shake(1);
 }
 // 부식: acid spatters where a ball hits: a green hiss flash with a ragged ring, drops and a wisp of vapour
 function acidSplashFx(x, y) {
@@ -2805,7 +2805,7 @@ function acidSplashFx(x, y) {
   addPart({ x, y, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 20, life: 0.6, max: 0.6, size: 6 + rnd() * 3, col: UPG.acid.col, kind: 'fume', g: -20 });
 }
 // 부식 at the end of the turn: a plume of green fire rises off the brick as its acid bursts
-function acidPlumeFx(x, y, w) { addFx({ k: 'plume', x, y, w, max: 0.75, seed: rnd() * 6.283, lite: fxCount('plume') > 14 }); }
+function acidPlumeFx(x, y, w) { addFx({ k: 'plume', x, y, w, max: 0.75, seed: rnd() * 6.283, lite: bgLite || fxCount('plume') > 14 }); }
 // 연쇄 번개: where a bolt lands, an electric burst
 function zapHitFx(x, y) {
   addFx({ k: 'zap', x, y, max: 0.28, seed: rnd() * 6.283 });
@@ -2825,6 +2825,28 @@ function iceShatterFx(br) {
 // 관통: a violet streak through the brick a ball passes
 function pierceFx(x, y, vx, vy) { if (fxCount('pierce') < 8) { const l = Math.hypot(vx, vy) || 1; addFx({ k: 'pierce', x, y, ux: vx / l, uy: vy / l, max: 0.22 }); } }
 
+// Nine flame tongues round a centre (alternate ones shorter), drawn once per palette: 128 px, tongue length 64.
+const flameSprites = new Map();
+function flameSprite(pal) {
+  let c = flameSprites.get(pal); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, L = 64 * (i % 2 ? 0.75 : 1), w = 64 * 0.13;
+    const gr = g.createLinearGradient(64, 64, 64 + Math.cos(a) * L, 64 + Math.sin(a) * L); gr.addColorStop(0, pal[1]); gr.addColorStop(0.6, pal[2]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(64 - Math.sin(a) * w, 64 + Math.cos(a) * w); g.lineTo(64 + Math.cos(a) * L, 64 + Math.sin(a) * L); g.lineTo(64 + Math.sin(a) * w, 64 - Math.cos(a) * w); g.closePath(); g.fill();
+  }
+  flameSprites.set(pal, c); return c;
+}
+// One green flame tongue (acid plumes): 24 x 64, the base at the bottom.
+let acidTongue = null;
+function acidTongueSprite() {
+  if (acidTongue) return acidTongue;
+  const c = document.createElement('canvas'); c.width = 24; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, '#eaffc0'); gr.addColorStop(0.45, '#7dff4a'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(4.8, 32, 12, 0); g.quadraticCurveTo(19.2, 32, 24, 64); g.closePath(); g.fill();
+  return acidTongue = c;
+}
+
 function drawSkillFx() {
   if (!skfx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
@@ -2833,15 +2855,11 @@ function drawSkillFx() {
     if (f.k === 'fire') {
       const [c0, c1, c2, c3] = f.pal, r = f.r;
       if (f.t < 0.14) { const q = f.t / 0.14, rf = r * (0.55 + 0.4 * q); ctx.globalAlpha = (1 - q) * 0.95; ctx.drawImage(glow(c0), x - rf, y - rf, rf * 2, rf * 2); }
-      [[c1, 0.6, 1], [c2, 0.9, 0.85], [c3, 1.25, 0.6], [c3, 1.7, 0.25]].forEach(([c, s, al]) => { const rr = r * s * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = al * (1 - k) * (1 - k * 0.2); ctx.drawImage(glow(c), x - rr, y - rr, rr * 2, rr * 2); });
-      if (k < 0.5) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
-      if (k < 0.6) { // flame tongues
-        const q = k / 0.6, n = 9;
-        for (let i = 0; i < n; i++) {
-          const a = f.seed + i / n * 6.283 + Math.sin(f.t * 9 + i) * 0.15, L = r * (0.5 + 0.55 * easeOut(q)) * (i % 2 ? 0.75 : 1), w = r * 0.13 * (1 - q * 0.5);
-          const g = ctx.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L); g.addColorStop(0, c1); g.addColorStop(0.6, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = (1 - q) * 0.8; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - Math.sin(a) * w, y + Math.cos(a) * w); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.lineTo(x + Math.sin(a) * w, y - Math.cos(a) * w); ctx.closePath(); ctx.fill();
-        }
+      (bgLite ? [[c1, 0.7, 1], [c3, 1.2, 0.6]] : [[c1, 0.6, 1], [c2, 0.9, 0.85], [c3, 1.25, 0.55]]).forEach(([c, s, al]) => { const rr = r * s * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = al * (1 - k) * (1 - k * 0.2); ctx.drawImage(glow(c), x - rr, y - rr, rr * 2, rr * 2); });
+      if (k < 0.5 && !bgLite) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
+      if (k < 0.6) { // flame tongues (a sprite, turned a little as they lick out)
+        const q = k / 0.6, L = r * (0.5 + 0.55 * easeOut(q)), sp = flameSprite(f.pal);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + Math.sin(f.t * 9) * 0.12); ctx.globalAlpha = (1 - q) * 0.8; ctx.drawImage(sp, -L, -L, L * 2, L * 2); ctx.restore();
       }
       const rs = r * (0.4 + 1.0 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = c1; ctx.lineWidth = 2 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(x, y, rs, 0, 6.283); ctx.stroke();
     } else if (f.k === 'impact') {
@@ -2849,7 +2867,7 @@ function drawSkillFx() {
       if (k < 0.4) { const q = k / 0.4; ctx.globalAlpha = (1 - q) * 0.9; ctx.strokeStyle = '#fff2d8'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = f.seed + i * 0.5236 + (i % 2) * 0.2, r0 = 12 + 34 * easeOut(q), r1 = r0 + (i % 2 ? 9 : 16) * (1 - q); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } ctx.stroke(); } // speed lines
       const r1 = 8 + 56 * easeOut(Math.min(1, k * 1.5)); ctx.globalAlpha = Math.max(0, 1 - k * 1.5) * 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - k) + 0.8; ctx.beginPath(); ctx.arc(x, y, r1, 0, 6.283); ctx.stroke();
       ctx.strokeStyle = '#ffc46b'; ctx.lineWidth = 1.4; ctx.globalAlpha *= 0.8; ctx.beginPath(); ctx.arc(x, y, r1 * 0.72, 0, 6.283); ctx.stroke();
-      ctx.save(); ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.restore(); // dust
+      if (!bgLite) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.restore(); } // dust
       if (k < 0.55) { ctx.globalAlpha = (1 - k / 0.55) * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = f.a + Math.PI + (i - 2) * 0.55 + Math.sin(f.seed + i) * 0.2, l = 10 + 9 * ((i * 7) % 3); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l * 0.55 + Math.sin(f.seed * i) * 2, y + Math.sin(a) * l * 0.55); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } ctx.stroke(); } // cracks
     } else if (f.k === 'plume') {
       const w = f.w, n = f.lite ? 4 : 8;
@@ -2861,10 +2879,11 @@ function drawSkillFx() {
       }
       if (k < 0.55 && !f.lite) { // green flame tongues licking up
         const q = k / 0.55;
+        const sp = acidTongueSprite(); ctx.globalAlpha = (1 - q) * 0.85;
         for (let i = 0; i < 3; i++) {
           const bx = x + (i - 1) * w * 0.25, h = (24 + 16 * ((i + 1) % 2)) * easeOut(Math.min(1, q * 2)) * (1 - q * 0.4), hw = w * 0.1, sway = Math.sin(f.t * 16 + i * 2 + f.seed) * 4;
-          const g = ctx.createLinearGradient(bx, y, bx, y - h); g.addColorStop(0, '#eaffc0'); g.addColorStop(0.45, '#7dff4a'); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = (1 - q) * 0.85; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx - hw, y); ctx.quadraticCurveTo(bx - hw * 0.6 + sway, y - h * 0.5, bx + sway * 1.6, y - h); ctx.quadraticCurveTo(bx + hw * 0.6 + sway, y - h * 0.5, bx + hw, y); ctx.closePath(); ctx.fill();
+          if (h < 1) continue;
+          ctx.save(); ctx.transform(1, 0, -sway * 1.6 / h, 1, bx, y); ctx.drawImage(sp, -hw, -h, hw * 2, h); ctx.restore(); // skewed so the tip sways
         }
       }
       const rs = w * (0.3 + 0.5 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = '#9dff5a'; ctx.lineWidth = 2 * (1 - k) + 0.4; ctx.beginPath(); ctx.ellipse(x, y + 2, rs, rs * 0.4, 0, 0, 6.283); ctx.stroke(); // spatter ring
@@ -2880,10 +2899,10 @@ function drawSkillFx() {
     } else if (f.k === 'meteor') {
       const q = clamp(f.t / f.delay, 0, 1), e = q * q, mx = f.x0 + (f.x1 - f.x0) * e, my = f.y0 + (f.y1 - f.y0) * e;
       const dx = f.x1 - f.x0, dy = f.y1 - f.y0, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, tail = 60 + 110 * q;
-      const tr = 14 + 12 * (1 - q); ctx.globalAlpha = 0.3 + 0.5 * q; ctx.strokeStyle = '#ff9a3d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(f.x1, f.y1, tr, 0, 6.283); // the target ring
-      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + f.t * 3; ctx.moveTo(f.x1 + Math.cos(a) * (tr + 3), f.y1 + Math.sin(a) * (tr + 3)); ctx.lineTo(f.x1 + Math.cos(a) * (tr + 9), f.y1 + Math.sin(a) * (tr + 9)); } ctx.stroke();
+      ctx.globalAlpha = 0.4 * q; ctx.drawImage(glow('#ff8a3d'), f.x1 - 20, f.y1 - 20, 40, 40); // the landing spot warms up
       const g = ctx.createLinearGradient(mx, my, mx - ux * tail, my - uy * tail); g.addColorStop(0, '#fff3c4'); g.addColorStop(0.25, '#ffb13b'); g.addColorStop(0.6, '#ff5a2a'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.35; ctx.strokeStyle = g; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail, my - uy * tail); ctx.stroke();
+      ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail, my - uy * tail);
+      if (!bgLite) { ctx.globalAlpha = 0.35; ctx.lineWidth = 16; ctx.stroke(); }
       ctx.globalAlpha = 0.95; ctx.lineWidth = 8; ctx.stroke();
       ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail * 0.4, my - uy * tail * 0.4); ctx.stroke();
       ctx.globalAlpha = 1; ctx.drawImage(glow('#ff8a3d'), mx - 26, my - 26, 52, 52); ctx.drawImage(glow('#fff3c4'), mx - 12, my - 12, 24, 24);
@@ -2896,7 +2915,7 @@ function drawSkillFx() {
       for (let arm = 0; arm < 4; arm++) { // spiral arms: a soft wide stroke under a bright one
         ctx.beginPath();
         for (let s = 0; s <= 18; s++) { const u = s / 18, a = spin + arm * 1.5708 + u * 3.2, rr = R * (0.18 + 0.82 * u); s ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
-        ctx.strokeStyle = arm % 2 ? '#7c4dff' : '#ff4dc4'; ctx.lineWidth = 7; ctx.globalAlpha = (1 - post) * 0.3; ctx.stroke(); ctx.globalAlpha = (1 - post) * 0.9;
+        if (!bgLite) { ctx.strokeStyle = arm % 2 ? '#7c4dff' : '#ff4dc4'; ctx.lineWidth = 7; ctx.globalAlpha = (1 - post) * 0.3; ctx.stroke(); } ctx.globalAlpha = (1 - post) * 0.9;
         ctx.strokeStyle = arm % 2 ? '#a98bff' : '#ff7ae0'; ctx.lineWidth = 2.2; ctx.beginPath();
         for (let s = 0; s <= 18; s++) { const u = s / 18, a = spin + arm * 1.5708 + u * 3.2, rr = R * (0.18 + 0.82 * u); s ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
         ctx.stroke();
@@ -3630,9 +3649,9 @@ function switchWorld() {
 function update(dt) {
   if (S.phase === 'paused') return; // frozen until resumed
   if (S.hitstop > 0) { S.hitstop -= dt; updateFx(dt * 0.2); return; }
-  // slow motion after big multi-breaks: the world runs at 28%, effects at 45%
-  const slow = S.slowmo > 0 ? 0.28 : 1;
-  S.slowmo = Math.max(0, S.slowmo - dt);
+  // slow motion after big multi-breaks and boss kills: the world runs at 40%, effects at 45%
+  const slow = S.slowmo > 0 ? 0.4 : 1;
+  S.slowmo = Math.max(0, S.slowmo - dt); S.slowCd = Math.max(0, (S.slowCd || 0) - dt);
   heartbeat(dt);
   if (slow < 1) { updateWorld(dt * slow); updateFx(dt * 0.45); return; }
   updateWorld(dt);
@@ -3693,8 +3712,8 @@ function updateFx(dt) {
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
   for (const f of skfx) f.t += dt; skfx = skfx.filter(f => f.t < f.max);
-  if (S.lv && S.lv.fire > 0 && S.movers) for (const b of S.movers) if (!b.splitKid && rnd() < 9 * dt) // 화염탄: the balls trail embers
-    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 });
+  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < 300) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (const b of S.movers) if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
+    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 }); }
   if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
   for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max && (f.cutAt == null || f.t - f.cutAt < 0.25));
@@ -4525,7 +4544,7 @@ function drawParticles() {
     } else if (p.kind === 'ember') { // a glowing ember with a short trail (fire, meteors)
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.strokeStyle = p.col; ctx.lineWidth = s; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
-      ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); ctx.globalCompositeOperation = 'source-over';
+      if (!bgLite) { ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); } ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'smoke') { // a soft dark puff that swells as it rises
       const r = s * (1 + (1 - p.life / p.max) * 1.6); ctx.globalAlpha = a * 0.38; ctx.drawImage(smokeSprite(), p.x - r, p.y - r, r * 2, r * 2);
     } else if (p.kind === 'drop') { // a drop of acid with a glint
@@ -4555,10 +4574,10 @@ function drawParticles() {
 }
 
 // ---------- multi-break light (v3.15 "holo"): a sci-fi HUD locks onto the bricks that broke ----------
-// Every tier: a targeting reticle snaps in and locks (it contracts, then turns slowly), and the field's
-// hidden hex grid lights up in a wave from the break, cells flickering afterwards. Each tier adds to the
-// one below:
-// SMASH        a scan beam sweeps the screen; the reticle grows a second ring of segments
+// Every tier: the field's hidden hex grid lights up in a wave from the break, cells flickering afterwards
+// (v3.18: the targeting reticle that locked onto the break is gone; it read as an aiming sight). Each tier
+// adds to the one below:
+// SMASH        a scan beam sweeps the screen
 // DEVASTATION  laser lines shoot to the edges, data streams rise, the screen's corners get HUD brackets,
 //              scanlines and a glitch on impact
 // ANNIHILATION a turning wireframe globe with an orbit, a second hex wave, everything in gold and white
@@ -4593,25 +4612,6 @@ function hexFlicker(x, y, rMax, t, col, a) {
   const P = new Path2D(), tick = Math.floor(t * 9);
   hexCells(x, y, rMax, (cx, cy, d, h) => { if ((h + tick * 7) % 11 === 0 && d > 18) hexTo(P, cx, cy, HEX_R - 1.5); });
   ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(P);
-}
-// the targeting reticle: ticked outer ring, four turning arc segments, a dashed inner ring, a crosshair
-// with a gap, corner brackets; from SMASH a second ring of finer segments turning the other way
-function reticle(x, y, R, rot, lv, c1, c2, a) {
-  ctx.globalAlpha = a; ctx.strokeStyle = c1; ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath();
-  for (let i = 0; i < 36; i++) { const t = rot * 0.4 + i / 36 * Math.PI * 2, l = i % 9 === 0 ? 9 : i % 3 === 0 ? 5 : 2.5; ctx.moveTo(x + Math.cos(t) * R, y + Math.sin(t) * R); ctx.lineTo(x + Math.cos(t) * (R - l), y + Math.sin(t) * (R - l)); }
-  ctx.stroke();
-  ctx.strokeStyle = c2; ctx.lineWidth = 3;
-  for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.74, -rot + k * Math.PI / 2 + 0.22, -rot + (k + 1) * Math.PI / 2 - 0.22); ctx.stroke(); }
-  if (lv >= 1) { ctx.lineWidth = 1.4; ctx.strokeStyle = '#ffffff'; for (let k = 0; k < 12; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.86, rot * 1.6 + k * Math.PI / 6, rot * 1.6 + k * Math.PI / 6 + 0.28); ctx.stroke(); } }
-  ctx.strokeStyle = c1; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, R * 0.46, rot * 2, rot * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath();
-  for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2 + Math.PI / 4 * (lv >= 2 ? 1 : 0); ctx.moveTo(x + Math.cos(t) * R * 0.16, y + Math.sin(t) * R * 0.16); ctx.lineTo(x + Math.cos(t) * R * 0.34, y + Math.sin(t) * R * 0.34); }
-  ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
-  const q = R * 1.18, l = R * 0.28; ctx.strokeStyle = c2; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + sx * q, y + sy * (q - l)); ctx.lineTo(x + sx * q, y + sy * q); ctx.lineTo(x + sx * (q - l), y + sy * q); }
-  ctx.stroke();
 }
 // a turning wireframe globe (ANNIHILATION): tilted latitudes, meridians, an orbit with a satellite
 function wireGlobe(x, y, R, t, c1, c2, a) {
@@ -4654,9 +4654,7 @@ function drawMultiFx() {
     if (kw < 1) hexWave(x, y, W1 * easeOut(kw), 30, c1, (1 - kw) * cut);
     if (gold) { const k2 = Math.min(1, Math.max(0, t - 0.3) / 1.1); if (k2 > 0 && k2 < 1) hexWave(x, y, 520 * easeOut(k2), 34, c2, (1 - k2) * 0.45 * cut); }
     if (!bgLite) hexFlicker(x, y, W1 * 0.8, t, c1, A * 0.32 * clamp(t / 0.6, 0, 1)); // slow phones (bgLite) skip the afterglow's flicker
-    // the reticle: snaps in large, contracts onto the break with a brief blink, then turns slowly
-    const R0 = [34, 44, 56, 70][lv], ks = Math.min(1, t / 0.24), Rr = R0 * (1 + 0.9 * (1 - easeOut(ks))), blink = t < 0.24 && Math.floor(t * 30) % 2 ? 0.35 : 1;
-    reticle(x, y, Rr, f.seed + t * (0.9 + lv * 0.2), lv, c1, c2, Math.min(1, A * 1.1) * blink * (0.55 + 0.45 * imp));
+    const R0 = [34, 44, 56, 70][lv]; // the laser lines start this far out
     if (lv >= 1) { // the scan beam: down the whole screen from the top, with a trail
       const ksb = Math.min(1, t / 1.0);
       if (ksb < 1) {
@@ -4704,16 +4702,24 @@ function scanPattern() {
   if (!scanPat) { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 4, 1); scanPat = ctx.createPattern(c, 'repeat'); }
   return scanPat;
 }
+// One copy of the finished frame for the post effects that redraw it offset (glitch bands, ghosting).
+// Drawing the canvas onto itself makes the browser copy the whole frame for every call (two to eight a
+// frame after a big break, a hitch on phones); this copies it once and draws from the copy (v3.18).
+let snapCv = null;
+function frameSnapshot() {
+  if (!snapCv || snapCv.width !== cv.width || snapCv.height !== cv.height) { snapCv = document.createElement('canvas'); snapCv.width = cv.width; snapCv.height = cv.height; }
+  const g = snapCv.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0); return snapCv;
+}
 // right after the impact of a DEVASTATION or ANNIHILATION, a few horizontal bands of the frame slip
 // sideways (drawn over the finished frame, in device pixels)
-function glitchBands() {
+function glitchBands(src) {
   let k = 0; for (const f of mbFx) if (f.lv >= 2 && f.t < 0.3) k = Math.max(k, 1 - f.t / 0.3);
   if (k <= 0) return;
   const n = 3 + Math.floor(k * 3), w = cv.width;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (let i = 0; i < n; i++) {
     const h = Math.round((6 + rnd() * 22) * dpr * scale), y = Math.floor(rnd() * (cv.height - h)), dx = Math.round((rnd() - 0.5) * 24 * k * dpr * scale);
-    ctx.drawImage(cv, 0, y, w, h, dx, y, w, h);
+    ctx.drawImage(src(), 0, y, w, h, dx, y, w, h);
   }
   ctx.restore();
 }
@@ -5342,13 +5348,14 @@ function draw(now) {
   for (const bw of bigWords) drawBigWord(bw, now);
   ctx.restore(); // end shake
 
-  glitchBands();
+  let snap = null; const frame = () => snap || (snap = frameSnapshot()); // copied at most once, and only when needed
+  glitchBands(frame);
   // impact ghosting: two offset copies of the frame right after a big break
   if (S.chroma > 0.02) {
-    const off = S.chroma * 7 * dpr * scale;
+    const off = S.chroma * 7 * dpr * scale, src = frame();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = TH.light ? 'multiply' : 'lighter'; ctx.globalAlpha = S.chroma * 0.12;
-    ctx.drawImage(cv, off, 0); ctx.drawImage(cv, -off, 0);
+    ctx.drawImage(src, off, 0); ctx.drawImage(src, -off, 0);
     ctx.restore();
   }
   // danger: red pulse from the bottom when bricks approach the red line
@@ -5723,7 +5730,7 @@ window.__bm = {
   word(i) { pushWord({ s: TH.words[i], life: 0.85, max: 1.1, y: H * 0.3, size: 16 + i * 2 }); },
   draw(now = performance.now()) { draw(now); },
   fxCount() { return mbFx.length + bigWords.length; }, fxClear() { mbFx = []; bigWords = []; }, // effect benchmarks
-  skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, // the card effects now on the board (tests)
+  skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, skillFxClear() { skfx = []; }, partsClear() { parts = []; }, // the card effects now on the board (tests)
   demoFx(kind) { // show one card effect on the board (screenshots and tests)
     const live = S.bricks.filter(b => !b.dead && !isItem(b)), br = live[Math.floor(live.length / 2)] || null, x = br ? br.X + br.Wd / 2 : W / 2, y = br ? br.Y + br.Ht / 2 : H / 2;
     if (kind === 'fire') fireBlastFx(x, y, CW * 2, 'fire'); else if (kind === 'bomb') fireBlastFx(x, y, CW * 1.6, 'bomb');

@@ -582,9 +582,9 @@ function switchWorld() {
 function update(dt) {
   if (S.phase === 'paused') return; // frozen until resumed
   if (S.hitstop > 0) { S.hitstop -= dt; updateFx(dt * 0.2); return; }
-  // slow motion after big multi-breaks: the world runs at 28%, effects at 45%
-  const slow = S.slowmo > 0 ? 0.28 : 1;
-  S.slowmo = Math.max(0, S.slowmo - dt);
+  // slow motion after big multi-breaks and boss kills: the world runs at 40%, effects at 45%
+  const slow = S.slowmo > 0 ? 0.4 : 1;
+  S.slowmo = Math.max(0, S.slowmo - dt); S.slowCd = Math.max(0, (S.slowCd || 0) - dt);
   heartbeat(dt);
   if (slow < 1) { updateWorld(dt * slow); updateFx(dt * 0.45); return; }
   updateWorld(dt);
@@ -645,8 +645,8 @@ function updateFx(dt) {
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
   for (const f of skfx) f.t += dt; skfx = skfx.filter(f => f.t < f.max);
-  if (S.lv && S.lv.fire > 0 && S.movers) for (const b of S.movers) if (!b.splitKid && rnd() < 9 * dt) // 화염탄: the balls trail embers
-    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 });
+  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < 300) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (const b of S.movers) if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
+    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 }); }
   if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
   for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max && (f.cutAt == null || f.t - f.cutAt < 0.25));

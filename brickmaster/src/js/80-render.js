@@ -496,7 +496,7 @@ function drawParticles() {
     } else if (p.kind === 'ember') { // a glowing ember with a short trail (fire, meteors)
       ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.strokeStyle = p.col; ctx.lineWidth = s; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
-      ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); ctx.globalCompositeOperation = 'source-over';
+      if (!bgLite) { ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); } ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'smoke') { // a soft dark puff that swells as it rises
       const r = s * (1 + (1 - p.life / p.max) * 1.6); ctx.globalAlpha = a * 0.38; ctx.drawImage(smokeSprite(), p.x - r, p.y - r, r * 2, r * 2);
     } else if (p.kind === 'drop') { // a drop of acid with a glint
@@ -526,10 +526,10 @@ function drawParticles() {
 }
 
 // ---------- multi-break light (v3.15 "holo"): a sci-fi HUD locks onto the bricks that broke ----------
-// Every tier: a targeting reticle snaps in and locks (it contracts, then turns slowly), and the field's
-// hidden hex grid lights up in a wave from the break, cells flickering afterwards. Each tier adds to the
-// one below:
-// SMASH        a scan beam sweeps the screen; the reticle grows a second ring of segments
+// Every tier: the field's hidden hex grid lights up in a wave from the break, cells flickering afterwards
+// (v3.18: the targeting reticle that locked onto the break is gone; it read as an aiming sight). Each tier
+// adds to the one below:
+// SMASH        a scan beam sweeps the screen
 // DEVASTATION  laser lines shoot to the edges, data streams rise, the screen's corners get HUD brackets,
 //              scanlines and a glitch on impact
 // ANNIHILATION a turning wireframe globe with an orbit, a second hex wave, everything in gold and white
@@ -564,25 +564,6 @@ function hexFlicker(x, y, rMax, t, col, a) {
   const P = new Path2D(), tick = Math.floor(t * 9);
   hexCells(x, y, rMax, (cx, cy, d, h) => { if ((h + tick * 7) % 11 === 0 && d > 18) hexTo(P, cx, cy, HEX_R - 1.5); });
   ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(P);
-}
-// the targeting reticle: ticked outer ring, four turning arc segments, a dashed inner ring, a crosshair
-// with a gap, corner brackets; from SMASH a second ring of finer segments turning the other way
-function reticle(x, y, R, rot, lv, c1, c2, a) {
-  ctx.globalAlpha = a; ctx.strokeStyle = c1; ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath();
-  for (let i = 0; i < 36; i++) { const t = rot * 0.4 + i / 36 * Math.PI * 2, l = i % 9 === 0 ? 9 : i % 3 === 0 ? 5 : 2.5; ctx.moveTo(x + Math.cos(t) * R, y + Math.sin(t) * R); ctx.lineTo(x + Math.cos(t) * (R - l), y + Math.sin(t) * (R - l)); }
-  ctx.stroke();
-  ctx.strokeStyle = c2; ctx.lineWidth = 3;
-  for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.74, -rot + k * Math.PI / 2 + 0.22, -rot + (k + 1) * Math.PI / 2 - 0.22); ctx.stroke(); }
-  if (lv >= 1) { ctx.lineWidth = 1.4; ctx.strokeStyle = '#ffffff'; for (let k = 0; k < 12; k++) { ctx.beginPath(); ctx.arc(x, y, R * 0.86, rot * 1.6 + k * Math.PI / 6, rot * 1.6 + k * Math.PI / 6 + 0.28); ctx.stroke(); } }
-  ctx.strokeStyle = c1; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, R * 0.46, rot * 2, rot * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath();
-  for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2 + Math.PI / 4 * (lv >= 2 ? 1 : 0); ctx.moveTo(x + Math.cos(t) * R * 0.16, y + Math.sin(t) * R * 0.16); ctx.lineTo(x + Math.cos(t) * R * 0.34, y + Math.sin(t) * R * 0.34); }
-  ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
-  const q = R * 1.18, l = R * 0.28; ctx.strokeStyle = c2; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + sx * q, y + sy * (q - l)); ctx.lineTo(x + sx * q, y + sy * q); ctx.lineTo(x + sx * (q - l), y + sy * q); }
-  ctx.stroke();
 }
 // a turning wireframe globe (ANNIHILATION): tilted latitudes, meridians, an orbit with a satellite
 function wireGlobe(x, y, R, t, c1, c2, a) {
@@ -625,9 +606,7 @@ function drawMultiFx() {
     if (kw < 1) hexWave(x, y, W1 * easeOut(kw), 30, c1, (1 - kw) * cut);
     if (gold) { const k2 = Math.min(1, Math.max(0, t - 0.3) / 1.1); if (k2 > 0 && k2 < 1) hexWave(x, y, 520 * easeOut(k2), 34, c2, (1 - k2) * 0.45 * cut); }
     if (!bgLite) hexFlicker(x, y, W1 * 0.8, t, c1, A * 0.32 * clamp(t / 0.6, 0, 1)); // slow phones (bgLite) skip the afterglow's flicker
-    // the reticle: snaps in large, contracts onto the break with a brief blink, then turns slowly
-    const R0 = [34, 44, 56, 70][lv], ks = Math.min(1, t / 0.24), Rr = R0 * (1 + 0.9 * (1 - easeOut(ks))), blink = t < 0.24 && Math.floor(t * 30) % 2 ? 0.35 : 1;
-    reticle(x, y, Rr, f.seed + t * (0.9 + lv * 0.2), lv, c1, c2, Math.min(1, A * 1.1) * blink * (0.55 + 0.45 * imp));
+    const R0 = [34, 44, 56, 70][lv]; // the laser lines start this far out
     if (lv >= 1) { // the scan beam: down the whole screen from the top, with a trail
       const ksb = Math.min(1, t / 1.0);
       if (ksb < 1) {
@@ -675,16 +654,24 @@ function scanPattern() {
   if (!scanPat) { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 4, 1); scanPat = ctx.createPattern(c, 'repeat'); }
   return scanPat;
 }
+// One copy of the finished frame for the post effects that redraw it offset (glitch bands, ghosting).
+// Drawing the canvas onto itself makes the browser copy the whole frame for every call (two to eight a
+// frame after a big break, a hitch on phones); this copies it once and draws from the copy (v3.18).
+let snapCv = null;
+function frameSnapshot() {
+  if (!snapCv || snapCv.width !== cv.width || snapCv.height !== cv.height) { snapCv = document.createElement('canvas'); snapCv.width = cv.width; snapCv.height = cv.height; }
+  const g = snapCv.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0); return snapCv;
+}
 // right after the impact of a DEVASTATION or ANNIHILATION, a few horizontal bands of the frame slip
 // sideways (drawn over the finished frame, in device pixels)
-function glitchBands() {
+function glitchBands(src) {
   let k = 0; for (const f of mbFx) if (f.lv >= 2 && f.t < 0.3) k = Math.max(k, 1 - f.t / 0.3);
   if (k <= 0) return;
   const n = 3 + Math.floor(k * 3), w = cv.width;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (let i = 0; i < n; i++) {
     const h = Math.round((6 + rnd() * 22) * dpr * scale), y = Math.floor(rnd() * (cv.height - h)), dx = Math.round((rnd() - 0.5) * 24 * k * dpr * scale);
-    ctx.drawImage(cv, 0, y, w, h, dx, y, w, h);
+    ctx.drawImage(src(), 0, y, w, h, dx, y, w, h);
   }
   ctx.restore();
 }
@@ -1313,13 +1300,14 @@ function draw(now) {
   for (const bw of bigWords) drawBigWord(bw, now);
   ctx.restore(); // end shake
 
-  glitchBands();
+  let snap = null; const frame = () => snap || (snap = frameSnapshot()); // copied at most once, and only when needed
+  glitchBands(frame);
   // impact ghosting: two offset copies of the frame right after a big break
   if (S.chroma > 0.02) {
-    const off = S.chroma * 7 * dpr * scale;
+    const off = S.chroma * 7 * dpr * scale, src = frame();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = TH.light ? 'multiply' : 'lighter'; ctx.globalAlpha = S.chroma * 0.12;
-    ctx.drawImage(cv, off, 0); ctx.drawImage(cv, -off, 0);
+    ctx.drawImage(src, off, 0); ctx.drawImage(src, -off, 0);
     ctx.restore();
   }
   // danger: red pulse from the bottom when bricks approach the red line

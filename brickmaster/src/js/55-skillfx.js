@@ -11,11 +11,11 @@ const FIRE_PAL = { fire: ['#fff3c4', '#ffd166', '#ff8a3d', '#ff3d2e'], bomb: ['#
 // 화염탄, bombs, meteors: a fireball. A white-hot flash, a fireball that swells and cools through
 // yellow, orange and red, flame tongues licking out, a thin shock ring; embers fly and a little smoke rises.
 function fireBlastFx(x, y, rad, kind = 'fire') {
-  const big = kind !== 'fire', r = rad * (big ? 0.85 : 0.75);
-  addFx({ k: 'fire', x, y, r, max: big ? 0.85 : 0.65, pal: FIRE_PAL[kind], seed: rnd() * 6.283 });
+  const big = kind !== 'fire', r = rad * (big ? 0.8 : 0.7);
+  addFx({ k: 'fire', x, y, r, max: big ? 0.8 : 0.6, pal: FIRE_PAL[kind], seed: rnd() * 6.283 });
   const pal = FIRE_PAL[kind], ne = big ? 14 : 6;
   for (let i = 0; i < ne; i++) { const a = rnd() * 6.283, v = 90 + rnd() * (big ? 260 : 160); addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.4 + rnd() * 0.5, max: 0.9, size: 1.6 + rnd() * 1.8, col: pal[1 + Math.floor(rnd() * 3)], kind: 'ember', g: 220 }); }
-  if (fxCount('fire') < 14) for (let i = 0; i < (big ? 4 : 2); i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.9 + rnd() * 0.6, max: 1.5, size: r * (0.4 + rnd() * 0.25), col: '#2a2630', kind: 'smoke', g: -10 });
+  if (big && !bgLite && parts.length < 350 && fxCount('fire') < 8) for (let i = 0; i < 2; i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.8 + rnd() * 0.5, max: 1.3, size: r * (0.3 + rnd() * 0.2), col: '#2a2630', kind: 'smoke', g: -10 });
 }
 // 철구: a heavy hit. A white-hot flash, a thick shock ring and a slower ring of dust, cracks out of the
 // point of impact, hot metal sparks and chips of brick; the camera thumps and the ball glows hot.
@@ -23,7 +23,7 @@ function ironImpactFx(x, y, nx, ny) {
   addFx({ k: 'impact', x, y, max: 0.42, a: Math.atan2(ny, nx), seed: rnd() * 6.283 });
   for (let i = 0; i < 9; i++) { const a = Math.atan2(-ny, -nx) + (rnd() - 0.5) * 2.4, v = 220 + rnd() * 320; addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + rnd() * 0.3, max: 0.55, size: 1.6 + rnd() * 1.4, col: rnd() < 0.4 ? '#ffffff' : '#ffc46b', kind: 'spark', g: 700 }); }
   for (let i = 0; i < 5; i++) { const a = rnd() * 6.283, v = 60 + rnd() * 140; addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.5 + rnd() * 0.4, max: 0.9, size: 2 + rnd() * 2.5, col: rnd() < 0.5 ? '#9aa3b8' : '#5d6478', kind: 'chip', rot: rnd() * 6, vr: (rnd() - 0.5) * 20, g: 900 }); }
-  shake(2.6); S.camZ = Math.max(S.camZ, 0.012);
+  shake(1);
 }
 // 부식: acid spatters where a ball hits: a green hiss flash with a ragged ring, drops and a wisp of vapour
 function acidSplashFx(x, y) {
@@ -32,7 +32,7 @@ function acidSplashFx(x, y) {
   addPart({ x, y, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 20, life: 0.6, max: 0.6, size: 6 + rnd() * 3, col: UPG.acid.col, kind: 'fume', g: -20 });
 }
 // 부식 at the end of the turn: a plume of green fire rises off the brick as its acid bursts
-function acidPlumeFx(x, y, w) { addFx({ k: 'plume', x, y, w, max: 0.75, seed: rnd() * 6.283, lite: fxCount('plume') > 14 }); }
+function acidPlumeFx(x, y, w) { addFx({ k: 'plume', x, y, w, max: 0.75, seed: rnd() * 6.283, lite: bgLite || fxCount('plume') > 14 }); }
 // 연쇄 번개: where a bolt lands, an electric burst
 function zapHitFx(x, y) {
   addFx({ k: 'zap', x, y, max: 0.28, seed: rnd() * 6.283 });
@@ -52,6 +52,28 @@ function iceShatterFx(br) {
 // 관통: a violet streak through the brick a ball passes
 function pierceFx(x, y, vx, vy) { if (fxCount('pierce') < 8) { const l = Math.hypot(vx, vy) || 1; addFx({ k: 'pierce', x, y, ux: vx / l, uy: vy / l, max: 0.22 }); } }
 
+// Nine flame tongues round a centre (alternate ones shorter), drawn once per palette: 128 px, tongue length 64.
+const flameSprites = new Map();
+function flameSprite(pal) {
+  let c = flameSprites.get(pal); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, L = 64 * (i % 2 ? 0.75 : 1), w = 64 * 0.13;
+    const gr = g.createLinearGradient(64, 64, 64 + Math.cos(a) * L, 64 + Math.sin(a) * L); gr.addColorStop(0, pal[1]); gr.addColorStop(0.6, pal[2]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(64 - Math.sin(a) * w, 64 + Math.cos(a) * w); g.lineTo(64 + Math.cos(a) * L, 64 + Math.sin(a) * L); g.lineTo(64 + Math.sin(a) * w, 64 - Math.cos(a) * w); g.closePath(); g.fill();
+  }
+  flameSprites.set(pal, c); return c;
+}
+// One green flame tongue (acid plumes): 24 x 64, the base at the bottom.
+let acidTongue = null;
+function acidTongueSprite() {
+  if (acidTongue) return acidTongue;
+  const c = document.createElement('canvas'); c.width = 24; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, '#eaffc0'); gr.addColorStop(0.45, '#7dff4a'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(4.8, 32, 12, 0); g.quadraticCurveTo(19.2, 32, 24, 64); g.closePath(); g.fill();
+  return acidTongue = c;
+}
+
 function drawSkillFx() {
   if (!skfx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
@@ -60,15 +82,11 @@ function drawSkillFx() {
     if (f.k === 'fire') {
       const [c0, c1, c2, c3] = f.pal, r = f.r;
       if (f.t < 0.14) { const q = f.t / 0.14, rf = r * (0.55 + 0.4 * q); ctx.globalAlpha = (1 - q) * 0.95; ctx.drawImage(glow(c0), x - rf, y - rf, rf * 2, rf * 2); }
-      [[c1, 0.6, 1], [c2, 0.9, 0.85], [c3, 1.25, 0.6], [c3, 1.7, 0.25]].forEach(([c, s, al]) => { const rr = r * s * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = al * (1 - k) * (1 - k * 0.2); ctx.drawImage(glow(c), x - rr, y - rr, rr * 2, rr * 2); });
-      if (k < 0.5) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
-      if (k < 0.6) { // flame tongues
-        const q = k / 0.6, n = 9;
-        for (let i = 0; i < n; i++) {
-          const a = f.seed + i / n * 6.283 + Math.sin(f.t * 9 + i) * 0.15, L = r * (0.5 + 0.55 * easeOut(q)) * (i % 2 ? 0.75 : 1), w = r * 0.13 * (1 - q * 0.5);
-          const g = ctx.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L); g.addColorStop(0, c1); g.addColorStop(0.6, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = (1 - q) * 0.8; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - Math.sin(a) * w, y + Math.cos(a) * w); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.lineTo(x + Math.sin(a) * w, y - Math.cos(a) * w); ctx.closePath(); ctx.fill();
-        }
+      (bgLite ? [[c1, 0.7, 1], [c3, 1.2, 0.6]] : [[c1, 0.6, 1], [c2, 0.9, 0.85], [c3, 1.25, 0.55]]).forEach(([c, s, al]) => { const rr = r * s * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = al * (1 - k) * (1 - k * 0.2); ctx.drawImage(glow(c), x - rr, y - rr, rr * 2, rr * 2); });
+      if (k < 0.5 && !bgLite) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
+      if (k < 0.6) { // flame tongues (a sprite, turned a little as they lick out)
+        const q = k / 0.6, L = r * (0.5 + 0.55 * easeOut(q)), sp = flameSprite(f.pal);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + Math.sin(f.t * 9) * 0.12); ctx.globalAlpha = (1 - q) * 0.8; ctx.drawImage(sp, -L, -L, L * 2, L * 2); ctx.restore();
       }
       const rs = r * (0.4 + 1.0 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = c1; ctx.lineWidth = 2 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(x, y, rs, 0, 6.283); ctx.stroke();
     } else if (f.k === 'impact') {
@@ -76,7 +94,7 @@ function drawSkillFx() {
       if (k < 0.4) { const q = k / 0.4; ctx.globalAlpha = (1 - q) * 0.9; ctx.strokeStyle = '#fff2d8'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = f.seed + i * 0.5236 + (i % 2) * 0.2, r0 = 12 + 34 * easeOut(q), r1 = r0 + (i % 2 ? 9 : 16) * (1 - q); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } ctx.stroke(); } // speed lines
       const r1 = 8 + 56 * easeOut(Math.min(1, k * 1.5)); ctx.globalAlpha = Math.max(0, 1 - k * 1.5) * 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - k) + 0.8; ctx.beginPath(); ctx.arc(x, y, r1, 0, 6.283); ctx.stroke();
       ctx.strokeStyle = '#ffc46b'; ctx.lineWidth = 1.4; ctx.globalAlpha *= 0.8; ctx.beginPath(); ctx.arc(x, y, r1 * 0.72, 0, 6.283); ctx.stroke();
-      ctx.save(); ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.restore(); // dust
+      if (!bgLite) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.restore(); } // dust
       if (k < 0.55) { ctx.globalAlpha = (1 - k / 0.55) * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = f.a + Math.PI + (i - 2) * 0.55 + Math.sin(f.seed + i) * 0.2, l = 10 + 9 * ((i * 7) % 3); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l * 0.55 + Math.sin(f.seed * i) * 2, y + Math.sin(a) * l * 0.55); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } ctx.stroke(); } // cracks
     } else if (f.k === 'plume') {
       const w = f.w, n = f.lite ? 4 : 8;
@@ -88,10 +106,11 @@ function drawSkillFx() {
       }
       if (k < 0.55 && !f.lite) { // green flame tongues licking up
         const q = k / 0.55;
+        const sp = acidTongueSprite(); ctx.globalAlpha = (1 - q) * 0.85;
         for (let i = 0; i < 3; i++) {
           const bx = x + (i - 1) * w * 0.25, h = (24 + 16 * ((i + 1) % 2)) * easeOut(Math.min(1, q * 2)) * (1 - q * 0.4), hw = w * 0.1, sway = Math.sin(f.t * 16 + i * 2 + f.seed) * 4;
-          const g = ctx.createLinearGradient(bx, y, bx, y - h); g.addColorStop(0, '#eaffc0'); g.addColorStop(0.45, '#7dff4a'); g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = (1 - q) * 0.85; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx - hw, y); ctx.quadraticCurveTo(bx - hw * 0.6 + sway, y - h * 0.5, bx + sway * 1.6, y - h); ctx.quadraticCurveTo(bx + hw * 0.6 + sway, y - h * 0.5, bx + hw, y); ctx.closePath(); ctx.fill();
+          if (h < 1) continue;
+          ctx.save(); ctx.transform(1, 0, -sway * 1.6 / h, 1, bx, y); ctx.drawImage(sp, -hw, -h, hw * 2, h); ctx.restore(); // skewed so the tip sways
         }
       }
       const rs = w * (0.3 + 0.5 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = '#9dff5a'; ctx.lineWidth = 2 * (1 - k) + 0.4; ctx.beginPath(); ctx.ellipse(x, y + 2, rs, rs * 0.4, 0, 0, 6.283); ctx.stroke(); // spatter ring
@@ -107,10 +126,10 @@ function drawSkillFx() {
     } else if (f.k === 'meteor') {
       const q = clamp(f.t / f.delay, 0, 1), e = q * q, mx = f.x0 + (f.x1 - f.x0) * e, my = f.y0 + (f.y1 - f.y0) * e;
       const dx = f.x1 - f.x0, dy = f.y1 - f.y0, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, tail = 60 + 110 * q;
-      const tr = 14 + 12 * (1 - q); ctx.globalAlpha = 0.3 + 0.5 * q; ctx.strokeStyle = '#ff9a3d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(f.x1, f.y1, tr, 0, 6.283); // the target ring
-      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + f.t * 3; ctx.moveTo(f.x1 + Math.cos(a) * (tr + 3), f.y1 + Math.sin(a) * (tr + 3)); ctx.lineTo(f.x1 + Math.cos(a) * (tr + 9), f.y1 + Math.sin(a) * (tr + 9)); } ctx.stroke();
+      ctx.globalAlpha = 0.4 * q; ctx.drawImage(glow('#ff8a3d'), f.x1 - 20, f.y1 - 20, 40, 40); // the landing spot warms up
       const g = ctx.createLinearGradient(mx, my, mx - ux * tail, my - uy * tail); g.addColorStop(0, '#fff3c4'); g.addColorStop(0.25, '#ffb13b'); g.addColorStop(0.6, '#ff5a2a'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.35; ctx.strokeStyle = g; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail, my - uy * tail); ctx.stroke();
+      ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail, my - uy * tail);
+      if (!bgLite) { ctx.globalAlpha = 0.35; ctx.lineWidth = 16; ctx.stroke(); }
       ctx.globalAlpha = 0.95; ctx.lineWidth = 8; ctx.stroke();
       ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - ux * tail * 0.4, my - uy * tail * 0.4); ctx.stroke();
       ctx.globalAlpha = 1; ctx.drawImage(glow('#ff8a3d'), mx - 26, my - 26, 52, 52); ctx.drawImage(glow('#fff3c4'), mx - 12, my - 12, 24, 24);
@@ -123,7 +142,7 @@ function drawSkillFx() {
       for (let arm = 0; arm < 4; arm++) { // spiral arms: a soft wide stroke under a bright one
         ctx.beginPath();
         for (let s = 0; s <= 18; s++) { const u = s / 18, a = spin + arm * 1.5708 + u * 3.2, rr = R * (0.18 + 0.82 * u); s ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
-        ctx.strokeStyle = arm % 2 ? '#7c4dff' : '#ff4dc4'; ctx.lineWidth = 7; ctx.globalAlpha = (1 - post) * 0.3; ctx.stroke(); ctx.globalAlpha = (1 - post) * 0.9;
+        if (!bgLite) { ctx.strokeStyle = arm % 2 ? '#7c4dff' : '#ff4dc4'; ctx.lineWidth = 7; ctx.globalAlpha = (1 - post) * 0.3; ctx.stroke(); } ctx.globalAlpha = (1 - post) * 0.9;
         ctx.strokeStyle = arm % 2 ? '#a98bff' : '#ff7ae0'; ctx.lineWidth = 2.2; ctx.beginPath();
         for (let s = 0; s <= 18; s++) { const u = s / 18, a = spin + arm * 1.5708 + u * 3.2, rr = R * (0.18 + 0.82 * u); s ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
         ctx.stroke();
