@@ -37,9 +37,31 @@ import java.util.Locale;
  * in front, Done opens it; after a background attempt, Done drops the session and remembers the
  * version, so the home screen asks next time. The new version replaces the app, so the app closes;
  * data and save stay, because the signature is the same.
+ *
+ * Moving house (since 3.21): where the game and the APK come from is stored, not fixed. version.json
+ * may carry "move": {"game": "https://.../index.html", "app": "https://.../"}. The app checks that
+ * the new place really serves version.json and the game, then uses it from the next launch on (see
+ * follow). So the files can move to another host, for example before the repository goes private,
+ * without a new APK; apps that open once while both places work follow along. If the stored place
+ * stops answering, the built-in one is tried as well.
  */
 public final class AppUpdate {
-    static final String BASE = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster-android/";
+    static final String DEFAULT_BASE = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster-android/";
+    static final String DEFAULT_GAME = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster/index.html";
+
+    private static android.content.SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("brickmaster", Context.MODE_PRIVATE);
+    }
+
+    /** Where version.json and brickmaster.apk live (ends with a slash). */
+    static String base(Context c) {
+        return prefs(c).getString("appBase", DEFAULT_BASE);
+    }
+
+    /** Where the game (index.html) lives. */
+    static String gameUrl(Context c) {
+        return prefs(c).getString("gameUrl", DEFAULT_GAME);
+    }
 
     static final class Release {
         long code;
@@ -55,7 +77,11 @@ public final class AppUpdate {
     static Release findNewer(Context c, boolean korean) {
         try {
             long mine = installedCode(c);
-            JSONObject v = new JSONObject(new String(get(BASE + "version.json?t=" + System.currentTimeMillis(), 65536), "UTF-8"));
+            String base = base(c);
+            JSONObject v = readVersion(base);
+            if (v == null && !base.equals(DEFAULT_BASE)) v = readVersion(base = DEFAULT_BASE);
+            if (v == null) return null;
+            follow(c, v.optJSONObject("move"));
             long code = v.getLong("versionCode");
             if (code <= mine) {
                 clearDownloads(c, -1);
@@ -66,7 +92,7 @@ public final class AppUpdate {
             File f = new File(c.getCacheDir(), "update-" + code + ".apk");
             if (!(f.exists() && f.length() == size && sha.equals(sha256(f)))) {
                 clearDownloads(c, code);
-                download(BASE + "brickmaster.apk?t=" + System.currentTimeMillis(), f, size);
+                download(base + "brickmaster.apk?t=" + System.currentTimeMillis(), f, size);
                 if (!sha.equals(sha256(f))) {
                     f.delete();
                     return null;
@@ -162,6 +188,34 @@ public final class AppUpdate {
                 String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toast.makeText(c, (ko ? "업데이트 실패" : "Update failed") + (msg != null && msg.length() > 0 ? ": " + msg : ""), Toast.LENGTH_LONG).show();
             }
+        }
+    }
+
+    /** version.json from base, or null when it does not answer with one. */
+    private static JSONObject readVersion(String base) {
+        try {
+            JSONObject v = new JSONObject(new String(get(base + "version.json?t=" + System.currentTimeMillis(), 65536), "UTF-8"));
+            return v.has("versionCode") ? v : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Follow a "move" in version.json: only https, and only once the new place answers with a
+     * version.json and with the game itself. Stored for the next launch; nothing changes this one.
+     */
+    static void follow(Context c, JSONObject move) {
+        if (move == null) return;
+        String game = move.optString("game", ""), app = move.optString("app", "");
+        if (!game.startsWith("https://") || !app.startsWith("https://") || !app.endsWith("/")) return;
+        if (game.equals(gameUrl(c)) && app.equals(base(c))) return;
+        try {
+            if (readVersion(app) == null) return;
+            String html = new String(get(game + "?t=" + System.currentTimeMillis(), 16 << 20), "UTF-8");
+            if (!MainActivity.looksLikeGame(html)) return;
+            prefs(c).edit().putString("gameUrl", game).putString("appBase", app).apply();
+        } catch (Exception ignored) {
         }
     }
 

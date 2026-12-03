@@ -1,10 +1,10 @@
 {
- "versionCode": 5,
- "versionName": "3.6",
- "size": 559080,
- "sha256": "58bf012dfeb56e4962ba6ac1b0e889678ec5871d8981d1ed60601e482be3b2ba",
+ "versionCode": 6,
+ "versionName": "3.21",
+ "size": 616424,
+ "sha256": "003717bc081ae584a097136aa4353d5ee7ab27b366f2f2278bc4b71c060c9c6d",
  "note": {
-  "ko": "게임 화면 스타일의 새 아이콘, 자동 업데이트",
-  "en": "New icon in the game's style, automatic updates"
+  "ko": "한눈에 알아보는 새 아이콘",
+  "en": "A new icon that reads at a glance"
  }
 }

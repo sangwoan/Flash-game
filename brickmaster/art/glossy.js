@@ -2,6 +2,10 @@
 // icon reads at launcher size. Board 1024. The foreground stays inside a circle of radius 460 around
 // the centre, so no launcher mask cuts it; backgrounds take `ext` to paint past the board for the
 // Android adaptive background layer, whose visible part is only the middle two thirds.
+//   blast   (v3.21 icon) the game in one look, big and solid: a 3 x 3 wall of lit bricks, the bottom
+//           middle one shattering into four pieces under the ball, the dotted aim line back to the
+//           next ball on the floor line, a plain dark backdrop. Drafts beside it: field (a 4 x 3 wall,
+//           smaller) and brickB (a B built from bricks).
 //   arcade  (v3.6 icon) smash in the game's own look: neon bricks (dark glass, lit edge), white
 //           glowing balls, the break afterimage and sparks, and the NEON DAWN backdrop (slit sun,
 //           ridges, grid floor). No numbers.
@@ -18,6 +22,12 @@ const COL = {
   gold: ['#fff4c6', '#ffcf33', '#c98200'],
 };
 const HEX = { cyan: '#38f2ff', blue: '#4d7cff', violet: '#a35bff', magenta: '#ff3ea5', orange: '#ff7a3d', gold: '#ffd23f' };
+// v3.21 'blast': the game's NEON_RAMP colours as lit panels (light top, neon middle, deep bottom).
+const LIT = {
+  cyan: ['#d2fcff', '#00e5ff', '#00627f'], blue: ['#d4e3ff', '#3d7bff', '#1a2c94'], violet: ['#e6d4ff', '#9b4dff', '#42138f'],
+  magenta: ['#ffd6f7', '#ff2bd6', '#850a70'], orange: ['#ffe0cf', '#ff6a3d', '#962a08'], gold: ['#fff5c8', '#ffd000', '#9c6600'],
+};
+const GLOW = { cyan: '#00e5ff', blue: '#3d7bff', violet: '#9b4dff', magenta: '#ff2bd6', orange: '#ff6a3d', gold: '#ffd000' };
 
 let uid = 0, rs = 7;
 const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
@@ -43,6 +53,9 @@ const defs = () => `<defs>
   <radialGradient id="ballGlow"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".3" stop-color="#9ff6ff" stop-opacity=".6"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></radialGradient>
   <radialGradient id="hitGlow"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#ffd0f4" stop-opacity=".8"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
   <linearGradient id="ridgeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140d2c"/><stop offset="1" stop-color="#05060c"/></linearGradient>
+  ${Object.entries(LIT).map(([k, [a, b, c]]) => `<linearGradient id="lt-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".38" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join('')}
+  <radialGradient id="bgC" gradientUnits="userSpaceOnUse" cx="512" cy="430" r="760"><stop offset="0" stop-color="#2a1468"/><stop offset=".5" stop-color="#110a33"/><stop offset="1" stop-color="#04040c"/></radialGradient>
+  <radialGradient id="boom"><stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#fff4cc" stop-opacity=".95"/><stop offset=".5" stop-color="#ffb347" stop-opacity=".45"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient>
 </defs>`;
 
 // The whole board plus ext on every side, drawn at size px.
@@ -168,6 +181,102 @@ function arcadeLayout() {
     bricks: [[X(0), y1, 'violet'], [X(1), y1, 'orange'], [X(2), y1, 'gold'], [X(0), y2, 'cyan'], [X(2), y2, 'blue']] };
 }
 
+
+// ---------- v3.21 'blast' (and two drafts): fewer, bigger, solid shapes that read at launcher size ----------
+// A lit neon panel: a wide bloom in its colour, a gradient body (light top, neon, deep bottom), a glassy
+// band on top and a white rim. No numbers.
+function litBrick(x, y, w, h, col, o = {}) {
+  const r = o.r ?? Math.round(h * 0.24), id = 'L' + (++uid);
+  return `<g${o.op != null ? ` opacity="${o.op}"` : ''}>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${GLOW[col]}" opacity="${o.glow ?? 0.55}" filter="url(#b24)"/>
+  <clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
+  <g clip-path="url(#${id})">
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#lt-${col})"/>
+    <rect x="${x}" y="${y + h * 0.56}" width="${w}" height="${h * 0.44}" fill="url(#shade)"/>
+    <rect x="${x + h * 0.12}" y="${y + h * 0.09}" width="${w - h * 0.24}" height="${h * 0.34}" rx="${r * 0.6}" fill="url(#gloss)" opacity=".55"/>
+  </g>
+  <rect x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" rx="${r - 3}" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="5"/>
+</g>`;
+}
+// The game's ball, big: white core, cyan rim and glow, and a tapered comet trail behind it (along -u).
+function heroBall(x, y, r, u, len = r * 5, op = 1) {
+  const id = 'H' + (++uid), px = -u[1], py = u[0], tx = x - u[0] * len, ty = y - u[1] * len;
+  return `<g opacity="${op}"><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x}" y1="${y}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}"><stop offset="0" stop-color="#bff9ff" stop-opacity=".85"/><stop offset=".35" stop-color="#00e5ff" stop-opacity=".42"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></linearGradient>
+  <path d="M${(x + px * r * 0.96).toFixed(1)} ${(y + py * r * 0.96).toFixed(1)} L${tx.toFixed(1)} ${ty.toFixed(1)} L${(x - px * r * 0.96).toFixed(1)} ${(y - py * r * 0.96).toFixed(1)} Z" fill="url(#${id})"/>
+  <circle cx="${x}" cy="${y}" r="${r * 2.5}" fill="url(#ballGlow)"/>
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff"/>
+  <circle cx="${x}" cy="${y}" r="${r * 0.9}" fill="none" stroke="#7ff3ff" stroke-width="${r * 0.2}"/></g>`;
+}
+// A chunk of a broken lit brick flying along angle a, with a short streak behind it.
+function chunk(x, y, s, rot, col, a) {
+  const pts = [[-1, -0.55], [0.85, -0.8], [1, 0.45], [-0.2, 0.75], [-0.9, 0.35]].map(([p, q]) => `${(x + p * s).toFixed(1)},${(y + q * s * 0.75).toFixed(1)}`).join(' ');
+  const c = Math.cos(a), d = Math.sin(a);
+  return `<path d="M${(x - c * s * 1.15).toFixed(1)} ${(y - d * s * 1.15).toFixed(1)} L${(x - c * s * 2.6).toFixed(1)} ${(y - d * s * 2.6).toFixed(1)}" stroke="${GLOW[col]}" stroke-width="${(s * 0.34).toFixed(1)}" stroke-linecap="round" opacity=".6"/>
+  <g transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"><polygon points="${pts}" fill="${GLOW[col]}" opacity=".6" filter="url(#b10)"/><polygon points="${pts}" fill="url(#lt-${col})" stroke="#ffffff" stroke-opacity=".85" stroke-width="4" stroke-linejoin="round"/></g>`;
+}
+// A clean backdrop: deep violet in the middle, near black at the edges, a few stars, two soft colour pools.
+function clean(ext) {
+  let stars = '';
+  rs = 5;
+  for (let i = 0; i < 22; i++) { const x = -ext + rnd() * (1024 + 2 * ext), y = -ext + rnd() * (1024 + 2 * ext); stars += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.6 + rnd() * 2.6).toFixed(1)}" fill="#ffffff" opacity="${(0.16 + rnd() * 0.36).toFixed(2)}"/>`; }
+  return plate(ext, '#04040c') + plate(ext, 'url(#bgC)') + stars
+    + `<ellipse cx="290" cy="250" rx="330" ry="250" fill="#ff2bd6" opacity=".13" filter="url(#b50)"/>`
+    + `<ellipse cx="770" cy="770" rx="340" ry="260" fill="#00e5ff" opacity=".10" filter="url(#b50)"/>` + plate(ext, 'url(#vig)');
+}
+// A 16-point star for the flat (themed) icons.
+const starPath = (sx, sy, r0, r1) => { let d = ''; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 - Math.PI / 2, r = i % 2 ? r0 : r1; d += `${i ? 'L' : 'M'}${(sx + Math.cos(a) * r).toFixed(1)} ${(sy + Math.sin(a) * r).toFixed(1)} `; } return d + 'Z'; };
+
+// blast: the game in one look, big. A 3 x 3 wall of lit bricks (one cell already cleared); the middle
+// brick of the bottom row shatters into four pieces as the ball hits it; the dotted aim line runs back
+// down to the next ball waiting on the floor line.
+function blastLayout() {
+  const w = 208, h = 96, g = 16, x0 = 512 - (3 * w + 2 * g) / 2, y0 = 196, X = i => x0 + i * (w + g), Y = j => y0 + j * (h + g);
+  const map = ['vmg', 'bcv', 'mx.'], pal = { m: 'magenta', v: 'violet', b: 'blue', c: 'cyan', g: 'gold' };
+  const bricks = [];
+  let target = null;
+  map.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === 'x') target = [X(i), Y(j)]; else if (pal[ch]) bricks.push([X(i), Y(j), pal[ch]]); }));
+  const launch = [436, 850], hit = [target[0] + w / 2 - 6, target[1] + h + 30];
+  const len = Math.hypot(hit[0] - launch[0], hit[1] - launch[1]), u = [(hit[0] - launch[0]) / len, (hit[1] - launch[1]) / len];
+  return { w, h, bricks, target, launch, hit, u, len, floor: 896 };
+}
+// The target brick cut along two jagged cracks into four pieces, each pushed out from where they meet.
+function shatter(x, y, w, h, col) {
+  const c = [x + w * 0.54, y + h * 0.55], e = 24;
+  const vt = [x + w * 0.5, y - e], v1 = [x + w * 0.46, y + h * 0.28], v2 = [x + w * 0.6, y + h * 0.8], vb = [x + w * 0.52, y + h + e];
+  const hl = [x - e, y + h * 0.52], h1 = [x + w * 0.24, y + h * 0.4], h2 = [x + w * 0.8, y + h * 0.64], hr = [x + w + e, y + h * 0.48];
+  const P = (...pts) => pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ');
+  // each piece: its outline (clip), the crack edges it owns (lit white-hot), and how it flies
+  const pieces = [
+    [P([x - e, y - e], vt, v1, c, h1, hl), [vt, v1, c, h1, hl], -40, -30, -11],
+    [P(vt, [x + w + e, y - e], hr, h2, c, v1), [vt, v1, c, h2, hr], 42, -32, 12],
+    [P(hl, h1, c, v2, vb, [x - e, y + h + e]), [hl, h1, c, v2, vb], -36, 20, 9],
+    [P(c, h2, hr, [x + w + e, y + h + e], vb, v2), [hr, h2, c, v2, vb], 38, 24, -10],
+  ];
+  const body = litBrick(x, y, w, h, col, { glow: 0.35 }), r = Math.round(h * 0.24);
+  return pieces.map(([pts, edge, dx, dy, rot]) => { const id = 'S' + (++uid), d = 'M' + edge.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L');
+    return `<clipPath id="${id}"><polygon points="${pts}"/></clipPath><clipPath id="${id}b"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
+      <g transform="translate(${dx} ${dy}) rotate(${rot} ${c[0]} ${c[1]})"><g clip-path="url(#${id})">${body}
+      <g clip-path="url(#${id}b)"><path d="${d}" fill="none" stroke="#ffe2a8" stroke-width="16" opacity=".75" filter="url(#b4)"/><path d="${d}" fill="none" stroke="#fffaf0" stroke-width="6" stroke-linejoin="round"/></g></g></g>`; }).join('');
+}
+// field: the game in one look - a wall of bricks, the floor and launcher, the dotted aim line, a stream.
+function fieldLayout() {
+  const w = 158, h = 80, g = 14, x0 = 512 - (4 * w + 3 * g) / 2, y0 = 206, X = i => x0 + i * (w + g), Y = j => y0 + j * (h + g);
+  const map = ['mvbc', 'vbcg', 'c.xo'], pal = { m: 'magenta', v: 'violet', b: 'blue', c: 'cyan', g: 'gold', o: 'orange' };
+  const bricks = [];
+  let target = null;
+  map.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === 'x') target = [X(i) + w / 2, Y(j) + h / 2]; else if (pal[ch]) bricks.push([X(i), Y(j), pal[ch]]); }));
+  const launch = [512, 820], hit = [target[0], target[1] + h / 2], len = Math.hypot(hit[0] - launch[0], hit[1] - launch[1]);
+  const u = [(hit[0] - launch[0]) / len, (hit[1] - launch[1]) / len];
+  return { w, h, bricks, target, launch, hit, u, len };
+}
+// brickB: the letter B built from bricks (a 3 x 5 pixel B), a ball ricocheting off its lower bowl.
+function brickBLayout() {
+  const w = 192, h = 100, g = 14, rows = ['##.', '#.#', '##.', '#.#', '##.'], x0 = 512 - (3 * w + 2 * g) / 2 - 30, y0 = 512 - (5 * h + 4 * g) / 2;
+  const cols = ['magenta', 'violet', 'blue', 'cyan', 'gold'], bricks = [];
+  rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') bricks.push([x0 + i * (w + g), y0 + j * (h + g), cols[j]]); }));
+  return { w, h, bricks, x0, y0, g };
+}
+
 const CONCEPTS = {
   arcade: {
     bg: (ext = 0) => dawn(ext),
@@ -267,6 +376,65 @@ const CONCEPTS = {
       let s = '';
       for (const y of [214, 346]) for (let i = 0; i < 3; i++) s += `<rect x="${x0 + i * (w + g)}" y="${y}" width="${w}" height="${h}" rx="30"/>`;
       return `<g fill="#ffffff">${s}<circle cx="512" cy="792" r="68"/></g>`;
+    },
+  },
+  blast: {
+    bg: (ext = 0) => clean(ext) + `<rect x="${-ext}" y="893" width="${1024 + 2 * ext}" height="8" fill="#00e5ff" opacity=".6" filter="url(#b10)"/><rect x="${-ext}" y="895" width="${1024 + 2 * ext}" height="3.5" fill="#8ff6ff" opacity=".85"/>`,
+    fg() {
+      const L = blastLayout(), { w, h, launch, hit, u, len, target } = L, [tx, ty] = target, cx = tx + w * 0.54, cy = ty + h * 0.55;
+      let dots = '';
+      for (let t = 92; t < len - 70; t += 58) { const k = 1 - t / len; dots += `<circle cx="${(launch[0] + u[0] * t).toFixed(1)}" cy="${(launch[1] + u[1] * t).toFixed(1)}" r="${(9 + k * 6).toFixed(1)}" fill="#e8fbff" opacity="${(0.5 + k * 0.45).toFixed(2)}"/>`; }
+      // small debris thrown wide: [dx, dy, size, spin]
+      const D = [[-170, -64, 22, 30], [176, -70, 20, -40], [-150, 62, 17, 60], [160, 70, 16, -20], [-62, -118, 15, 10], [74, -122, 14, -50]];
+      return L.bricks.map(([x, y, c]) => litBrick(x, y, w, h, c)).join('')
+        + `<circle cx="${cx}" cy="${cy + 10}" r="165" fill="url(#boom)"/>`
+        + shatter(tx, ty, w, h, 'orange')
+        + D.map(([dx, dy, s, rot]) => chunk(cx + dx, cy + dy, s, rot, 'orange', Math.atan2(dy, dx))).join('')
+        + `<g filter="url(#b4)" opacity=".7">${dots}</g>${dots}`
+        + heroBall(hit[0], hit[1], 48, u, 230)
+        + `<ellipse cx="${launch[0]}" cy="${L.floor - 2}" rx="96" ry="14" fill="#00e5ff" opacity=".55" filter="url(#b10)"/>` + heroBall(launch[0], launch[1], 42, u, 0);
+    },
+    mono() {
+      const L = blastLayout(), [tx, ty] = L.target;
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="23"/>`).join('')}
+        <path d="${starPath(tx + L.w * 0.54, ty + L.h * 0.55, 34, 92)}"/><circle cx="${L.hit[0].toFixed(1)}" cy="${L.hit[1].toFixed(1)}" r="44"/><circle cx="${L.launch[0]}" cy="${L.launch[1]}" r="42"/>
+        <rect x="236" y="${L.floor - 4}" width="552" height="10" rx="5"/></g>`;
+    },
+  },
+  field: {
+    bg: (ext = 0) => clean(ext) + `<rect x="${-ext}" y="872" width="${1024 + 2 * ext}" height="6" fill="#00e5ff" opacity=".7" filter="url(#b10)"/><rect x="${-ext}" y="873" width="${1024 + 2 * ext}" height="3" fill="#7ff3ff" opacity=".8"/>`,
+    fg() {
+      const L = fieldLayout(), { w, h, launch, hit, u, len } = L;
+      let dots = '';
+      for (let t = 120; t < len - 60; t += 56) { const k = 1 - t / len; dots += `<circle cx="${(launch[0] + u[0] * t).toFixed(1)}" cy="${(launch[1] + u[1] * t).toFixed(1)}" r="${(9 + k * 7).toFixed(1)}" fill="#e8fbff" opacity="${(0.45 + k * 0.5).toFixed(2)}"/>`; }
+      const C = [[-120, 40, 30, 20], [126, 46, 28, -30], [-60, 96, 24, 50], [70, 104, 22, -40], [-150, -30, 22, 60], [150, -26, 21, -50]];
+      return L.bricks.map(([x, y, c]) => litBrick(x, y, w, h, c, { r: 20, glow: 0.45 })).join('')
+        + `<g filter="url(#b4)" opacity=".7">${dots}</g>${dots}`
+        + `<circle cx="${hit[0]}" cy="${hit[1] - 30}" r="170" fill="url(#boom)"/>`
+        + C.map(([dx, dy, s, rot]) => chunk(hit[0] + dx, hit[1] - 36 + dy, s, rot, 'orange', Math.atan2(dy, dx))).join('')
+        + heroBall(hit[0] - u[0] * 30, hit[1] - u[1] * 30, 40, u, 170)
+        + `<ellipse cx="${launch[0]}" cy="${launch[1] + 54}" rx="120" ry="18" fill="#00e5ff" opacity=".5" filter="url(#b10)"/>` + heroBall(launch[0], launch[1], 46, u, 0);
+    },
+    mono() {
+      const L = fieldLayout();
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="20"/>`).join('')}
+        <path d="${starPath(L.target[0], L.target[1], 30, 78)}"/><circle cx="${L.launch[0]}" cy="${L.launch[1]}" r="46"/></g>`;
+    },
+  },
+  brickB: {
+    bg: (ext = 0) => clean(ext),
+    fg() {
+      const L = brickBLayout(), { w, h } = L;
+      const hitP = [L.x0 + 2 * (w + L.g) + w, L.y0 + 3 * (h + L.g) + h / 2]; // right edge of the lower bowl
+      const uin = [-0.62, -0.785], uout = [0.62, -0.785];
+      return L.bricks.map(([x, y, c]) => litBrick(x, y, w, h, c, { r: 22 })).join('')
+        + `<circle cx="${hitP[0] + 30}" cy="${hitP[1]}" r="120" fill="url(#boom)"/>`
+        + heroBall(hitP[0] + 70, hitP[1] - 92, 50, uout, 150) + heroBall(hitP[0] + 140, hitP[1] + 150, 0.1, uin, 0, 0)
+        + `<path d="M${hitP[0] + 54} ${hitP[1] + 4} L${hitP[0] + 150} ${hitP[1] + 132}" stroke="#7ff3ff" stroke-width="10" stroke-dasharray="4 26" stroke-linecap="round" opacity=".8"/>`;
+    },
+    mono() {
+      const L = brickBLayout();
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="22"/>`).join('')}</g>`;
     },
   },
 };

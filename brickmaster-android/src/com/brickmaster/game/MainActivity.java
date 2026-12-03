@@ -65,7 +65,7 @@ import java.util.Locale;
  * the back button and pausing call window.__bmBack and window.__bmPause.
  */
 public class MainActivity extends Activity {
-    static final String GAME_URL = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster/index.html";
+    // where the game comes from: AppUpdate.gameUrl (stored; version.json can move it), else AppUpdate.DEFAULT_GAME
     static final String BASE_URL = "https://brickmaster.local/";
     static final long WAIT_MS = 3500, LATE_MS = 30000;
     static final long ASK_AGAIN_MS = 7L * 24 * 3600 * 1000;
@@ -184,10 +184,17 @@ public class MainActivity extends Activity {
         }, WAIT_MS);
     }
 
+    // The stored place first; if it does not answer, the built-in one (see AppUpdate.follow).
     private String fetch() {
+        String url = AppUpdate.gameUrl(this), html = fetchFrom(url);
+        if (html == null && !url.equals(AppUpdate.DEFAULT_GAME)) html = fetchFrom(AppUpdate.DEFAULT_GAME);
+        return html;
+    }
+
+    private static String fetchFrom(String url) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(GAME_URL + "?t=" + System.currentTimeMillis()).openConnection();
+            c = (HttpURLConnection) new URL(url + "?t=" + System.currentTimeMillis()).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(15000);
             c.setUseCaches(false);
@@ -202,7 +209,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static boolean looksLikeGame(String html) {
+    static boolean looksLikeGame(String html) {
         return html != null && html.length() > 50000 && html.contains("window.__bm") && html.contains("</script>");
     }
 
