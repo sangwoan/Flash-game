@@ -37,6 +37,8 @@ function loadSave() {
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   SAVE.settings.vol = Number.isFinite(+SAVE.settings.vol) && SAVE.settings.vol !== null ? clamp(+SAVE.settings.vol, 0, 1) : VOL_DEFAULT;
+  if (!['auto', 'high', 'low'].includes(SAVE.settings.gfx)) SAVE.settings.gfx = 'auto'; // graphics quality (v3.19)
+  SAVE.settings.gfxAuto = clamp(Math.floor(+SAVE.settings.gfxAuto) || 0, 0, 2); // the level 'auto' settled on
   muted = SAVE.settings.sound === false;
   LANG = SAVE.settings.lang === 'en' || SAVE.settings.lang === 'ko' ? SAVE.settings.lang : /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en';
 }

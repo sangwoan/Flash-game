@@ -43,7 +43,7 @@ function shatter(br) {
   const w = br.Wd, h = br.Ht, col = br.col || brickColor(br), nx = br.span > 1 ? 6 : 3, ny = 2;
   if (TH.brick === 'neonx') { // neon: a short spray of fine sparks in the brick's colour, flung along the hit
     const n = isBigBoss(br) ? 46 : br.type === 'boss' ? 34 : 9, kx = br.kdx || 0, ky = br.kdy || -1, sp = br.type === 'boss' ? 420 : 260;
-    for (let i = 0; i < n && parts.length < 700; i++) {
+    for (let i = 0; i < n && parts.length < partCap(); i++) {
       const a = rnd() * Math.PI * 2, v = sp * (0.25 + rnd() * 0.75);
       parts.push({ x: br.X + rnd() * w, y: br.Y + rnd() * h, vx: Math.cos(a) * v + kx * sp * 0.5, vy: Math.sin(a) * v + ky * sp * 0.5 - 40,
         life: 0.28 + rnd() * 0.32, max: 0.6, size: 1.4 + rnd() * 1.4, col: i % 4 ? col : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 220 });
@@ -90,9 +90,9 @@ const BURST_WINDOW = 0.45;
 // second, the rest a quiet afterglow; the callout docks in the top lane after 1.5 s.
 const MULTI = [
   { n: 4, word: 'BREAK', shake: 6, zoom: 0.02, slow: 0, chroma: 0, hap: 30, life: 4.4, fx: 3.8 },
-  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0, chroma: 0.35, hap: 60, life: 4.7, fx: 4.2 },
-  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0.3, chroma: 0.6, hap: 90, life: 5.0, fx: 4.6 },
-  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0.5, chroma: 0.9, hap: 140, life: 5.4, fx: 5.0 },
+  { n: 7, word: 'SMASH', shake: 10, zoom: 0.035, slow: 0, chroma: 0, hap: 60, life: 4.7, fx: 4.2 },
+  { n: 12, word: 'DEVASTATION', shake: 14, zoom: 0.05, slow: 0, chroma: 0, hap: 90, life: 5.0, fx: 4.6 },
+  { n: 20, word: 'ANNIHILATION', shake: 16, zoom: 0.07, slow: 0, chroma: 0, hap: 140, life: 5.4, fx: 5.0 },
 ];
 function countBurst(x, y) {
   if (S.burstN === 0) { S.burstSX = 0; S.burstSY = 0; S.burstId = (S.burstId || 0) + 1; }
@@ -103,7 +103,7 @@ function countBurst(x, y) {
   S.score += 100 * (lv + 1) * S.burstN;
   shake(m.shake); S.camZ = Math.max(S.camZ, m.zoom); S.camR = (rnd() < 0.5 ? -1 : 1) * m.zoom * 0.5;
   S.chroma = Math.max(S.chroma, m.chroma);
-  if (m.slow && !(S.slowCd > 0)) { S.slowmo = Math.max(S.slowmo, m.slow); S.slowCd = 4; sfx.whoosh(); } // v3.18: from DEVASTATION only, at most every 4 s
+  if (lv >= 2) sfx.whoosh(); // (v3.19: multi-breaks no longer slow the game; the whoosh stays)
   pushWord({ s: m.word, sub: `${S.burstN} BREAKS`, n: S.burstN, tier: lv, life: m.life, max: m.life, y: H * 0.46, size: 15 + lv * 3, style: 'slam' });
   sfx.slam(lv); sfx.hud(lv); buzz(m.hap);
   if (lv >= 1) { S.flash = 0.25 + lv * 0.08; S.flashCol = '255,255,255'; }
@@ -114,19 +114,20 @@ function countBurst(x, y) {
 const TIER_COL = () => [[TH.accent, TH.accent2], [TH.accent2, TH.accent], [TH.css.hot, TH.css.gold], [TH.css.gold, '#ffffff']];
 function multiFx(lv, x, y, dur) {
   const [c1, c2] = TIER_COL()[lv];
-  // a higher tier of the same chain takes over (it draws everything the lower one did); at most five lights
+  // a higher tier of the same chain takes over (it draws everything the lower one did); at most three
+  // lights at once, two on lighter graphics (v3.19, was five)
   for (const o of mbFx) if (o.chain === S.burstId && o.cutAt == null) o.cutAt = o.t;
-  const live = mbFx.filter(o => o.cutAt == null); if (live.length >= 5) live[0].cutAt = live[0].t;
+  const live = mbFx.filter(o => o.cutAt == null); if (live.length >= (bgLite ? 2 : 3)) live[0].cutAt = live[0].t;
   mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2, chain: S.burstId });
   const n = [14, 28, 44, 64][lv], spd = [260, 340, 420, 520][lv];
-  for (let i = 0; i < n && parts.length < 700; i++) {
+  for (let i = 0; i < n && parts.length < partCap(); i++) {
     const a = rnd() * 6.283, v = spd * (0.35 + rnd() * 0.8);
     parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.55 + rnd() * 0.5 + lv * 0.12, max: 1 + lv * 0.12, size: 2 + rnd() * 2, col: rnd() < 0.45 ? c1 : rnd() < 0.6 ? c2 : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 260 });
   }
-  if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < 700; i++)
+  if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < partCap(); i++)
     parts.push({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 });
   // digital bits: small squares that drift up and blink out (more each tier)
-  for (let i = 0; i < 8 + lv * 10 && parts.length < 700; i++)
+  for (let i = 0; i < 8 + lv * 10 && parts.length < partCap(); i++)
     parts.push({ x: x + (rnd() - 0.5) * (120 + lv * 60), y: y + (rnd() - 0.5) * 60, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 70, life: 0.8 + rnd() * 1.2 + lv * 0.2, max: 2.2, size: rnd() < 0.3 ? 3 : 2, col: rnd() < 0.5 ? (lv >= 3 ? TH.css.gold : c1) : '#ffffff', kind: 'bit', rot: 0, vr: 0, g: -10 });
 }
 function lineClear(br) {
@@ -137,18 +138,27 @@ function lineClear(br) {
   if (!bigWords.some(w => w.tier != null)) texts.push(mkText(W / 2, y - 6, 'LINE CLEAR', TH.css.gold, 1.1, 14)); // not over a multi-break callout
   addGold(3, W / 2, y); shake(5); S.camZ = Math.max(S.camZ, 0.02); sfx.laser(); buzz(40);
 }
+// Hit-stop and slow motion (v3.19): only when a boss goes down (slow motion only for the main boss), short,
+// and never back to back: after one, nothing can stop or slow the game again for 3 s. Multi-breaks, bombs
+// and perfect clears used to as well, and in a busy volley they chained into a game that kept stalling.
+function timeFx(stop, slow) {
+  if (S.slowCd > 0) return;
+  if (stop) S.hitstop = Math.max(S.hitstop, stop);
+  if (slow) S.slowmo = Math.max(S.slowmo, slow);
+  S.slowCd = 3;
+}
 function perfectClear() {
   S.score += 1000;
   S.perfectDone = true;
   pushWord({ s: 'PERFECT', sub: 'FIELD CLEARED', life: 1.8, max: 1.8, y: H * 0.38, size: 28, style: 'slam' });
-  S.slowmo = Math.max(S.slowmo, 0.8); S.flash = 0.5; S.flashCol = '255,255,255'; S.chroma = 1; S.camZ = 0.08; shake(14);
+  S.flash = 0.5; S.flashCol = '255,255,255'; S.chroma = 1; S.camZ = 0.08; shake(14); // (v3.19: no slow motion: strong builds clear the field almost every turn)
   for (let i = 0; i < 8; i++) burst(W * (i + 0.5) / 8, TOP + 120 + rnd() * 300, TH.accent, 14, 380);
   addGold(10 + S.turn, W / 2, H * 0.45); sfx.whoosh(); sfx.slam(3); sfx.clear(); buzz(200);
 }
 
 // The main boss goes down: slow motion, a slam word and light along its whole body.
 function mainBossDown(br) {
-  S.slowmo = Math.max(S.slowmo, 0.7); S.chroma = 1; S.camZ = 0.08; S.pulse = 1;
+  S.chroma = 1; S.camZ = 0.08; S.pulse = 1; // (its pause comes with the kill: timeFx in killBrick)
   for (let i = 0; i < 5; i++) burst(br.X + br.Wd * (i + 0.5) / 5, br.Y + br.Ht / 2, i % 2 ? TH.accent : TH.css.gold, 26, 420);
   for (let i = 0; i < 3; i++) if (pillars.length < 24) pillars.push({ x: br.X + br.Wd * (i + 0.5) / 3, y: br.Y + br.Ht / 2, w: 44, col: TH.css.gold, life: 0.5, max: 0.5 });
   sfx.slam(3); buzz(220);
@@ -161,9 +171,9 @@ function kill(br) {
   shatter(br);
   // light: a bloom where it broke, a pillar of light, and a flash on the black behind it
   const lc = br.col || brickColor(br);
-  if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: boss ? 160 : 70, col: lc, life: 0.3, max: 0.3 });
-  if (pillars.length < 24) pillars.push({ x: cx, y: cy, w: boss ? br.Wd * 0.6 : 26, col: lc, life: 0.35, max: 0.35 });
-  if (bgFlashes.length < 14) bgFlashes.push({ x: cx, y: cy, col: lc, life: 0.5, max: 0.5 });
+  if (blooms.length < (bgLite ? 8 : 16)) blooms.push({ x: cx, y: cy, r: boss ? 160 : 70, col: lc, life: 0.3, max: 0.3 }); // (v3.19: 16, was 40)
+  if (pillars.length < (bgLite ? 6 : 12)) pillars.push({ x: cx, y: cy, w: boss ? br.Wd * 0.6 : 26, col: lc, life: 0.35, max: 0.35 });
+  if (bgFlashes.length < (bgLite ? 2 : 4)) bgFlashes.push({ x: cx, y: cy, col: lc, life: 0.5, max: 0.5 }); // each is a big glow: six at most (was 14)
   S.pulse = Math.min(1, (S.pulse || 0) + (boss ? 1 : 0.22));
   burst(cx, cy, br.col || brickColor(br), boss ? 50 : 5, boss ? 380 : 220);
   pops.push({ x: br.X, y: br.Y, w: br.Wd, h: br.Ht, life: 0.26, max: 0.26, col: lc });
@@ -186,7 +196,7 @@ function kill(br) {
   const bonus = BAL.xpTurnBonus ? Math.floor(S.turn / BAL.xpTurnBonus) : 0;
   if (boss) {
     const big = isBigBoss(br);
-    S.bosses++; S.hitstop = big ? 0.24 : 0.16;
+    S.bosses++; timeFx(big ? 0.1 : 0.06, big ? 0.35 : 0); // was 0.24 / 0.16 s of freeze, and 0.7 s of slow motion on the main boss
     if (big) S.mainDown = true;
     if (STG.endless) { S.worldPending = true; S.score += 500 * (S.world + 1); }
     else if (S.bosses >= STG.bosses) S.cleared = true;
@@ -234,7 +244,7 @@ function processBlasts(dt) {
     if (b.kind === 'void') { // the vortex implodes (vortexFx draws it); a ring traces the area hit
       rings.push({ x: b.x, y: b.y, r: b.rad * 0.8, life: 0.5, max: 0.5, col: UPG.void.col }); burst(b.x, b.y, UPG.void.col, 18, 340);
     } else fireBlastFx(b.x, b.y, b.rad, b.kind); // fire, bombs and meteors: a fireball (55-skillfx.js)
-    if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); S.hitstop = Math.max(S.hitstop, 0.04); }
+    if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); } // (v3.19: no hit-stop; chained bombs kept stalling the game)
     else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else { shake(1.2); sfx.fire(); }
     for (const br of S.bricks) {
       if (br.dead || isItem(br)) continue;
@@ -310,10 +320,10 @@ function acidStep(dt) {
     const br = q.list[q.i++];
     if (br.dead || !br.acid) continue;
     const d = acidDmg(br), cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
-    for (let k = 0; k < 7 && parts.length < 700; k++)
+    for (let k = 0; k < 7 && parts.length < partCap(); k++)
       parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
     if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
-    for (let k = 0; k < 3 && parts.length < 700; k++) parts.push({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 });
+    for (let k = 0; k < 3 && parts.length < partCap(); k++) parts.push({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 });
     acidPlumeFx(cx, br.Y + br.Ht * 0.4, br.Wd); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (rnd() - 0.5) * 2.8, v = 80 + rnd() * 120; addPart({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4 + rnd() * 0.3, max: 0.7, size: 1.4 + rnd() * 1.6, col: UPG.acid.col, kind: 'drop', g: 520 }); }
     br.acid = Math.floor(br.acid / 2); br.acidFlash = 0.9; // the burns flare, then the corrosion recedes a little
     q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
@@ -350,7 +360,7 @@ function hitBrick(br, b) {
   // knockback and shards push the brick away from the ball
   const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;
   br.kdx = ux / ul; br.kdy = uy / ul;
-  if (parts.length < 600) for (let i = 0; i < 2; i++) {
+  if (parts.length < partCap() - 80) for (let i = 0; i < 2; i++) {
     const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.2, v = 260 + rnd() * 220;
     parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
   }
@@ -361,7 +371,7 @@ function hitBrick(br, b) {
     b.rush = Math.min(20, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
-  if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < 520 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
+  if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
   if (br.type === 'steel') sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
@@ -386,7 +396,7 @@ function hitBrick(br, b) {
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
       const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; kid.age = 0; S.movers.push(kid);
-      if (parts.length < 650) parts.push({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 });
+      if (parts.length < partCap()) parts.push({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 });
     }
   }
 }

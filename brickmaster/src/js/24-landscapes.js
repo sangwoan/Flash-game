@@ -391,25 +391,50 @@ function sceneHero(g, R, pal, Z, now, E = 0) { // everything at once (thumbnails
 // one canvas, so a quiet frame costs one full-screen image; the light line work (sceneFront) is per
 // frame, and combos add the crisp edges and glow on top (drawBackdrop).
 const BACK_EDGE = 0.3;
-let backCv = null, backAt = -1e9, backKey = '', backE = 0;
-// Slow phones: when frames stay slow, the moving sky updates 4 times a second with half the aurora strips.
+let backCv = null, backNext = null, backAt = -1e9, backKey = '', backE = 0, backJob = null;
+// Slow phones: when frames stay slow, the moving sky updates 3 times a second with half the aurora strips.
 let bgLite = false;
+// One compose of the backdrop is five steps. A new stage gets all of them at once; a later compose (the
+// sky moving, the combo energy changing) is built one step per frame in a second canvas and swapped in
+// when done, so no frame pays for all of it (v3.19: one compose was a 20 ms frame, six times a second).
+function backStep(b, i, J, R, pal, Z, key) {
+  if (i === 0) {
+    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
+    b.drawImage(cachedLayer(key + ':sky', c => sceneSky(c, R, pal, Z), 1), 0, 0, W, H);
+  } else if (i === 1) {
+    b.save(); b.globalCompositeOperation = 'lighter'; heroGlow(b, R, pal, Z, J.now, J.E); b.restore();
+    heroSun(b, R, pal, Z, J.now, J.E);
+  } else if (i === 2) b.drawImage(cachedLayer(key + ':shape', c => sceneShapes(c, R, pal), 1), 0, 0, W, H);
+  else {
+    // the neon edges at their resting brightness, brighter with the combo energy, and the stage colour
+    // washing in with it (these were two more full-screen layers drawn every frame before v3.19)
+    b.save(); b.globalCompositeOperation = 'lighter';
+    if (i === 3) { b.globalAlpha = Math.min(1, BACK_EDGE + 0.36 * J.E); b.drawImage(cachedLayer(key, c => neonStatic(c, R, pal)), 0, 0, W, H); }
+    else { const ga = 0.04 + 0.2 * J.E; if (ga > 0.05) { b.globalAlpha = ga; b.drawImage(glow(TH.accent), -W * 0.4, H * 0.15, W * 1.8, H); } }
+    b.restore();
+  }
+}
+const BACK_STEPS = 5;
 function drawSceneBack(g, R, pal, Z, key, now, E) {
   // the composed canvas matches the screen's pixels, so drawing it is a straight copy
-  const res = scale * dpr, cw = Math.round(W * res), ch = Math.round(H * res);
+  const res = Math.min(scale * dpr, bgLite ? 1.25 : 2), cw = Math.round(W * res), ch = Math.round(H * res); // lighter graphics: a softer, cheaper backdrop
   if (!backCv) backCv = document.createElement('canvas');
   if (backCv.width !== cw || backCv.height !== ch) { backCv.width = cw; backCv.height = ch; backKey = ''; }
   const hero = heroOf(R, Z), moving = hero === 'sun' || hero === 'aurora' || hero === 'rays' || (hero === 'moon' && Z.key === 'blue');
-  // a still sky (moon, planet) is composed once; a moving one about 10 times a second
-  if (key !== backKey || now < backAt || (moving && (now - backAt > (bgLite ? 250 : 100) || Math.abs(E - backE) > 0.08))) {
-    const b = backCv.getContext('2d'); b.setTransform(cw / W, 0, 0, ch / H, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
-    b.drawImage(cachedLayer(key + ':sky', c => sceneSky(c, R, pal, Z), 1), 0, 0, W, H);
-    b.save(); b.globalCompositeOperation = 'lighter'; heroGlow(b, R, pal, Z, now, E); b.restore();
-    heroSun(b, R, pal, Z, now, E);
-    b.drawImage(cachedLayer(key + ':shape', c => sceneShapes(c, R, pal), 1), 0, 0, W, H);
-    b.save(); b.globalCompositeOperation = 'lighter'; b.globalAlpha = BACK_EDGE; // the neon edges at their resting brightness
-    b.drawImage(cachedLayer(key, c => neonStatic(c, R, pal)), 0, 0, W, H); b.restore();
+  if (key !== backKey || now < backAt) {
+    backJob = null; const J = { now, E, cw, ch }, b = backCv.getContext('2d');
+    for (let i = 0; i < BACK_STEPS; i++) backStep(b, i, J, R, pal, Z, key);
     backAt = now; backKey = key; backE = E;
+  } else {
+    // composed again when the combo energy has moved (at most 7 times a second), and a moving sky 6 times a
+    // second (3 on lighter graphics); a still one (moon, planet) only then
+    if (!backJob && ((Math.abs(E - backE) > 0.15 && now - backAt > 150) || (moving && now - backAt > (bgLite ? 320 : 160)))) backJob = { now, E, cw, ch, i: 0 };
+    if (backJob) {
+      if (!backNext) backNext = document.createElement('canvas');
+      if (backNext.width !== cw || backNext.height !== ch) { backNext.width = cw; backNext.height = ch; }
+      const J = backJob; backStep(backNext.getContext('2d'), J.i++, J, R, pal, Z, key);
+      if (J.i === BACK_STEPS) { const t = backCv; backCv = backNext; backNext = t; backAt = J.now; backE = J.E; backJob = null; }
+    }
   }
   g.drawImage(backCv, 0, 0, W, H);
 }

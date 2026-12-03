@@ -103,7 +103,7 @@ function mkText(x, y, s, col, life = 0.9, size = 12) { return { x, y, s, col, li
 function burst(x, y, col, n, spd = 220) {
   const kind = TH.particle;
   if (typeof col !== 'string') col = TH.accent;
-  for (let i = 0; i < n && parts.length < 700; i++) {
+  for (let i = 0; i < n && parts.length < partCap(); i++) {
     const a = rnd() * Math.PI * 2, v = spd * (0.3 + rnd());
     const p = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.4 + rnd() * 0.4, max: 0.8, size: 2 + rnd() * 3, col, kind, rot: rnd() * 6.3, vr: (rnd() - 0.5) * 24, g: 700 };
     if (kind === 'confetti') { p.size = 4 + rnd() * 4; p.g = 260; p.life += 0.4; p.max = 1.2; if (rnd() < 0.65) p.col = TH.confetti[Math.floor(rnd() * TH.confetti.length)]; }

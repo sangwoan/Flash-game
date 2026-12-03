@@ -467,6 +467,7 @@ function renderOptions() {
   for (const el of document.querySelectorAll('.optSound')) { el.classList.toggle('on', SAVE.settings.sound); el.innerHTML = `${L('소리', 'Sound')}<b>${SAVE.settings.sound ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
+  for (const el of document.querySelectorAll('.optGfx')) { const g = SAVE.settings.gfx; el.classList.toggle('on', g !== 'low'); el.innerHTML = `${L('그래픽', 'Graphics')}<b>${g === 'high' ? L('높음', 'HIGH') : g === 'low' ? L('절약', 'LOW') : L('자동', 'AUTO')}</b>`; }
   const v = SAVE.settings.vol, pct = Math.round(v * 100) + '%';
   for (const el of document.querySelectorAll('.vol')) {
     el.querySelector('.volF').style.width = pct; el.querySelector('.volK').style.left = pct; el.querySelector('.volV').textContent = pct;
@@ -582,8 +583,8 @@ function switchWorld() {
 function update(dt) {
   if (S.phase === 'paused') return; // frozen until resumed
   if (S.hitstop > 0) { S.hitstop -= dt; updateFx(dt * 0.2); return; }
-  // slow motion after big multi-breaks and boss kills: the world runs at 40%, effects at 45%
-  const slow = S.slowmo > 0 ? 0.4 : 1;
+  // slow motion after the main boss goes down (timeFx): the world runs at half speed, effects at 45%
+  const slow = S.slowmo > 0 ? 0.5 : 1;
   S.slowmo = Math.max(0, S.slowmo - dt); S.slowCd = Math.max(0, (S.slowCd || 0) - dt);
   heartbeat(dt);
   if (slow < 1) { updateWorld(dt * slow); updateFx(dt * 0.45); return; }
@@ -635,17 +636,19 @@ function updateWorld(dt) {
     if (S.dieTimer <= 0) showResults(false);
   }
 }
+const newest = (a, n) => a.length > n ? a.slice(-n) : a;
 function updateFx(dt) {
   for (const p of parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.kind === 'confetti' || p.kind === 'spark') { p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 1.5; } }
   parts = parts.filter(p => p.life > 0);
-  for (const r of rings) r.life -= dt; rings = rings.filter(r => r.life > 0);
-  for (const b of bolts) b.life -= dt; bolts = bolts.filter(b => b.life > 0);
-  for (const b of beams) b.life -= dt; beams = beams.filter(b => b.life > 0);
+  // (v3.19: the oldest go first past a cap; a strong build in a long volley piled up a hundred and more)
+  for (const r of rings) r.life -= dt; rings = newest(rings.filter(r => r.life > 0), 40);
+  for (const b of bolts) b.life -= dt; bolts = newest(bolts.filter(b => b.life > 0), 48);
+  for (const b of beams) b.life -= dt; beams = newest(beams.filter(b => b.life > 0), 32);
   for (const p of pops) p.life -= dt; pops = pops.filter(p => p.life > 0);
   for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
   for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
   for (const f of skfx) f.t += dt; skfx = skfx.filter(f => f.t < f.max);
-  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < 300) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (const b of S.movers) if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
+  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < partCap() / 2) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (const b of S.movers) if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
     addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 }); }
   if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
   for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
@@ -668,7 +671,7 @@ function updateFx(dt) {
   for (const c of flyers) { c.t += dt; if (c.t >= c.dur) { c.done = true; S.goldBump = 1; sfx.tick(); } }
   flyers = flyers.filter(c => !c.done);
   for (const p of parts) p.rot += p.vr * dt;
-  for (const t of texts) { t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } texts = texts.filter(t => t.life > 0);
+  for (const t of texts) { t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } texts = newest(texts.filter(t => t.life > 0), 60);
   const tx = S.nextLaunchX ?? S.launchX;
   for (const h of homers) { const d = tx - h.x; h.x += Math.sign(d) * Math.min(Math.abs(d), 900 * dt); if (Math.abs(d) < 1) h.done = true; }
   homers = homers.filter(h => !h.done);

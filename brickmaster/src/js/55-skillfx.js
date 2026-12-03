@@ -3,9 +3,16 @@
 // chip, ice; drawn in drawParticles). Everything is capped so a busy volley stays cheap.
 let skfx = [];
 const FX_KEEP = { meteor: 1, vortex: 1, impact: 1 }; // the big ones get room past the cap, so a busy volley never drops them
-function addFx(o) { if (skfx.length < (FX_KEEP[o.k] ? 90 : 70)) skfx.push(Object.assign({ t: 0 }, o)); return o; }
+// v3.19: each kind has its own cap too (half on lighter graphics); past it the light is skipped, never the damage
+const FX_CAP = { fire: 8, zap: 10, hiss: 10, crit: 6, freeze: 8, pierce: 8, plume: 24 };
+function addFx(o) {
+  const cap = FX_CAP[o.k]; if (cap && fxCount(o.k) >= (bgLite ? Math.ceil(cap / 2) : cap)) return o;
+  if (skfx.length < (FX_KEEP[o.k] ? 90 : 70)) skfx.push(Object.assign({ t: 0 }, o)); return o;
+}
 const fxCount = k => { let n = 0; for (const f of skfx) if (f.k === k) n++; return n; };
-function addPart(p) { if (parts.length < 700) parts.push(Object.assign({ rot: 0, vr: 0 }, p)); }
+// the particle budget (v3.19: 480, 260 on lighter graphics; it was 700)
+function partCap() { return bgLite ? 260 : 480; }
+function addPart(p) { if (parts.length < partCap()) parts.push(Object.assign({ rot: 0, vr: 0 }, p)); }
 const FIRE_PAL = { fire: ['#fff3c4', '#ffd166', '#ff8a3d', '#ff3d2e'], bomb: ['#fff0e0', '#ffb36b', '#ff5a3d', '#c0213a'], meteor: ['#fff6d6', '#ffcf5a', '#ff9a3d', '#ff5a2a'] };
 
 // 화염탄, bombs, meteors: a fireball. A white-hot flash, a fireball that swells and cools through
@@ -15,7 +22,7 @@ function fireBlastFx(x, y, rad, kind = 'fire') {
   addFx({ k: 'fire', x, y, r, max: big ? 0.8 : 0.6, pal: FIRE_PAL[kind], seed: rnd() * 6.283 });
   const pal = FIRE_PAL[kind], ne = big ? 14 : 6;
   for (let i = 0; i < ne; i++) { const a = rnd() * 6.283, v = 90 + rnd() * (big ? 260 : 160); addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.4 + rnd() * 0.5, max: 0.9, size: 1.6 + rnd() * 1.8, col: pal[1 + Math.floor(rnd() * 3)], kind: 'ember', g: 220 }); }
-  if (big && !bgLite && parts.length < 350 && fxCount('fire') < 8) for (let i = 0; i < 2; i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.8 + rnd() * 0.5, max: 1.3, size: r * (0.3 + rnd() * 0.2), col: '#2a2630', kind: 'smoke', g: -10 });
+  if (big && !bgLite && parts.length < partCap() / 2 && fxCount('fire') < 8) for (let i = 0; i < 2; i++) addPart({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r * 0.6, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.8 + rnd() * 0.5, max: 1.3, size: r * (0.3 + rnd() * 0.2), col: '#2a2630', kind: 'smoke', g: -10 });
 }
 // 철구: a heavy hit. A white-hot flash, a thick shock ring and a slower ring of dust, cracks out of the
 // point of impact, hot metal sparks and chips of brick; the camera thumps and the ball glows hot.
@@ -54,6 +61,16 @@ function pierceFx(x, y, vx, vy) { if (fxCount('pierce') < 8) { const l = Math.hy
 
 // Nine flame tongues round a centre (alternate ones shorter), drawn once per palette: 128 px, tongue length 64.
 const flameSprites = new Map();
+// The fireball's three glows (two on lighter graphics) baked into one sprite: one draw instead of three
+// (v3.19; they always grew and faded together).
+const fireGlows = new Map();
+function fireGlowSprite(pal) {
+  const key = pal.join() + (bgLite ? 'L' : ''); let c = fireGlows.get(key); if (c) return c;
+  const L = bgLite ? [[pal[1], 0.7, 1], [pal[3], 1.2, 0.6]] : [[pal[1], 0.6, 1], [pal[2], 0.9, 0.85], [pal[3], 1.25, 0.55]], top = L[L.length - 1][1];
+  c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.globalCompositeOperation = 'lighter';
+  for (const [col, s, al] of L) { const rr = 64 * s / top; g.globalAlpha = al; g.drawImage(glow(col), 64 - rr, 64 - rr, rr * 2, rr * 2); }
+  fireGlows.set(key, c); return c;
+}
 function flameSprite(pal) {
   let c = flameSprites.get(pal); if (c) return c;
   c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), n = 9;
@@ -82,7 +99,7 @@ function drawSkillFx() {
     if (f.k === 'fire') {
       const [c0, c1, c2, c3] = f.pal, r = f.r;
       if (f.t < 0.14) { const q = f.t / 0.14, rf = r * (0.55 + 0.4 * q); ctx.globalAlpha = (1 - q) * 0.95; ctx.drawImage(glow(c0), x - rf, y - rf, rf * 2, rf * 2); }
-      (bgLite ? [[c1, 0.7, 1], [c3, 1.2, 0.6]] : [[c1, 0.6, 1], [c2, 0.9, 0.85], [c3, 1.25, 0.55]]).forEach(([c, s, al]) => { const rr = r * s * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = al * (1 - k) * (1 - k * 0.2); ctx.drawImage(glow(c), x - rr, y - rr, rr * 2, rr * 2); });
+      { const rr = r * (bgLite ? 1.2 : 1.25) * (0.45 + 0.55 * easeOut(Math.min(1, k * 1.6))); ctx.globalAlpha = (1 - k) * (1 - k * 0.2); ctx.drawImage(fireGlowSprite(f.pal), x - rr, y - rr, rr * 2, rr * 2); } // the fireball's layers, one sprite
       if (k < 0.5 && !bgLite) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
       if (k < 0.6) { // flame tongues (a sprite, turned a little as they lick out)
         const q = k / 0.6, L = r * (0.5 + 0.55 * easeOut(q)), sp = flameSprite(f.pal);

@@ -4,6 +4,12 @@
 // at HOY and covers the field's top band, as on any screen; spare height goes below the field (v3.8,
 // before that it was split above and below, which looked like an empty row under the HUD).
 let scale = 1, dpr = 1, VH = H, FOY = 0, HOY = 0;
+// Graphics quality (v3.19): 0 everything; 1 lighter effects (bgLite: fewer glow layers, particles and
+// light-show pieces); 2 those and a lower resolution (1.5x instead of 2x). 'auto' starts where this phone
+// ended up last time and steps down when frames run long in play (see frame); settings can fix it.
+let gfxLevel = 0;
+function gfxWanted() { const g = SAVE.settings.gfx; return g === 'high' ? 0 : g === 'low' ? 2 : SAVE.settings.gfxAuto || 0; }
+function applyGfx() { gfxLevel = gfxWanted(); bgLite = gfxLevel >= 1; resize(); }
 function resize() {
   // safe area in CSS px: what the browser reports, or what the Android app passes in (__BM_SAFE)
   const cs = getComputedStyle($('safeProbe'));
@@ -16,7 +22,7 @@ function resize() {
   const off = (ah - VH * scale) / 2, safeT = Math.max(0, sT - off) / scale, safeB = Math.max(0, sB - off) / scale;
   const free = Math.max(0, VH - H - safeT - safeB);
   HOY = safeT; FOY = safeT; // field top-aligned under the HUD: its empty top lane sits right below it, spare height goes below
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  dpr = Math.min(window.devicePixelRatio || 1, gfxLevel >= 2 ? 1.5 : 2); // past 2x the extra pixels cost more than they show (was 2.5)
   stage.style.width = W * scale + 'px'; stage.style.height = VH * scale + 'px';
   stage.style.setProperty('--s', scale);
   stage.style.setProperty('--safeT', safeT * scale + 'px'); stage.style.setProperty('--safeB', safeB * scale + 'px');
@@ -25,7 +31,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 window.__bmResize = resize; // the Android app calls this when the cutout insets arrive
-resize();
+gfxLevel = gfxWanted(); bgLite = gfxLevel >= 1; resize();
 
 // Aim by pointing where the shot should go; drag below the launcher line to cancel.
 function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - FOY }; }
@@ -65,6 +71,11 @@ $('confirmNo').onclick = () => closeConfirm(false);
 for (const el of document.querySelectorAll('.optSound')) el.onclick = () => toggleOption('sound');
 for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggleOption('vibe');
 for (const el of document.querySelectorAll('.optLang')) el.onclick = () => setLang(LANG === 'ko' ? 'en' : 'ko');
+for (const el of document.querySelectorAll('.optGfx')) el.onclick = () => { // auto -> high -> low -> auto (auto measures again from the top)
+  const g = SAVE.settings.gfx, next = g === 'auto' ? 'high' : g === 'high' ? 'low' : 'auto';
+  SAVE.settings.gfx = next; if (next === 'auto') SAVE.settings.gfxAuto = 0;
+  writeSave(); applyGfx(); renderOptions(); sfx.pick();
+};
 for (const el of document.querySelectorAll('.vol')) bindVolume(el);
 // Android back button (from the Expo app): close the top-most thing, pause a run, leave from home.
 window.__bmPause = pauseGame;
@@ -113,6 +124,7 @@ $('claim2x').onclick = () => claim(2); // ad placeholder
 
 // ---------- boot ----------
 loadSave();
+applyGfx(); // the saved graphics setting
 applyLangDom();
 STG = levelInfo(nextLevelIndex());
 applyTheme(STG.land);
@@ -124,11 +136,16 @@ rankInit();
 function previewFromHash() { const m = location.hash.match(/^#land-(\d+)$/); if (m && S.phase === 'title') applyTheme(+m[1]); }
 addEventListener('hashchange', previewFromHash);
 previewFromHash();
-let last = performance.now(), slowFor = 0, frameEma = 1 / 60;
+let last = performance.now(), slowScore = 0, playT = 0;
 function frame(now) {
-  const raw = (now - last) / 1000, dt = Math.min(0.033, raw); last = now;
-  // a phone that cannot keep up for 2 s gets the lighter backdrop for the rest of the session
-  if (!document.hidden && raw < 0.5) { frameEma += (raw - frameEma) * 0.1; slowFor = frameEma > 0.026 ? slowFor + raw : 0; if (slowFor > 2) bgLite = true; }
+  // dt is capped at 50 ms (was 33): down to 20 fps the game keeps its real speed instead of slowing down
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  // auto graphics: time over 22 ms a frame piles up during play and leaks away over about 4 s; once half a
+  // second has piled up the quality steps down a level, and the phone keeps that level next time
+  if (SAVE.settings.gfx === 'auto' && gfxLevel < 2 && !document.hidden && raw < 0.25 && (S.phase === 'fire' || S.phase === 'aim')) {
+    playT += raw; // the first 2 s of play are not counted (loading, first draws)
+    if (playT > 2) { slowScore = slowScore * Math.exp(-raw / 4) + Math.max(0, raw - 0.022); if (slowScore > 0.5) { SAVE.settings.gfxAuto = gfxLevel + 1; writeSave(); applyGfx(); slowScore = 0; playT = 0; } }
+  } else playT = 0;
   update(dt); draw(now);
   const showPause = canPause(); // the pause button only shows while a run can be paused
   if (pauseBtn.hidden === showPause) pauseBtn.hidden = !showPause;
