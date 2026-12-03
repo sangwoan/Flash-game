@@ -89,6 +89,23 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .card.chosen{transform:translateY(calc(var(--s)*-8px)) scale(1.04);z-index:2;border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 calc(var(--s)*32px) color-mix(in srgb,var(--c) 55%,transparent),0 calc(var(--s)*18px) calc(var(--s)*36px) rgba(0,0,0,.5)}
 .card.dim{opacity:.2;transform:scale(.95);filter:saturate(.3)}
 .locked .card{pointer-events:none}
+/* Gamble cards (v3.21): a gold casino card with its odds on a bar that a needle sweeps when picked */
+.card.gamble{background:repeating-linear-gradient(135deg,rgba(255,210,63,.05) 0 calc(var(--s)*6px),transparent calc(var(--s)*6px) calc(var(--s)*12px)),linear-gradient(180deg,rgba(58,42,6,.96) 0,rgba(14,11,6,.95) 62%);border:1px solid rgba(255,210,63,.55)}
+.card.gamble .ic svg{animation:diceWob 2.4s ease-in-out infinite}
+.card .odds{position:relative;display:flex;width:100%;height:calc(var(--s)*18px);border-radius:calc(var(--s)*9px);font:700 calc(var(--s)*10px)/calc(var(--s)*18px) var(--ko);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.card .odds i{font-style:normal;white-space:nowrap;overflow:hidden}
+.card .odds .w{min-width:calc(var(--s)*27px);background:linear-gradient(90deg,#ffb000,#ffe27a);color:#2a1d00;border-radius:calc(var(--s)*9px) 0 0 calc(var(--s)*9px);box-shadow:0 0 calc(var(--s)*10px) rgba(255,210,63,.45)}
+.card .odds .l{flex:1;color:var(--dim)}
+.card .odds .ndl{position:absolute;left:0;top:calc(var(--s)*-5px);bottom:calc(var(--s)*-5px);width:calc(var(--s)*3px);margin-left:calc(var(--s)*-1.5px);border-radius:calc(var(--s)*2px);background:#fff;box-shadow:0 0 calc(var(--s)*8px) #fff,0 0 calc(var(--s)*2px) #000;opacity:0}
+.card.gamble.chosen .odds .ndl{opacity:1}
+.card .cd .miss{display:block;font-size:calc(var(--s)*10.5px);opacity:.75;margin-top:calc(var(--s)*3px)}
+.card .cd b{color:var(--c)}
+.card.gamble.won{border-color:#ffd23f;animation:wonGlow .7s ease-out}
+.card.gamble.lost{filter:saturate(.2) brightness(.8);animation:lostShake .42s ease-in-out}
+.card.gamble.lost .cd b{color:#c2c8d6}
+@keyframes wonGlow{from{box-shadow:0 0 0 0 rgba(255,210,63,.95),0 0 calc(var(--s)*40px) rgba(255,210,63,.8)}to{box-shadow:0 0 0 calc(var(--s)*26px) rgba(255,210,63,0),0 0 calc(var(--s)*40px) rgba(255,210,63,.35)}}
+@keyframes lostShake{0%,100%{transform:translateY(calc(var(--s)*-8px)) scale(1.04)}25%{transform:translate(calc(var(--s)*-7px),calc(var(--s)*-8px)) scale(1.04)}75%{transform:translate(calc(var(--s)*7px),calc(var(--s)*-8px)) scale(1.04)}}
+@keyframes diceWob{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
 @keyframes cardIn{from{opacity:0;transform:translateY(calc(var(--s)*28px)) scale(.96)}to{opacity:1;transform:none}}
 @keyframes numPop{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
 @keyframes riseIn{from{opacity:0;transform:translateY(calc(var(--s)*12px))}to{opacity:1;transform:none}}
@@ -192,6 +209,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .lvn .dot{display:grid;place-items:center;width:calc(var(--s)*40px);height:calc(var(--s)*40px);box-sizing:border-box;border-radius:50%;background:rgba(6,8,16,.92);border:calc(var(--s)*2px) solid var(--wa);font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--wa) 60%,transparent),inset 0 0 calc(var(--s)*8px) color-mix(in srgb,var(--wa) 35%,transparent)}
 .lvn.boss .dot{border-width:calc(var(--s)*3px);box-shadow:0 0 0 calc(var(--s)*2px) rgba(255,190,60,.55),0 0 calc(var(--s)*14px) var(--wa)}
 .lvn .dot svg{width:42%;height:42%}
+.lvn.trick:not(.lock) .dot{border-color:#ffd23f;border-style:dashed;box-shadow:0 0 0 calc(var(--s)*2px) rgba(255,210,63,.35),0 0 calc(var(--s)*14px) rgba(255,210,63,.65);color:#ffe9a8}
 .lvn.lock .dot{border-color:rgba(255,255,255,.2);box-shadow:none;color:rgba(255,255,255,.45)}
 .lvn.cur .dot{animation:pulse 1.1s ease-in-out infinite;box-shadow:0 0 0 calc(var(--s)*4px) color-mix(in srgb,var(--wa) 40%,transparent),0 0 calc(var(--s)*18px) var(--wa)}
 .lvn.sel .dot{outline:calc(var(--s)*2.5px) solid #fff;outline-offset:calc(var(--s)*2.5px)}
@@ -374,7 +392,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .volV{font-family:var(--disp);font-size:calc(var(--s)*11px*var(--dsz));color:var(--cool);min-width:calc(var(--s)*42px);text-align:right}
 .vol.off .volF,.vol.off .volK{filter:grayscale(1);opacity:.45}
 .vol.off .volV{color:var(--dim)}
-@media (prefers-reduced-motion:reduce){.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
+@media (prefers-reduced-motion:reduce){.card.gamble .ic svg,.floaters,#title .logo .l2,.card,.btn.big,.logo,#lvl .aura i,.lvlNum,.lvlKick,#lvl .note{animation:none}}
 </style>
 
 <div id="safeProbe" aria-hidden="true"></div>

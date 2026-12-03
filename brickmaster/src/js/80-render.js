@@ -96,7 +96,8 @@ function brickSprite(kind, col, w, h) {
   else if (kind === 'frost') {
     brickPath(0, 0, w, h, g); g.clip(); g.fillStyle = 'rgba(150,225,255,.22)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) g.fillRect(i, 2, 4, 2);
-  } else if (kind === 'stripes') {
+  } else if (kind === 'wall') wallBody(g, w, h);
+  else if (kind === 'stripes') {
     g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 5; g.beginPath();
     for (let i = -h; i < w + h; i += 12) { g.moveTo(i, h); g.lineTo(i + h, 0); }
     g.stroke();
@@ -108,6 +109,21 @@ function brickSprite(kind, col, w, h) {
     if (oldMap) { oldMap.delete(oldKey); spriteN--; }
   }
   return c;
+}
+// Trick-level wall (v3.21): a riveted steel plate with dark diagonal grooves, the same in every theme.
+function wallBody(g, w, h) {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#4a5570'); gr.addColorStop(0.5, '#2b3346'); gr.addColorStop(1, '#191e2a');
+  rr(0, 0, w, h, 3, g); g.fillStyle = gr; g.fill();
+  g.save(); g.clip(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 3; g.beginPath();
+  for (let i = -h; i < w + h; i += 9) { g.moveTo(i, h); g.lineTo(i + h, 0); }
+  g.stroke(); g.restore();
+  rr(0.75, 0.75, w - 1.5, h - 1.5, 2.5, g); g.strokeStyle = '#8390ad'; g.lineWidth = 1.5; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(4, 1.6, w - 8, 1);
+  for (const [x, y] of [[5, 5], [w - 5, 5], [5, h - 5], [w - 5, h - 5]]) {
+    g.fillStyle = '#0d1018'; g.beginPath(); g.arc(x + 0.6, y + 0.7, 2.1, 0, 6.283); g.fill();
+    g.fillStyle = '#c3cce0'; g.beginPath(); g.arc(x, y, 1.7, 0, 6.283); g.fill();
+  }
 }
 // a brick look at the brick's origin, dx along x (the hit edge splits sideways)
 function drawSprite(c, w, h, dx = 0) { ctx.drawImage(c, dx - BRICK_PAD, -BRICK_PAD, w + BRICK_PAD * 2, h + BRICK_PAD * 2); }
@@ -302,6 +318,13 @@ function brickDone() {
 }
 function drawBrick(br, now) {
   if (isItem(br)) { drawItem(br, now); return; }
+  if (br.type === 'wall') { // trick-level walls never squash or get shoved; a hit flashes them a little
+    const x = br.X, y = br.Y + br.oy;
+    ctx.setTransform(bA, bB, bC, bD, bA * x + bC * y + bE, bB * x + bD * y + bF);
+    drawSprite(brickSprite('wall', '', br.Wd, br.Ht), br.Wd, br.Ht);
+    if (br.flash > 0) { ctx.globalAlpha = br.flash * 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, br.Wd, br.Ht); ctx.globalAlpha = 1; }
+    ctx.setTransform(bA, bB, bC, bD, bE, bF); return;
+  }
   const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
   const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : 1; // a shrunk slime is drawn smaller (squashing down when it shrinks)
   { // translate to the centre, squash (a hit), translate back: one matrix on top of the field's
@@ -342,7 +365,7 @@ function drawBrick(br, now) {
     ctx.strokeStyle = `rgba(255,60,90,${0.5 + 0.5 * Math.sin(now / 120)})`; ctx.lineWidth = 3; ctx.strokeRect(-1, -1, w + 2, h + 2);
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const label = br.type === 'boss' ? BOSS_LABEL[br.rank || 'boss'] + ' ' + fmt(br.hp) : br.type === 'chest' ? 'XP ' + fmt(br.hp) : fmt(br.hp);
+  const label = br.vault ? 'NEED ' + Math.ceil(br.hp) : br.type === 'boss' ? BOSS_LABEL[br.rank || 'boss'] + ' ' + fmt(br.hp) : br.type === 'chest' ? 'XP ' + fmt(br.hp) : fmt(br.hp);
   if (br._lab !== label || br._labTh !== TH.id || br._labW !== w) { // long numbers (XP 15.6M) shrink to fit the brick; measured once per label
     let fs = br.type === 'boss' ? TH.numSize + (big ? 4 : 2) : TH.numSize;
     ctx.font = `${TH.numWeight || ''} ${fs}px ${TH.num}`;
@@ -1180,11 +1203,24 @@ function drawAim() {
   if (hit) { ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hit.x, hit.y, r, 0, Math.PI * 2); ctx.stroke(); }
 }
 
+// A trick level: the way into the vault glows softly, and the launcher has a gold mark (it stays put).
+function drawTrickMarks(now) {
+  const a = 0.5 + 0.5 * Math.sin(now / 320);
+  ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
+  for (let i = 0; i < S.trick.keys.length; i++) { const k = S.trick.keys[i];
+    ctx.globalAlpha = 0.18 + 0.22 * a; ctx.drawImage(glow(TH.css.gold), k.x - 44, k.y - 30, 88, 60);
+    ctx.globalAlpha = 0.35 + 0.4 * a; ctx.strokeStyle = TH.css.gold; ctx.lineWidth = 2; ctx.beginPath();
+    for (let j = 0; j < 2; j++) { const y = k.y + 7 - j * 9; ctx.moveTo(k.x - 7, y + 4); ctx.lineTo(k.x, y - 2); ctx.lineTo(k.x + 7, y + 4); }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = TH.css.gold; ctx.fillRect(S.fixedX - 15, LY + ballR() + 4, 30, 2.5);
+}
 function drawBalls(now) {
   const r = ballR(), bc = ballColor(), gl = glow(TH.ball.glow), glT = glow(TH.ball.temp);
   const fever = S.fever, busy = S.movers.length > 36;
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-  for (let j = 0; j < S.movers.length; j++) { const b = S.movers[j];
+  for (let j = 0; j < S.movers.length; j++) { const b = S.movers[j]; if (b.spent) continue;
     // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
     const kid = b.splitKid, ka = kid ? 0.5 * Math.min(1, b.age / 0.12) : 1, own = b.temp && !kid;
     const t = b.trail, step = bgLite || busy ? 4 : 2; // busy field or lighter graphics: half the trail glows (v3.19)
@@ -1198,20 +1234,23 @@ function drawBalls(now) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const outline = TH.brick === 'comic' || TH.light;
   ctx.fillStyle = bc; ctx.beginPath();
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   for (let i = 0; i < homers.length; i++) { const h = homers[i]; ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
   ctx.fill(); if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
   ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   ctx.fill(); if (outline) ctx.stroke();
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid) { // split-off balls: the ball's colour at half strength, with a faint rim
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent) { // split-off balls: the ball's colour at half strength, with a faint rim
     const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
     ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
   } }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.spent) { // trick levels: it touched steel, greys and fades
+    ctx.globalAlpha = Math.max(0, b.fade / SPENT_FADE) * 0.85; ctx.fillStyle = WALL_COL; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  } }
   ctx.globalAlpha = 1;
   // iron balls: heavy steel spheres with a motion streak; after a hit they glow hot for a moment
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.iron) {
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.iron && !b.spent) {
     const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
     ctx.globalAlpha = 0.3; ctx.strokeStyle = '#c9d1e3'; ctx.lineWidth = b.r * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - ux * b.r * 2.4, b.y - uy * b.r * 2.4); ctx.stroke(); ctx.globalAlpha = 1;
     const g = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.4, 1, b.x, b.y, b.r);
@@ -1259,8 +1298,11 @@ function drawHud(now, ch) {
   ctx.fillStyle = hd.ch; ctx.fillText(STG.endless ? `LV ${S.world + 1}` : STG.id, W / 2 - 78, 15);
   // classic: a pip per boss (the last, the main boss, bigger), then the boss on screen or the turns
   // until the next one; endless: nothing to count, the level is the label
-  ctx.textAlign = 'left'; ctx.fillStyle = hd.dim; ctx.font = DISP(5); ctx.fillText(STG.endless ? TH.name : 'BOSS', 16, 72); ctx.textAlign = 'center';
-  if (!STG.endless) {
+  ctx.textAlign = 'left'; ctx.fillStyle = hd.dim; ctx.font = DISP(5); ctx.fillText(STG.endless ? TH.name : S.trick ? 'SHOTS' : 'BOSS', 16, 72); ctx.textAlign = 'center';
+  if (S.trick) { // a trick level: a dot per shot left
+    for (let i = 0; i < TRICK_SHOTS; i++) { ctx.fillStyle = i < S.trick.left ? hd.accent : hd.xpBg; ctx.beginPath(); ctx.arc(52 + i * 11, 69, 3.2, 0, 6.283); ctx.fill(); }
+    ctx.textAlign = 'left'; ctx.fillStyle = S.trick.left <= 1 ? TH.css.hot : hd.accent; ctx.fillText('TRICK SHOT', 52 + TRICK_SHOTS * 11 + 2, 72); ctx.textAlign = 'center';
+  } else if (!STG.endless) {
     const n = STG.bosses;
     for (let i = 0; i < n; i++) {
       const x = 46 + i * 11, y = 69, s = i === n - 1 ? 3.6 : 2.6;
@@ -1353,6 +1395,7 @@ function draw(now) {
 
   drawBreakLight();
   drawShards();
+  if (S.trick) drawTrickMarks(now);
   if (S.phase === 'aim' && S.aiming && S.aimOk) drawAim();
   drawBalls(now);
 

@@ -50,10 +50,34 @@ const GIMMICKS = [
   { get text() { return L('대리석 궁전: 레이저와 체력 2배', 'Marble palace: lasers and double HP'); }, mod: { laser: 0.18, doubleHp: 0.2 } },
   { get text() { return L('최후의 장벽: 강철·체력 2배·레이저·폭탄, 골드 2배', 'The last wall: steel, double HP, lasers, bombs, double gold'); }, mod: { steel: 0.18, doubleHp: 0.25, laser: 0.1, bomb: 0.08, density: 0.08 }, gold: 2 },
 ];
+// Trick-shot levels (v3.21): on an irregular few stages (TRICK_STAGES, 1-40, repeating past 40) the 5th
+// level is a steel vault instead of three bosses. The core inside counts the balls that reach it; a ball
+// that touches steel is spent (see wallHit/vaultHit), so only one clean line, often a bank off the side
+// walls, gets enough of a volley in. The launcher stays put and there are TRICK_SHOTS shots.
+// A layout is up to 17 rows of 7 cells ('#' steel, 'B' the core, a run of them one brick; '*' the way in,
+// an open cell drawn with a soft glow; 'c' XP chest and 'n' brick are allowed but unused) and the
+// launcher's x. Each was found and checked with a copy of the ball physics (one window of angles; its
+// centre and half-width are noted): about ±1.2° on the first ones, down to about ±0.6° on the last.
+const TRICK_STAGES = [3, 7, 10, 14, 18, 21, 25, 28, 32, 35, 39], TRICK_SHOTS = 5;
+const TRICKS = [
+  { x: 110, rows: ['.......', '.BBBBB.', '.......', '.......', '###*###', '.......', '.......', '.......', '.......', '##.####'] }, // key9: -79.6° ±1.22
+  { x: 300, rows: ['.......', '.BBBBB.', '.......', '*######', '.......', '.......', '.......', '.......', '#.#####'] }, // bank8: -121.6° ±1.14
+  { x: 190, rows: ['.......', '.BBBBB.', '.......', '*######', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '######.'] }, // zshot: -39.2° ±1.16
+  { x: 230, rows: ['.......', '.BBBBB.', '.......', '.......', '######*', '.......', '.......', '.......', '.#####.'] }, // zig2: -65.9° ±1.04
+  { x: 300, rows: ['.......', '.BBBBB.', '.......', '*######', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '###.###'] }, // hook2: -117.4° ±1.11
+  { x: 280, rows: ['.......', '.BBBBB.', '.......', '.......', '###*###', '.......', '.......', '.......', '.......', '.......', '####.##'] }, // key10: -96.3° ±0.86
+  { x: 110, rows: ['.......', '.BBBBB.', '.......', '######*', '.......', '.......', '.......', '.......', '#####.#'] }, // bank8 (mirrored): -57.4° ±0.90
+  { x: 210, rows: ['.......', '.BBBBB.', '.......', '######*', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.######'] }, // zshot (mirrored): -139.7° ±0.81
+  { x: 200, rows: ['.......', '.BBBBB.', '.......', '.......', '*######', '.......', '.......', '.......', '.#####.'] }, // zig2 (mirrored): -115.3° ±0.74
+  { x: 130, rows: ['.......', '.BBBBB.', '.......', '######*', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '###.###'] }, // hook2 (mirrored): -64.0° ±0.59
+  { x: 130, rows: ['.......', '.BBBBB.', '.......', '.......', '####*##', '.......', '###.###', '.......', '##.####'] }, // tri: -129.1° ±0.64
+];
+const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
-  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: l === LEVELS_PER_STAGE - 1 ? 3 : 2, stageBoss: l === LEVELS_PER_STAGE - 1,
-    bossList: l === LEVELS_PER_STAGE - 1 ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
+  const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
+  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick,
+    bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
     hpMul: BAL.levelHp(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }
 // Endless: one long run; every boss raises the level and moves to the next landscape.

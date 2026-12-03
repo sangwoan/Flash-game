@@ -47,6 +47,8 @@ const sfx = {
   hit() { if (gate('hit', 28)) tone(260 + rnd() * 80, 0.03, 'square', 0.03); },
   steel() { if (gate('steel', 40)) tone(1800 + rnd() * 300, 0.04, 'triangle', 0.03); },
   wall() { if (gate('wall', 60)) tone(180, 0.02, 'triangle', 0.02); },
+  vault(k) { if (gate('vault', 30)) { const f = 520 * Math.pow(2, Math.min(k - 1, 24) / 12); tone(f, 0.12, 'triangle', 0.07); tone(f * 2, 0.08, 'sine', 0.025, 0, 0.02); } },
+  tink() { if (gate('tink', 55)) { tone(2500 + rnd() * 500, 0.06, 'triangle', 0.022); tone(5200, 0.03, 'sine', 0.008); } }, // a ball off a trick-level wall
   brk(c) { if (!gate('brk', 32)) return; const f = 330 * Math.pow(2, Math.min(c, 24) / 12); tone(f, 0.09, 'triangle', 0.09); tone(f * 2, 0.05, 'square', 0.02); },
   boom() { if (!gate('boom', 70)) return; noise(0.28, 0.22, 800); tone(120, 0.22, 'sine', 0.2, 0.35); },
   fire() { if (!gate('fire', 70)) return; noise(0.18, 0.08, 1100); tone(150, 0.16, 'sine', 0.07, 0.5); }, // 화염탄: a soft whoomp
@@ -71,6 +73,9 @@ const sfx = {
   hurt() { tone(170, 0.35, 'sawtooth', 0.12, 0.45); noise(0.2, 0.15, 400); },
   boss() { [196, 185, 175].forEach((f, i) => tone(f, 0.18, 'sawtooth', 0.08, 0, i * 0.2)); },
   clear() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, 0.12, 'square', 0.05, 0, i * 0.08)); },
+  spin(d) { if (!AC || muted) return; for (let t = 0, gap = 0.04; t < d; t += gap, gap *= 1.13) tone(1400 + 700 * (t / d), 0.022, 'square', 0.022, 0, t); }, // gamble: a ticking wheel that slows down
+  jackpot() { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.14, 'square', 0.05, 0, i * 0.065)); tone(2637, 0.45, 'triangle', 0.045, 0, 0.33); noise(0.25, 0.04, 7000); },
+  miss() { tone(392, 0.2, 'triangle', 0.09, 0.94); tone(370, 0.24, 'triangle', 0.09, 0.9, 0.2); tone(330, 0.5, 'triangle', 0.1, 0.75, 0.44); }, // wah-wah-waah
   over() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, 0, i * 0.18)); },
 };
 let lastBuzz = 0;

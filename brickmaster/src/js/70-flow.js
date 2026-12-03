@@ -10,6 +10,7 @@ function fire() {
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  if (S.trick) { trickSync(); S.trick.left--; } // (an encore volley is free)
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
 function encore() {
@@ -31,6 +32,7 @@ function comboWord(c) { return c >= 40 ? 'INSANE' : c >= 25 ? 'AMAZING' : c >= 1
 function endTurn() {
   recallEl.hidden = true;
   if (S.cleared) { S.phase = 'cleared'; S.dieTimer = 0.9; return; }
+  if (S.trick) { trickTurnEnd(); return; }
   if (S.combo >= 8) texts.push(mkText(W / 2, 420, comboWord(S.combo) + ' x' + S.combo, TH.accent, 1.2, 16));
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   if (S.orbsGot) { S.balls += S.orbsGot; S.orbsGot = 0; }
@@ -102,6 +104,28 @@ function endTurn() {
   else S.phase = 'aim';
 }
 
+// A trick level's turn end: nothing moves; a shot that left the boss standing used one of TRICK_SHOTS.
+// The vault core reseals: the next shot needs S.trick.need balls again.
+function trickTurnEnd() {
+  S.launchX = S.fixedX; S.nextLaunchX = null;
+  const T = S.trick, got = T.got, core = S.bricks.find(b => b.vault && !b.dead);
+  T.best = Math.max(T.best, got); T.got = 0;
+  if (core && core.hp < core.maxHp) { core.flash = 1; sfx.steel(); }
+  trickSync();
+  if (S.orbsGot) { S.balls += S.orbsGot; S.orbsGot = 0; }
+  S.bricks = S.bricks.filter(b => !b.dead); rebuildGrid();
+  S.turn++; addGold(BAL.goldPerTurn);
+  S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
+  if (S.trick.left <= 0) {
+    showBanner('OUT OF SHOTS', L(`금고가 버텼습니다 · 최고 ${T.best}/${T.need}`, `The vault held · best ${T.best}/${T.need}`), TH.css.hot);
+    S.phase = 'dying'; S.dieTimer = 1.6; sfx.over(); return;
+  }
+  const sub = got ? L(`${got}/${T.need}개 진입${got * 2 >= T.need ? ' · 아깝다!' : ''} · 다시 잠김`, `${got}/${T.need} got in${got * 2 >= T.need ? ' · so close!' : ''} · resealed`) : L('금고에 하나도 못 들어갔다', 'None got into the vault');
+  showBanner(T.left === 1 ? 'LAST SHOT' : `${T.left} SHOTS LEFT`, sub, got * 2 >= T.need ? TH.css.gold : TH.accent); S.banner.life = S.banner.max = 1.8;
+  if (S.pendingLevels > 0) { showLevel(); sfx.lvl(); shake(4); }
+  else S.phase = 'aim';
+}
+
 // ---------- level-up ----------
 function pickUpgrades(n) {
   const pool = Object.keys(UPG).filter(k => S.lv[k] < UPG[k].max && cardOpen(k))
@@ -114,9 +138,21 @@ function pickUpgrades(n) {
   }
   return out;
 }
+// The cards on offer: abilities drawn by weight, and on BAL.gambleChance of the screens one of them
+// swapped for a gamble card (v3.21, GAMBLES in 20-data.js).
+function rollChoices(n) {
+  const out = pickUpgrades(n);
+  if (rnd() < BAL.gambleChance) {
+    const pool = Object.keys(GAMBLES).filter(k => !GAMBLES[k].ok || GAMBLES[k].ok());
+    let x = rnd() * pool.reduce((a, k) => a + GAMBLES[k].w, 0), i = 0;
+    while (i < pool.length - 1 && x > GAMBLES[pool[i]].w) { x -= GAMBLES[pool[i]].w; i++; }
+    out[out.length < n ? out.length : Math.floor(rnd() * out.length)] = 'g:' + pool[i];
+  }
+  return out;
+}
 function showLevel() {
   S.phase = 'levelup'; pauseBtn.hidden = true;
-  curChoices = pickUpgrades(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
+  curChoices = rollChoices(3 + (SAVE.meta.wide || 0)); // 넓은 선택: four cards
   const ln = $('lvlNum'); ln.textContent = S.level > 0 ? String(S.level) : 'BONUS'; ln.classList.toggle('word', !(S.level > 0));
   $('lvlKick').textContent = S.level > 0 ? 'LEVEL UP' : 'START BONUS';
   $('lvlLeft').textContent = S.pendingLevels > 1 ? L(`능력 하나를 고르세요 · 남은 선택 ${S.pendingLevels}`, `Pick one ability · ${S.pendingLevels} picks left`) : L('능력 하나를 고르세요', 'Pick one ability');
@@ -125,7 +161,7 @@ function showLevel() {
 // 다시 뽑기: a new set of cards, a limited number of times per run.
 function rerollCards() {
   if (S.phase !== 'levelup' || S.rerolls <= 0 || lvlEl.classList.contains('locked')) return;
-  S.rerolls--; curChoices = pickUpgrades(curChoices.length); sfx.pick(); renderCards();
+  S.rerolls--; curChoices = rollChoices(curChoices.length); sfx.pick(); renderCards();
 }
 function renderCards() {
   cardsEl.innerHTML = '';
@@ -133,6 +169,7 @@ function renderCards() {
   $('reroll').hidden = !(S.rerolls > 0);
   $('reroll').innerHTML = `↻ ${L('다시 뽑기', 'Reroll')} <b>${S.rerolls}</b>`;
   for (const k of curChoices) {
+    if (isGamble(k)) { cardsEl.appendChild(gambleCard(k)); continue; }
     const u = UPG[k], l = S.lv[k];
     const lvl = u.max <= 6
       ? `<span class="lv">${Array.from({ length: u.max }, (_, i) => `<i class="${i < l ? 'on' : i === l ? 'nx' : ''}"></i>`).join('')}</span>`
@@ -151,21 +188,65 @@ function renderCards() {
   lvlEl.classList.add('locked');
   setTimeout(() => lvlEl.classList.remove('locked'), 200);
 }
+// A card's centre in field units (for bursts under it).
+function cardAt(el) {
+  const r = el.getBoundingClientRect(), cr = cv.getBoundingClientRect();
+  return { x: (r.left + r.width / 2 - cr.left) / scale, y: (r.top + r.height / 2 - cr.top) / scale - FOY };
+}
+// A gamble card: the odds as a bar (gold: win, grey: miss) that a needle sweeps when it is picked.
+function gambleCard(k) {
+  const g = gambleOf(k), pc = Math.round(g.p * 100), b = document.createElement('button');
+  b.type = 'button'; b.className = 'card gamble'; b.style.setProperty('--c', GAMBLE_COL);
+  b.innerHTML = `<span class="new">${L('도박', 'GAMBLE')}</span><span class="ic"><svg viewBox="0 0 24 24">${ICONS.dice}</svg></span>`
+    + `<span class="cn">${g.name}</span>`
+    + `<span class="odds"><i class="w" style="width:${pc}%">${pc}%</i><i class="l">${L('꽝', 'MISS')} ${100 - pc}%</i><b class="ndl"></b></span>`
+    + `<span class="cd">${L(`${pc}% 확률로 ${g.prize}`, `${pc}% chance: ${g.prize}`)}<span class="miss">${L('실패하면 아무 일도 없음', 'Miss: nothing happens')}</span></span>`;
+  b.onclick = () => pickGamble(k, b);
+  return b;
+}
+// The gamble plays out on the card: the needle sweeps the bar and stops in the gold (win) or the grey
+// (miss), the card shows what happened, then it applies.
+function pickGamble(k, el) {
+  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
+  lvlEl.classList.add('locked');
+  for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
+  const g = gambleOf(k), win = rnd() < g.p, run = S, spin = 1150;
+  const at = 100 * (win ? g.p * (0.15 + 0.7 * rnd()) : g.p + (1 - g.p) * (0.15 + 0.7 * rnd()));
+  const ndl = el.querySelector('.ndl');
+  try { ndl.animate([{ left: '0%' }, { left: '100%' }, { left: '0%' }, { left: '100%' }, { left: at.toFixed(1) + '%' }], { duration: spin, easing: 'cubic-bezier(.25,.6,.35,1)', fill: 'forwards' }); }
+  catch (e) { ndl.style.left = at + '%'; }
+  sfx.spin(spin / 1000); buzz(20);
+  setTimeout(() => {
+    if (S !== run || S.phase !== 'levelup') return;
+    el.classList.add(win ? 'won' : 'lost');
+    el.querySelector('.cd').innerHTML = win ? `<b>${L('성공!', 'WIN!')}</b> ${g.prize}` : `<b>${L('꽝!', 'MISS!')}</b> ${L('아무 일도 없음', 'Nothing happens')}`;
+    const { x, y } = cardAt(el);
+    if (win) { burst(x, y, GAMBLE_COL, 40, 420); rings.push({ x, y, r: 160, life: 0.5, max: 0.5, col: GAMBLE_COL }); sfx.jackpot(); buzz(90); }
+    else { sfx.miss(); buzz(30); }
+    setTimeout(() => { if (S === run && S.phase === 'levelup') choose(k, win); }, win ? 800 : 700);
+  }, spin + 80);
+}
 // Tap feedback: the chosen card pops, the others fade, then the choice applies.
 function pickCard(k, el) {
   if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
   lvlEl.classList.add('locked');
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
-  const r = el.getBoundingClientRect(), cr = cv.getBoundingClientRect();
-  const x = (r.left + r.width / 2 - cr.left) / scale, y = (r.top + r.height / 2 - cr.top) / scale;
+  const { x, y } = cardAt(el);
   burst(x, y, UPG[k].col.length === 7 ? UPG[k].col : TH.accent, 22, 360);
   rings.push({ x, y, r: 130, life: 0.4, max: 0.4, col: UPG[k].col });
   sfx.clear(); buzz(30);
   const run = S; // the pick lands only if this is still the same run, still choosing
   setTimeout(() => { if (S === run && S.phase === 'levelup') choose(k); }, 230);
 }
-function choose(k) {
-  S.lv[k]++; UPG[k].apply(); S.pendingLevels--; sfx.pick();
+function choose(k, win) {
+  if (isGamble(k)) { // win is rolled here when nothing played it out (tests, bots)
+    const g = gambleOf(k);
+    if (win === undefined) win = rnd() < g.p;
+    if (win) { S.gambles.won++; g.apply(); texts.push(mkText(W / 2, LY - 70, g.tag(), GAMBLE_COL, 1.4, 16)); }
+    else { S.gambles.lost++; texts.push(mkText(W / 2, LY - 70, 'MISS', '#9aa3b5', 1.1, 14)); }
+  } else { S.lv[k]++; UPG[k].apply(); }
+  if (S.trick) trickSync(); // more balls: the vault asks for more
+  S.pendingLevels--; sfx.pick();
   if (S.pendingLevels > 0) showLevel();
   else {
     lvlEl.hidden = true; S.phase = 'aim';
@@ -178,7 +259,7 @@ function choose(k) {
 // Accepting stands in for a rewarded ad. The shield blocks one brick at the red line.
 let offerTimer = null;
 function maybeOfferShield() {
-  if (S.shieldOffered || S.shield > 0 || STG.chaos) return;
+  if (S.shieldOffered || S.shield > 0 || STG.chaos || S.trick) return;
   const close = S.bricks.some(b => !b.dead && !isItem(b) && b.r >= ROWS - 4);
   if (!close || rnd() > 0.45) return;
   S.shieldOffered = true;
@@ -211,14 +292,15 @@ function showResults(cleared = false) {
     if (S.score > SAVE.bestScore) { SAVE.bestScore = S.score; note = L('내 최고 점수!', 'New best score!'); }
     submitScore(S.score, S.world + 1, reached);
   } else if (cleared) {
-    // stars: how close the bricks got to the red line (shield use caps it at 2)
-    stars = S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
+    // stars: how close the bricks got to the red line (shield use caps it at 2); a trick level counts shots
+    const used = S.trick ? TRICK_SHOTS - S.trick.left : 0;
+    stars = S.trick ? (used <= 2 ? 3 : used <= 4 ? 2 : 1) : S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
     const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => sk.open()).length;
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
     const before = SAVE.unlocked;
     SAVE.unlocked = Math.max(SAVE.unlocked, STG.g + 1);
-    bonus = clearBonus(STG, first);
+    bonus = clearBonus(STG, first) * (S.trick ? 1 + 0.5 * S.trick.left : 1); // trick: +50% for every shot to spare
     const notes = [];
     if (SAVE.unlocked > before && STG.l === LEVELS_PER_STAGE - 1) notes.push(`${L('새 스테이지', 'New stage')}: ${landOf(STG.s + 1).name}`);
     if (SAVE.unlocked >= ENDLESS_UNLOCK && before < ENDLESS_UNLOCK) notes.push(L('무한 모드 해금!', 'Endless mode unlocked!'));
@@ -248,6 +330,12 @@ function showResults(cleared = false) {
   const rows = STG.endless
     ? [[L('점수', 'Score'), S.score.toLocaleString()], [L('도달 레벨', 'Level reached'), S.world + 1], [L('내 최고 점수', 'Best score'), SAVE.bestScore.toLocaleString()], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills]]
     : [[L('레벨', 'Level'), STG.id], [L('보스', 'Bosses'), L(`${Math.min(S.bosses, STG.bosses)}/${STG.bosses} 격파`, `${Math.min(S.bosses, STG.bosses)}/${STG.bosses} down`)], [L('버틴 턴', 'Turns survived'), reached], [L('최대 콤보', 'Best combo'), S.maxCombo], [L('부순 벽돌', 'Bricks broken'), S.kills], [L('풍경', 'Scene'), landOf(STG.s).name]];
+  if (S.trick) { // a trick level: shots instead of turns, combos and bricks
+    const T = S.trick, used = TRICK_SHOTS - T.left;
+    rows.splice(1, 4, [L('트릭샷', 'Trick shot'), cleared ? L(`${used}번째 샷에 성공`, `Done on shot ${used}`) : L('실패', 'Failed')],
+      [L('쓴 샷', 'Shots used'), `${used}/${TRICK_SHOTS}`], [L('최다 진입', 'Most balls in'), `${Math.max(T.best, T.got)}/${T.need}`]);
+  }
+  if (S.gambles.won + S.gambles.lost) rows.push([L('도박', 'Gambles'), L(`${S.gambles.won}승 ${S.gambles.lost}패`, `${S.gambles.won} won · ${S.gambles.lost} lost`)]);
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${UPG[k].tag} ${S.lv[k]}</span>`).join('');
   $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
@@ -553,6 +641,7 @@ function startLevel(g) {
   applyTheme(STG.land);
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
+  else if (STG.trick) { showBanner('TRICK SHOT', L(`한 발에 공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번`, `Get ${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
 }
 function startEndless() {
@@ -617,7 +706,8 @@ function updateWorld(dt) {
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
-    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.alive) moveBall(b, gdt); }
+    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i];
+      if (b.alive) { moveBall(b, gdt); if (b.spent && (b.fade -= gdt) <= 0) b.alive = false; } } // spent: touched trick-level steel
     prune(S.movers, ballAlive);
     processBlasts(gdt);
     if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it

@@ -200,7 +200,7 @@ function renderCard(s) {
   let nodes = '';
   for (let l = 0; l < LEVELS_PER_STAGE; l++) {
     const lv = levelInfo(s * LEVELS_PER_STAGE + l), lock = lv.g > SAVE.unlocked, stars = SAVE.stars[lv.g] || 0;
-    nodes += (l ? '<i class="ln"></i>' : '') + `<button type="button" class="lvn${lock ? ' lock' : ''}${lv.g === SAVE.unlocked && !lock ? ' cur' : ''}${lv.g === mapSel ? ' sel' : ''}${lv.stageBoss ? ' boss' : ''}" data-g="${lv.g}">`
+    nodes += (l ? '<i class="ln"></i>' : '') + `<button type="button" class="lvn${lock ? ' lock' : ''}${lv.g === SAVE.unlocked && !lock ? ' cur' : ''}${lv.g === mapSel ? ' sel' : ''}${lv.stageBoss ? ' boss' : ''}${lv.trick ? ' trick' : ''}" data-g="${lv.g}">`
       + `<span class="dot">${lock ? LOCK_SVG : lv.id}</span><span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span></button>`;
   }
   card.innerHTML = `<div class="pimg"><span class="stamp">STAGE ${s + 1}</span><span class="cty">${R.place}</span>`
@@ -219,7 +219,7 @@ function renderMap(smooth) {
   const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
   applyTheme(lv.land);
   const turns = lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns;
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.trick ? L(`트릭샷 · 금고 속 보스를 샷 ${TRICK_SHOTS}번 안에`, `Trick shot · crack the vault in ${TRICK_SHOTS} shots`) : lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
     + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;

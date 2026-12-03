@@ -190,7 +190,7 @@ window.__bm = {
   get state() { return S; },
   geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
-  smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)
+  smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss' && br.type !== 'wall') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)
   get save() { return SAVE; },
   get choices() { return curChoices; }, // the cards on offer (balance benches)
   BAL,
@@ -199,6 +199,7 @@ window.__bm = {
   pick(i) { if (S.phase === 'levelup' && curChoices[i]) choose(curChoices[i]); },
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
   UPG,
+  start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
   levelInfo, landOf, LANDS, META, metaCost, clearBonus, enhCost, ENH_MAX, ENH_NEED,
@@ -215,7 +216,7 @@ window.__bm = {
   fxCount() { return mbFx.length + bigWords.length; }, fxClear() { mbFx = []; bigWords = []; }, // effect benchmarks
   skillFx() { return { fx: skfx.map(f => f.k), parts: parts.length }; }, skillFxClear() { skfx = []; }, partsClear() { parts = []; }, // the card effects now on the board (tests)
   demoFx(kind) { // show one card effect on the board (screenshots and tests)
-    const live = S.bricks.filter(b => !b.dead && !isItem(b)), br = live[Math.floor(live.length / 2)] || null, x = br ? br.X + br.Wd / 2 : W / 2, y = br ? br.Y + br.Ht / 2 : H / 2;
+    const live = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall'), br = live[Math.floor(live.length / 2)] || null, x = br ? br.X + br.Wd / 2 : W / 2, y = br ? br.Y + br.Ht / 2 : H / 2;
     if (kind === 'fire') fireBlastFx(x, y, CW * 2, 'fire'); else if (kind === 'bomb') fireBlastFx(x, y, CW * 1.6, 'bomb');
     else if (kind === 'iron') ironImpactFx(x, y + 14, 0, -1); else if (kind === 'zap' && br) zap(br);
     else if (kind === 'meteor' && br) meteorFx(x - 70, TOP - 30, x, y, 0.3); else if (kind === 'meteorBoom') fireBlastFx(x, y, CW * 0.9, 'meteor');

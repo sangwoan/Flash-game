@@ -26,7 +26,7 @@ function flyCoin(x, y) {
 const COMBO_MILES = [8, 15, 25, 40, 60];
 
 function dealDamage(br, d, crit) {
-  if (br.dead || isItem(br)) return;
+  if (br.dead || isItem(br) || br.type === 'wall' || br.vault) return; // trick-level walls take nothing; the vault core counts balls (vaultHit)
   if (br.frostUntil >= S.turn) d *= 1 + 0.35 * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
@@ -75,7 +75,7 @@ function shatter(br) {
 // Neighbours of a broken brick get shoved away from it (they spring back).
 function shockwave(cx, cy, rad, force) {
   for (let i = 0; i < S.bricks.length; i++) { const o = S.bricks[i];
-    if (o.dead || isItem(o)) continue;
+    if (o.dead || isItem(o) || o.type === 'wall') continue;
     const dx = o.X + o.Wd / 2 - cx, dy = o.Y + o.Ht / 2 - cy, d = Math.hypot(dx, dy);
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
   }
@@ -183,7 +183,7 @@ function kill(br) {
   S.score += Math.round(10 * (1 + S.combo * 0.1) * (1 + S.turn / 20));
   sfx.crunch(S.burstN);
   if (!boss && br.rowSize >= 4 && !S.bricks.some(o => !o.dead && !isItem(o) && o.r === br.r)) lineClear(br);
-  if (!S.perfectDone && S.phase === 'fire' && !S.bricks.some(o => !o.dead && !isItem(o))) perfectClear();
+  if (!S.perfectDone && S.phase === 'fire' && !S.bricks.some(o => !o.dead && !isItem(o) && o.type !== 'wall')) perfectClear();
   S.combo++; S.kills++; S.comboPulse = 1; S.maxCombo = Math.max(S.maxCombo, S.combo);
   if (S.comboMile < COMBO_MILES.length && S.combo >= COMBO_MILES[S.comboMile]) {
     pushWord({ s: TH.words[S.comboMile], life: 1.1, max: 1.1, y: H * 0.3, size: 16 + S.comboMile * 2 });
@@ -206,6 +206,7 @@ function kill(br) {
     S.flash = 0.6; S.flashCol = '255,255,255';
     addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
     if (big) mainBossDown(br);
+    if (S.cleared && STG.trick) vaultBreak();
     if (S.cleared) showBanner('LEVEL CLEAR', L(`레벨 ${STG.id} 돌파!`, `Level ${STG.id} cleared!`), TH.css.gold);
     else if (STG.endless) showBanner(`LEVEL ${S.world + 1} CLEAR`, L('보스 격파!', 'Boss defeated!'), TH.css.gold);
     else {
@@ -261,7 +262,7 @@ function processBlasts(dt) {
 
 function zap(from) {
   const fx = from.X + from.Wd / 2, fy = from.Y + from.Ht / 2;
-  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b))
+  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b) && b.type !== 'wall')
     .map(b => ({ b, d: (b.X + b.Wd / 2 - fx) ** 2 + (b.Y + b.Ht / 2 - fy) ** 2 }))
     .sort((a, b) => a.d - b.d).slice(0, S.lv.chain + 1);
   let px = fx, py = fy;
@@ -281,7 +282,7 @@ function zap(from) {
 
 // 운석: each shot, n+2 random bricks get hit from above for 4x attack.
 function meteors() {
-  const pool = S.bricks.filter(b => !b.dead && !isItem(b));
+  const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall');
   for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
     const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
     S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });
@@ -292,8 +293,8 @@ function meteors() {
 function voidBlast() {
   let best = null, bestN = -1;
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
-    if (b.dead || isItem(b)) continue;
-    const n = S.bricks.filter(o => !o.dead && !isItem(o) && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
+    if (b.dead || isItem(b) || b.type === 'wall') continue;
+    const n = S.bricks.filter(o => !o.dead && !isItem(o) && o.type !== 'wall' && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
   }
   if (!best) return;
@@ -350,13 +351,56 @@ function fireLaser(item) {
 // the bricks touching br on its four sides (by grid cell; a wide brick has several above and below)
 // The bricks round a brick: the four sides, and with diag the corners too.
 function neighbours(br, diag) {
-  const out = new Set(), at = (r, c) => { if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return; const o = grid[r * COLS + c]; if (o && o !== br && !o.dead && !isItem(o)) out.add(o); };
+  const out = new Set(), at = (r, c) => { if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return; const o = grid[r * COLS + c]; if (o && o !== br && !o.dead && !isItem(o) && o.type !== 'wall') out.add(o); };
   at(br.r, br.c - 1); at(br.r, br.c + br.span);
   for (let k = br.c; k < br.c + br.span; k++) { at(br.r - 1, k); at(br.r + 1, k); }
   if (diag) for (const r of [br.r - 1, br.r + 1]) { at(r, br.c - 1); at(r, br.c + br.span); }
   return out;
 }
+// Trick-level walls (v3.21) take no damage and set off nothing: the ball glances off with a spark and a
+// metallic tick (no acid, frost, split, zap count or rampage). A ball that touches steel is spent: it greys
+// out, fades within SPENT_FADE seconds and no longer opens the vault, so only a clean line counts.
+const SPENT_FADE = 0.4;
+function wallHit(br, b) {
+  br.flash = Math.max(br.flash, 0.45);
+  if (!b.spent) { b.spent = true; b.fade = SPENT_FADE; }
+  if (parts.length < partCap() - 80) for (let i = 0; i < 3; i++) {
+    const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 200;
+    parts.push(mkPart({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.16 + rnd() * 0.1, max: 0.26, size: 1.8, col: i ? '#cfd8ea' : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 300 }));
+  }
+  sfx.tink();
+}
+// The trick level's core swallows every ball that reaches it and counts it: enough balls from one volley
+// (S.trick.need) open the vault. Each swallowed ball rings a note a step higher. Between volleys the core
+// reseals (trickTurnEnd), so a stray ball or two never wears it down: only the one right angle works.
+function vaultHit(br, b) {
+  b.alive = false; S.trick.got++;
+  br.hp = Math.max(0, br.hp - 1); br.flash = 1; br.ky = (br.ky || 0) - 3;
+  const x = clamp(b.x, br.X + 6, br.X + br.Wd - 6), y = b.y < br.Y + br.Ht / 2 ? br.Y : br.Y + br.Ht;
+  rings.push({ x, y, r: 30, life: 0.3, max: 0.3, col: TH.css.gold });
+  if (parts.length < partCap() - 60) for (let i = 0; i < 7; i++) {
+    const a = rnd() * 6.283, v = 120 + rnd() * 240;
+    parts.push(mkPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + rnd() * 0.15, max: 0.35, size: 2.2, col: i % 2 ? TH.css.gold : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
+  }
+  sfx.vault(S.trick.got); shake(2); buzz(10);
+  if (br.hp <= 0) kill(br);
+}
+// The trick level's boss is down: the vault walls fall apart (no score or XP for them).
+const WALL_COL = '#8d97ad';
+function vaultBreak() {
+  S.perfectDone = true; S.trick.keys = []; // the field is nearly empty now: no PERFECT on top of this
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
+    if (br.dead || br.type !== 'wall') continue;
+    br.dead = true; clearCells(br); br.col = WALL_COL; br.kdx = (br.X + br.Wd / 2 - W / 2) / W; br.kdy = -0.6; shatter(br);
+  }
+  pushWord({ s: 'TRICK SHOT', sub: L('금고 돌파', 'VAULT CRACKED'), life: 2.4, max: 2.4, y: H * 0.36, size: 26, style: 'slam' });
+  S.flash = 0.7; S.flashCol = '255,226,122'; S.chroma = 1; S.camZ = 0.08; S.pulse = 1; shake(14);
+  for (let i = 0; i < 6; i++) burst(W * (i + 0.5) / 6, GY + 120 + rnd() * 160, i % 2 ? TH.css.gold : TH.accent, 22, 420);
+  sfx.whoosh(); sfx.slam(3); buzz(220);
+}
 function hitBrick(br, b) {
+  if (br.type === 'wall') { wallHit(br, b); return; }
+  if (br.vault) { if (b.spent) wallHit(br, b); else vaultHit(br, b); return; }
   let d = S.dmg, crit = false;
   // knockback and shards push the brick away from the ball
   const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;

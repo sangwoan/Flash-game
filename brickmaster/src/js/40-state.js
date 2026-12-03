@@ -44,14 +44,42 @@ function newRun() {
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
     shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, acidSeq: null, acidLabel: null, cleared: false,
+    gambles: { won: 0, lost: 0 }, trick: null, fixedX: null,
   };
   // star reward: every run opens with one random card already at level 1
   if (starPerk(2)) { const pool = Object.keys(UPG).filter(k => cardOpen(k) && k !== 'xp'); const k = pool[Math.floor(rnd() * pool.length)]; S.lv[k]++; UPG[k].apply(); S.starCard = k; }
   S.bossTurns = rollBossTurns(); S.nextBossTurn = S.bossTurns ? S.bossTurns[0] : randIn(BAL.endlessFirst);
   grid.fill(null); skfx = []; parts = []; rings = []; bolts = []; texts = []; beams = []; homers = []; pops = []; bigWords = []; flyers = []; shards = []; mbFx = [];
   pillars = []; blooms = []; bgFlashes = [];
-  for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); spawnRow(1 + i * BAL.startRowStep, false); }
+  if (STG.trick) buildTrick(STG.trick);
+  else for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); spawnRow(1 + i * BAL.startRowStep, false); }
   rebuildGrid();
+}
+// A trick level's board (v3.21, TRICKS in 35-stages.js). Nothing moves or spawns; the vault core is on
+// the board from the start and counts balls, not damage (vaultHit): it opens when BAL.trickNeed of one
+// volley's balls get in, so the level is about the angle, not power.
+function buildTrick(T) {
+  const need = Math.max(2, Math.ceil(S.balls * BAL.trickNeed));
+  S.trick = { left: TRICK_SHOTS, keys: [], need, got: 0, best: 0 }; S.fixedX = S.launchX = T.x;
+  S.bossTurns = null; S.nextBossTurn = null; S.bossIdx = 1;
+  const h = Math.max(1, Math.round(brickHp(1)));
+  T.rows.forEach((row, r) => {
+    for (let c = 0; c < COLS; c++) {
+      const ch = row[c];
+      if (ch === '#') addBrick({ c, r, span: 1, type: 'wall', hp: 1 }, false);
+      else if (ch === 'B' && row[c - 1] !== 'B') { let span = 1; while (row[c + span] === 'B') span++; addBrick({ c, r, span, type: 'boss', rank: 'stage', hp: need, chapter: 1, vault: true }, false); }
+      else if (ch === 'c') addBrick({ c, r, span: 1, type: 'chest', hp: h * 2 }, false);
+      else if (ch === 'n') addBrick({ c, r, span: 1, type: 'n', hp: h }, false);
+      else if (ch === '*') S.trick.keys.push({ x: c * CW + CW / 2, y: GY + r * RH + RH / 2 });
+    }
+  });
+}
+// The core asks for BAL.trickNeed of the balls the next volley fires (a start-bonus card can add balls),
+// and is whole again before every shot.
+function trickSync() {
+  const T = S.trick; if (!T) return;
+  T.need = Math.max(2, Math.ceil(S.balls * BAL.trickNeed));
+  for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i]; if (b.vault && !b.dead) b.hp = b.maxHp = T.need; }
 }
 
 const ballR = () => 6;

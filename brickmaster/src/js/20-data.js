@@ -27,6 +27,20 @@ const UPG = {
   twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${4 * n} mirrored balls fly with yours (they don't return)`), apply() {} },
   void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where bricks are thickest: ×${3 + 2 * n} power around it`), apply() {} },
 };
+// Gamble cards (v3.21): now and then (BAL.gambleChance of level-up screens) one of the cards is a gamble.
+// It pays far more than a card or nothing at all, and on average about as much as a card: 공 도박 is 40% of
+// 15 balls, the 6 of 공 추가; 화력 도박 30% of 2 power steps, the 0.6 of 공격력. They have no levels, and
+// mastery of the matching card (공 추가, 공격력) makes them pay more, as it does the card.
+const gBalls = () => Math.round(15 * S.mf.multi), gPower = () => S.unit * 2 * S.mf.power;
+const jackpotCards = () => Object.keys(UPG).filter(k => S.lv[k] > 0 && S.lv[k] < UPG[k].max);
+const GAMBLES = {
+  balls:   { p: 0.4, w: 3, get name() { return L('공 도박', 'Ball Gamble'); }, get prize() { return L(`공 +${gBalls()}개`, `+${gBalls()} balls`); }, tag: () => `+${gBalls()} BALLS`, apply() { S.balls += gBalls(); } },
+  power:   { p: 0.3, w: 2.4, get name() { return L('화력 도박', 'Power Gamble'); }, get prize() { return L(`공격력 +${fmtDmg(gPower())}`, `Power +${fmtDmg(gPower())}`); }, tag: () => 'POWER UP', apply() { S.dmg += gPower(); } },
+  double:  { p: 0.5, w: 2, get name() { return L('더블 찬스', 'Double or Nothing'); }, get prize() { return L('능력 2개를 고름', 'Pick 2 abilities'); }, tag: () => 'DOUBLE', apply() { S.pendingLevels += 2; } },
+  jackpot: { p: 0.2, w: 1.2, ok: () => jackpotCards().length >= 4, get name() { return L('잭팟', 'Jackpot'); }, get prize() { return L(`가진 능력 ${jackpotCards().length}개 모두 +1레벨`, `All ${jackpotCards().length} of your abilities +1 level`); }, tag: () => 'JACKPOT', apply() { for (const k of jackpotCards()) { S.lv[k]++; UPG[k].apply(); } } },
+};
+const GAMBLE_COL = '#ffd23f';
+const isGamble = k => k.startsWith('g:'), gambleOf = k => GAMBLES[k.slice(2)];
 // Base cards are always in the pool; unlockable ones once bought.
 const cardOpen = k => !UPG[k].need || !!(SAVE.cards && SAVE.cards[k]);
 
@@ -50,6 +64,7 @@ const ICONS = {
   frost: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>',
   twin: '<circle cx="7" cy="14" r="3.2"/><circle cx="17" cy="14" r="3.2"/><path d="M7 10.5L10 4M17 10.5L14 4M12 3v18" stroke-dasharray="2 2"/>',
   void: '<circle cx="12" cy="12" r="3"/><path d="M12 4a8 8 0 0 1 8 8M20 12a8 8 0 0 1-8 8M12 20a8 8 0 0 1-8-8M4 12a8 8 0 0 1 8-8" transform="rotate(25 12 12)"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.3" cy="8.3" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15.7" cy="15.7" r="1.5" fill="currentColor" stroke="none"/>',
   heal: '<path d="M12 20.5s-8-4.8-8-10.8a4.4 4.4 0 0 1 8-2.6 4.4 4.4 0 0 1 8 2.6c0 6-8 10.8-8 10.8z"/><path d="M12 9v6.5M8.8 12.2h6.4"/>',
 };
 
