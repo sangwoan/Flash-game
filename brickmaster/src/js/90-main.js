@@ -137,9 +137,19 @@ function previewFromHash() { const m = location.hash.match(/^#land-(\d+)$/); if 
 addEventListener('hashchange', previewFromHash);
 previewFromHash();
 let last = performance.now(), slowScore = 0, playT = 0;
+// Frame pacing (v3.20): on 120-165 Hz screens the browser calls frame() up to 165 times a second. The game
+// runs about 60 frames a second there (every other refresh at 120 Hz): half the work, and frames that come
+// evenly (a frame that misses its refresh is what shows as a stutter). 60 and 90 Hz run on every refresh.
+let lastCb = 0, refresh = 1 / 60;
 function frame(now) {
+  requestAnimationFrame(frame);
+  const gap = (now - lastCb) / 1000; lastCb = now;
+  if (gap > 0.003 && gap < 0.03) refresh = gap < refresh ? gap : refresh + (gap - refresh) * 0.02; // the shortest recent gap
+  const every = Math.max(1, Math.floor(1 / 60 / refresh + 0.25)); // refreshes per game frame: 2 at 120 and 144 Hz
+  if (every > 1 && (now - last) / 1000 < (every - 0.5) * refresh) return;
   // dt is capped at 50 ms (was 33): down to 20 fps the game keeps its real speed instead of slowing down
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  const w0 = perfOn ? performance.now() : 0;
   // auto graphics: time over 22 ms a frame piles up during play and leaks away over about 4 s; once half a
   // second has piled up the quality steps down a level, and the phone keeps that level next time
   if (SAVE.settings.gfx === 'auto' && gfxLevel < 2 && !document.hidden && raw < 0.25 && (S.phase === 'fire' || S.phase === 'aim')) {
@@ -147,10 +157,32 @@ function frame(now) {
     if (playT > 2) { slowScore = slowScore * Math.exp(-raw / 4) + Math.max(0, raw - 0.022); if (slowScore > 0.5) { SAVE.settings.gfxAuto = gfxLevel + 1; writeSave(); applyGfx(); slowScore = 0; playT = 0; } }
   } else playT = 0;
   update(dt); draw(now);
+  if (perfOn) { perfNote(raw * 1000, performance.now() - w0); drawPerf(); }
   const showPause = canPause(); // the pause button only shows while a run can be paused
   if (pauseBtn.hidden === showPause) pauseBtn.hidden = !showPause;
-  requestAnimationFrame(frame);
 }
+// Performance readout (v3.20, hidden): tap the version line in settings five times to turn it on or off.
+// Over the last 2 s: frames a second, frame time (average, 95th percentile, worst), how long our own code
+// took a frame (update and drawing calls; the GPU's part is not in it), the screen's refresh rate and the
+// graphics level. For checking lag on a real phone.
+let perfOn = !!SAVE.settings.perf, verTaps = [];
+const perfT = new Float32Array(120), perfW = new Float32Array(120); let perfI = 0, perfN = 0;
+function perfNote(ms, work) { perfT[perfI] = ms; perfW[perfI] = work; perfI = (perfI + 1) % 120; perfN = Math.min(120, perfN + 1); }
+function drawPerf() {
+  let sum = 0, wsum = 0, worst = 0; const a = Array.from(perfT.subarray(0, perfN)).sort((x, y) => x - y);
+  for (let i = 0; i < perfN; i++) { sum += perfT[i]; wsum += perfW[i]; worst = Math.max(worst, perfT[i]); }
+  const avg = sum / perfN, p95 = a[Math.min(perfN - 1, Math.floor(perfN * 0.95))];
+  const line = `${Math.round(1000 / avg)}fps  ${avg.toFixed(1)}ms  p95 ${p95.toFixed(1)}  max ${worst.toFixed(0)}  work ${(wsum / perfN).toFixed(1)}  ${Math.round(1 / refresh)}Hz  G${gfxLevel}`;
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.font = '600 9px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const w = ctx.measureText(line).width; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(4, VH - 18, w + 8, 14);
+  ctx.fillStyle = worst > 34 ? '#ff6b6b' : p95 > 20 ? '#ffd166' : '#7dff9a'; ctx.fillText(line, 8, VH - 16);
+}
+$('verLine').addEventListener('click', () => {
+  const t = performance.now(); verTaps = verTaps.filter(x => t - x < 2000); verTaps.push(t);
+  if (verTaps.length < 5) return;
+  verTaps = []; perfOn = SAVE.settings.perf = !perfOn; perfN = 0; writeSave(); sfx.pick();
+});
 requestAnimationFrame(frame);
 
 // Debug and balance-simulation hook (used by the headless balance bot).

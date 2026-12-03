@@ -1,5 +1,7 @@
 // Canvas drawing. Everything is drawn in logical units (420x780) and styled by the active theme TH.
 const glowCache = {};
+// a bolt's strokes, wide to thin: [white?, width, alpha] (연쇄 번개 and the plain beam)
+const BOLT_ZAP = [[0, 10, 0.18], [0, 3.4, 0.9], [1, 1.4, 1]], BOLT_LINE = [[0, 3, 1], [1, 1.2, 1]];
 const RAINBOW = ['#ff3b3b', '#ff8c1a', '#ffd400', '#7dff4d', '#3ee6ff', '#4d7cff', '#b44dff', '#ff4fa3'];
 // Any colour string -> #rrggbb (glow sprites append alpha digits to it).
 function hexOf(col) {
@@ -74,13 +76,18 @@ function brickPath(x, y, w, h, g = ctx) {
 // and size (colours come in 40 steps, see brickColor), and per size the white hit flash, the red/cyan
 // hit edge, the frost sheet and the bomb stripes. Least recently used looks are dropped past 120.
 const brickSprites = new Map(), BRICK_PAD = 4; // the pad leaves room for the glow round the edge
-let spriteRes = 0;
+// Looked up kind -> colour -> zone shape -> size, with no key strings built (this runs for every brick every
+// frame; v3.20), and each look stamped when used, so the least recently used one goes once there are 120.
+let spriteRes = 0, spriteN = 0, spriteClock = 0;
 function brickSprite(kind, col, w, h) {
   const res = Math.min(3, scale * dpr);
-  if (res !== spriteRes) { brickSprites.clear(); spriteRes = res; }
-  const key = kind + col + w + 'x' + h + (TH.zone ? TH.zone.shape : '');
-  let c = brickSprites.get(key);
-  if (c) { brickSprites.delete(key); brickSprites.set(key, c); return c; }
+  if (res !== spriteRes) { brickSprites.clear(); spriteRes = res; spriteN = 0; }
+  const shape = TH.zone ? TH.zone.shape : '', size = w * 4096 + h;
+  let m = brickSprites.get(kind); if (!m) brickSprites.set(kind, m = new Map());
+  let m2 = m.get(col); if (!m2) m.set(col, m2 = new Map());
+  let m3 = m2.get(shape); if (!m3) m2.set(shape, m3 = new Map());
+  let c = m3.get(size);
+  if (c) { c._t = ++spriteClock; return c; }
   c = document.createElement('canvas'); c.width = Math.ceil((w + BRICK_PAD * 2) * res); c.height = Math.ceil((h + BRICK_PAD * 2) * res);
   const g = c.getContext('2d'); g.setTransform(res, 0, 0, res, BRICK_PAD * res, BRICK_PAD * res);
   if (kind === 'body') neonBody(g, col, w, h);
@@ -94,8 +101,12 @@ function brickSprite(kind, col, w, h) {
     for (let i = -h; i < w + h; i += 12) { g.moveTo(i, h); g.lineTo(i + h, 0); }
     g.stroke();
   }
-  brickSprites.set(key, c);
-  if (brickSprites.size > 120) brickSprites.delete(brickSprites.keys().next().value);
+  c._t = ++spriteClock; m3.set(size, c);
+  if (++spriteN > 120) { // drop the least recently used look
+    let old = null, oldMap = null, oldKey = 0;
+    for (const a of brickSprites.values()) for (const b of a.values()) for (const d of b.values()) for (const [k, s] of d) if (!old || s._t < old._t) { old = s; oldMap = d; oldKey = k; }
+    if (oldMap) { oldMap.delete(oldKey); spriteN--; }
+  }
   return c;
 }
 // a brick look at the brick's origin, dx along x (the hit edge splits sideways)
@@ -275,14 +286,28 @@ function crown(x, y) {
   ctx.beginPath(); ctx.moveTo(x, y + 11); ctx.lineTo(x, y + 2); ctx.lineTo(x + 4, y + 6); ctx.lineTo(x + 7.5, y);
   ctx.lineTo(x + 11, y + 6); ctx.lineTo(x + 15, y + 2); ctx.lineTo(x + 15, y + 11); ctx.closePath(); ctx.fill();
 }
+// Bricks are drawn without a save()/restore() each (v3.20). Every save() makes a state object on the
+// browser's own garbage-collected heap (some 850 bytes); forty bricks a frame made most of what set off a
+// full collection every two seconds, a short hitch on a phone. brickBase() reads the field's transform and
+// the few settings a brick changes once, before the bricks; each brick builds its transform on that and
+// puts the settings back when it is done.
+let bA = 1, bB = 0, bC = 0, bD = 1, bE = 0, bF = 0, bJoin = 'miter', bAlign = 'start', bBase = 'alphabetic';
+function brickBase() {
+  const m = ctx.getTransform(); bA = m.a; bB = m.b; bC = m.c; bD = m.d; bE = m.e; bF = m.f;
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; bJoin = ctx.lineJoin; bAlign = ctx.textAlign; bBase = ctx.textBaseline;
+}
+function brickDone() {
+  ctx.setTransform(bA, bB, bC, bD, bE, bF); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.lineJoin = bJoin; ctx.textAlign = bAlign; ctx.textBaseline = bBase;
+}
 function drawBrick(br, now) {
   if (isItem(br)) { drawItem(br, now); return; }
   const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
-  ctx.save();
-  ctx.translate(x + w / 2, y + h / 2);
   const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : 1; // a shrunk slime is drawn smaller (squashing down when it shrinks)
-  ctx.scale((1 + f * 0.1) * sk, (1 - f * 0.06) * sk);
-  ctx.translate(-w / 2, -h / 2);
+  { // translate to the centre, squash (a hit), translate back: one matrix on top of the field's
+    const kx = (1 + f * 0.1) * sk, ky = (1 - f * 0.06) * sk, tx = x + w / 2 - kx * w / 2, ty = y + h / 2 - ky * h / 2;
+    ctx.setTransform(bA * kx, bB * kx, bC * ky, bD * ky, bA * tx + bC * ty + bE, bB * tx + bD * ty + bF);
+  }
   let col = brickColor(br);
   const big = br.type === 'boss' && isBigBoss(br);
   if (br.type === 'boss') {
@@ -338,7 +363,7 @@ function drawBrick(br, now) {
   }
   if (f > 0 && spr) { ctx.globalAlpha = f * 0.85; drawSprite(brickSprite('fill', '#ffffff', w, h), w, h); ctx.globalAlpha = 1; }
   else if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${f * 0.85})`; if (TH.brick === 'neonx') { brickPath(0, 0, w, h); ctx.fill(); } else if ({ jelly: 10, glass: 7, frost: 9, clay: 13, flat: 5 }[TH.brick]) { rr(0, 0, w, h, { jelly: 10, glass: 7, frost: 9, clay: 13, flat: 5 }[TH.brick]); ctx.fill(); } else ctx.fillRect(0, 0, w, h); }
-  ctx.restore();
+  brickDone();
 }
 
 // Cracks spread as a brick loses HP: one set below 70%, a second below 40%.
@@ -359,19 +384,19 @@ function crackSet(br, w, h) {
 function drawCracks(br, w, h) {
   const f = br.hp / br.maxHp;
   if (f > 0.7 || br.hp <= 0) return;
-  br.cracks = br.cracks || crackSet(br, w, h);
-  const n = f > 0.4 ? 2 : 4, dark = TH.brick === 'comic' ? '#111' : 'rgba(0,0,20,.5)';
+  const cr = br.cracks || (br.cracks = crackSet(br, w, h)), n = f > 0.4 ? 2 : 4, comic = TH.brick === 'comic';
   ctx.lineJoin = 'round'; // no clip: the lines start just inside the edge and run inward (crackSet)
-  for (const [col, lw, off] of [['rgba(255,255,255,.45)', 1, 0.8], [dark, TH.brick === 'comic' ? 2 : 1.4, 0]]) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-    for (let i = 0; i < n; i++) br.cracks[i].forEach(([px, py], j) => j ? ctx.lineTo(px + off, py + off) : ctx.moveTo(px + off, py + off));
+  for (let pass = 0; pass < 2; pass++) { // a light edge, then the dark crack (plain loops: no arrays made every frame, v3.20)
+    const off = pass ? 0 : 0.8;
+    ctx.strokeStyle = pass ? (comic ? '#111' : 'rgba(0,0,20,.5)') : 'rgba(255,255,255,.45)'; ctx.lineWidth = pass ? (comic ? 2 : 1.4) : 1; ctx.beginPath();
+    for (let i = 0; i < n; i++) { const L = cr[i]; for (let j = 0; j < L.length; j++) { const q = L[j]; if (j) ctx.lineTo(q[0] + off, q[1] + off); else ctx.moveTo(q[0] + off, q[1] + off); } }
     ctx.stroke();
   }
 }
 function drawShards() {
   if (TH.brick === 'neonx') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
-    for (const h of shards) {
+    for (let i = 0; i < shards.length; i++) { const h = shards[i];
       const a = Math.min(1, h.life / 0.45);
       ctx.strokeStyle = h.col; ctx.globalAlpha = a * 0.45; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(h.x - h.vx * 0.03, h.y - h.vy * 0.03); ctx.lineTo(h.x, h.y); ctx.stroke();
@@ -385,7 +410,7 @@ function drawShards() {
     return;
   }
   const edge = TH.brick === 'comic' ? '#111' : ['glass', 'neon', 'frost'].includes(TH.brick) ? 'rgba(255,255,255,.7)' : null;
-  for (const h of shards) {
+  for (let i = 0; i < shards.length; i++) { const h = shards[i];
     ctx.globalAlpha = Math.min(1, h.life / 0.4);
     ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot);
     ctx.beginPath(); ctx.moveTo(h.pts[0][0], h.pts[0][1]); ctx.lineTo(h.pts[1][0], h.pts[1][1]); ctx.lineTo(h.pts[2][0], h.pts[2][1]); ctx.closePath();
@@ -461,8 +486,7 @@ function drawAcid(br, w, h, now) {
   br.acidVis = cur + (target - cur) * (target > cur ? 0.12 : 0.03); // eats in quickly, recedes slowly
   const sev = br.acidVis; if (sev < 0.03) return;
   const t = now / 1000 + br.id * 0.13, sp = acidSpots(br), n = acidCount(sev), layer = acidLayer(br, sev, ripe);
-  ctx.save();
-  ctx.drawImage(layer, 0, 0, w, h);
+  ctx.drawImage(layer, 0, 0, w, h); // (no save/restore here: the settings are put back by hand, v3.20)
   if (br.acidFlash > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.acidFlash; ctx.drawImage(layer, 0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; br.acidFlash *= 0.9; } // it bursts: the burns flare
   ctx.lineWidth = 0.7; // fizz: bubbles swell on the blotches and pop
   for (let i = 0; i < n; i++) {
@@ -475,18 +499,18 @@ function drawAcid(br, w, h, now) {
       else { ctx.globalAlpha = (1 - ph) * 3.2; ctx.strokeStyle = '#a6ff3d'; ctx.beginPath(); ctx.arc(bx, by, 2.2 + (ph - 0.82) * 14, 0, Math.PI * 2); ctx.stroke(); }
     }
   }
-  ctx.restore();
-  if (ripe) { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 90 + br.id); ctx.strokeStyle = '#c8ff6a'; ctx.lineWidth = 2; brickPath(0, 0, w, h); ctx.stroke(); ctx.restore(); }
+  ctx.globalAlpha = 1;
+  if (ripe) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 90 + br.id); ctx.strokeStyle = '#c8ff6a'; ctx.lineWidth = 2; brickPath(0, 0, w, h); ctx.stroke(); ctx.globalAlpha = 1; }
   if (sev < 0.3) return;
   // a drop of acid swells under the brick, then falls
   const dp = 1.5 + (br.id % 5) * 0.21, ph = (t / dp) % 1, dx = 6 + (w - 12) * (((br.id * 7) % 10) / 10);
-  ctx.save(); ctx.fillStyle = '#a6ff3d';
+  ctx.fillStyle = '#a6ff3d';
   if (ph < 0.62) { const k = ph / 0.62, rr2 = 0.6 + 1.6 * k; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(dx, h + rr2 * 0.8, rr2, 0, Math.PI * 2); ctx.fill(); }
   else { const k = (ph - 0.62) / 0.38, dy = h + 2 + 70 * k * k, rr2 = 2.1; ctx.globalAlpha = 0.9 * (1 - k); ctx.beginPath(); ctx.arc(dx, dy, rr2, 0, Math.PI * 2); ctx.moveTo(dx - rr2 * 0.8, dy - rr2 * 0.5); ctx.lineTo(dx, dy - rr2 * 2.6); ctx.lineTo(dx + rr2 * 0.8, dy - rr2 * 0.5); ctx.fill(); }
   // and a wisp of vapour rises off the top
   const vq = (t / 1.9 + 0.5) % 1, vx = sp[0].x + Math.sin(t * 2 + br.id) * 3, vr = 5 + 10 * vq;
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - vq) * 0.32 * sev; ctx.drawImage(glow('#a6ff3d'), vx - vr, -4 - 20 * vq - vr, vr * 2, vr * 2);
-  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 // The ACID total over the field while the corroded bricks burst (counts up, pops on each one).
 function drawAcidLabel() {
@@ -507,57 +531,113 @@ function smokeSprite() {
   if (!smokeCv) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(120,112,130,1)'); gr.addColorStop(0.5, 'rgba(80,76,92,.55)'); gr.addColorStop(1, 'rgba(50,48,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); smokeCv = c; }
   return smokeCv;
 }
+// Particles (v3.20): drawn in batches. Each particle goes into a group by kind, colour and (for lines)
+// width, and within it by fade step (alpha in sixths); each group and step is one path and one fill or
+// stroke with the canvas state set once. A busy volley drew 100-400 particles one by one, each with
+// 9-13 canvas calls (half of all the calls in a frame). The few kinds with their own turn (confetti,
+// shards, chips, ice, coins) are still drawn one by one.
+const PA = 6, pGroups = new Map(), pLive = [];
+const P_SOLO = { confetti: 1, coin: 1, shard: 1, chip: 1, ice: 1 };
+// the order the batched kinds are drawn in: the plain ones first, then the ones that add light
+const P_ORDER = ['smoke', 'drop', 'bubble', 'rect', 'fume', 'dust', 'bit', 'spark', 'ember', 'glint'];
+function pGroupOf(p) {
+  const kind = P_ORDER.includes(p.kind) ? p.kind : 'rect';
+  const w = kind === 'spark' ? Math.max(0.5, Math.round(p.size * 1.2) / 2) : kind === 'ember' ? Math.max(1, Math.round(p.size * 2) / 2) : 0;
+  const key = kind + p.col + w; let g = pGroups.get(key);
+  if (!g) { if (pGroups.size > 800) pGroups.clear(); g = { kind, col: p.col, w, on: false, b: [], n: [] }; for (let i = 0; i <= PA; i++) { g.b.push([]); g.n.push(0); } pGroups.set(key, g); }
+  return g;
+}
+// The few particles that turn (confetti, shards, chips, ice) set one matrix on top of the field's instead of
+// save/translate/rotate/restore (v3.20: every save() is an object on the browser's garbage-collected heap).
+let pA = 1, pB = 0, pC = 0, pD = 1, pE = 0, pF = 0;
+function pTurn(x, y, rot, sx) {
+  const c = Math.cos(rot), s = Math.sin(rot), l0 = c * sx, l1 = s * sx;
+  ctx.setTransform(pA * l0 + pC * l1, pB * l0 + pD * l1, pC * c - pA * s, pD * c - pB * s, pA * x + pC * y + pE, pB * x + pD * y + pF);
+}
+function drawPartSolo(p) {
+  const a = Math.min(1, p.life / p.max * 1.6), s = p.size;
+  ctx.globalAlpha = a; ctx.fillStyle = p.col;
+  if (p.kind === 'confetti') {
+    pTurn(p.x, p.y, p.rot, Math.cos(p.rot * 2)); ctx.fillRect(-s / 2, -s / 4, s, s / 2);
+  } else if (p.kind === 'coin') {
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.6, s * Math.abs(Math.cos(p.rot))), s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke(); return;
+  } else if (p.kind === 'shard') {
+    pTurn(p.x, p.y, p.rot, 1);
+    ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
+    ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke();
+  } else if (p.kind === 'chip') { // a chip of brick knocked off by the iron ball
+    pTurn(p.x, p.y, p.rot, 1); ctx.fillRect(-s / 2, -s * 0.35, s, s * 0.7);
+  } else { // ice: a shard of ice from a frozen brick
+    pTurn(p.x, p.y, p.rot, 1); ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.55, s * 0.6); ctx.lineTo(-s * 0.5, s * 0.4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  ctx.setTransform(pA, pB, pC, pD, pE, pF);
+}
+// a circle as its own subpath of the current path (no line joining it to the one before)
+function pDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.283); }
+function drawPartGroup(g, add) {
+  const col = g.col, kind = g.kind;
+  ctx.globalCompositeOperation = kind === 'smoke' || kind === 'drop' || kind === 'bubble' || kind === 'rect' ? 'source-over' : add;
+  ctx.fillStyle = col; ctx.strokeStyle = col;
+  if (kind === 'spark' || kind === 'ember') { ctx.lineWidth = g.w; ctx.lineCap = kind === 'ember' ? 'round' : 'butt'; }
+  else if (kind === 'bubble') ctx.lineWidth = 1;
+  for (let q = 1; q <= PA; q++) {
+    const L = g.b[q], n = g.n[q]; if (!n) continue;
+    const a = q / PA; ctx.globalAlpha = a;
+    if (kind === 'spark' || kind === 'ember') { // a short streak along the flight
+      const k = kind === 'spark' ? 0.035 : 0.03; ctx.beginPath();
+      for (let i = 0; i < n; i++) { const p = L[i]; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * k, p.y - p.vy * k); }
+      ctx.stroke();
+      if (kind === 'ember' && !bgLite) { // and a glow round each ember
+        const gl = glow(col); ctx.globalAlpha = a * 0.45;
+        for (let i = 0; i < n; i++) { const p = L[i], r = p.size * 2.6; ctx.drawImage(gl, p.x - r, p.y - r, r * 2, r * 2); }
+      }
+    } else if (kind === 'bit') { // a digital bit: a crisp square
+      for (let i = 0; i < n; i++) { const p = L[i]; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size); }
+    } else if (kind === 'rect') {
+      for (let i = 0; i < n; i++) { const p = L[i], s = p.size; ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s); }
+    } else if (kind === 'dust') { // a soft dot with a faint halo
+      ctx.beginPath(); for (let i = 0; i < n; i++) { const p = L[i]; pDot(p.x, p.y, p.size * 0.6); } ctx.fill();
+      ctx.globalAlpha = a * 0.35; ctx.beginPath(); for (let i = 0; i < n; i++) { const p = L[i]; pDot(p.x, p.y, p.size * 1.6); } ctx.fill();
+    } else if (kind === 'glint') { // a four-point twinkle (ANNIHILATION's gold rain)
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p = L[i], r = p.size * 2.4 * (0.55 + 0.45 * Math.sin(p.rot * 2.2));
+        ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
+        ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r);
+      }
+      ctx.fill();
+    } else if (kind === 'drop' || kind === 'bubble') { // acid: a drop, or a hollow bubble, with a glint
+      ctx.beginPath(); for (let i = 0; i < n; i++) { const p = L[i]; pDot(p.x, p.y, p.size); }
+      if (kind === 'drop') ctx.fill(); else ctx.stroke();
+      ctx.fillStyle = '#f2ffe0'; ctx.globalAlpha = a * 0.8; ctx.beginPath();
+      for (let i = 0; i < n; i++) { const p = L[i], s = p.size; pDot(p.x - s * 0.35, p.y - s * 0.35, kind === 'drop' ? s * 0.35 : Math.max(0.5, s * 0.28)); }
+      ctx.fill(); ctx.fillStyle = col;
+    } else { // smoke and fume: a soft puff that swells as it rises
+      const smoke = kind === 'smoke', img = smoke ? smokeSprite() : glow(col);
+      ctx.globalAlpha = a * (smoke ? 0.38 : 0.3);
+      for (let i = 0; i < n; i++) { const p = L[i], r = p.size * (1 + (1 - p.life / p.max) * (smoke ? 1.6 : 2.2)); ctx.drawImage(img, p.x - r, p.y - r, r * 2, r * 2); }
+    }
+  }
+}
 function drawParticles() {
-  for (const p of parts) {
-    const a = Math.min(1, p.life / p.max * 1.6), s = p.size;
-    ctx.globalAlpha = a; ctx.fillStyle = p.col;
-    if (p.kind === 'confetti') {
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.rot * 2), 1); ctx.fillRect(-s / 2, -s / 4, s, s / 2); ctx.restore();
-    } else if (p.kind === 'coin') {
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.6, s * Math.abs(Math.cos(p.rot))), s, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
-    } else if (p.kind === 'spark') {
-      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.strokeStyle = p.col; ctx.lineWidth = s * 0.6;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'shard') {
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
-      ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
-    } else if (p.kind === 'glint') { // a four-point twinkle (ANNIHILATION's gold rain)
-      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-      const r = s * 2.4 * (0.55 + 0.45 * Math.sin(p.rot * 2.2));
-      ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.quadraticCurveTo(p.x, p.y, p.x + r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
-      ctx.quadraticCurveTo(p.x, p.y, p.x - r, p.y); ctx.quadraticCurveTo(p.x, p.y, p.x, p.y - r); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'ember') { // a glowing ember with a short trail (fire, meteors)
-      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.strokeStyle = p.col; ctx.lineWidth = s; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
-      if (!bgLite) { ctx.globalAlpha = a * 0.45; ctx.drawImage(glow(p.col), p.x - s * 2.6, p.y - s * 2.6, s * 5.2, s * 5.2); } ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'smoke') { // a soft dark puff that swells as it rises
-      const r = s * (1 + (1 - p.life / p.max) * 1.6); ctx.globalAlpha = a * 0.38; ctx.drawImage(smokeSprite(), p.x - r, p.y - r, r * 2, r * 2);
-    } else if (p.kind === 'drop') { // a drop of acid with a glint
-      ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, 6.283); ctx.fill(); ctx.fillStyle = '#f2ffe0'; ctx.globalAlpha = a * 0.8; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, s * 0.35, 0, 6.283); ctx.fill();
-    } else if (p.kind === 'chip') { // a chip of brick knocked off by the iron ball
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-s / 2, -s * 0.35, s, s * 0.7); ctx.restore();
-    } else if (p.kind === 'ice') { // a shard of ice from a frozen brick
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.55, s * 0.6); ctx.lineTo(-s * 0.5, s * 0.4); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();
-    } else if (p.kind === 'bit') { // a digital bit: a crisp square that blinks as it fades
-      if (p.life < 0.6 && Math.floor(p.life * 20) % 2) continue;
-      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s); ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'fume') { // acid vapour: a soft green puff that swells as it rises
-      const r = s * (1 + (1 - p.life / p.max) * 2.2); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.globalAlpha = a * 0.3;
-      ctx.drawImage(glow(p.col), p.x - r, p.y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'bubble') { // acid: a hollow bubble with a glint
-      ctx.strokeStyle = p.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#f2ffe0'; ctx.beginPath(); ctx.arc(p.x - s * 0.35, p.y - s * 0.35, Math.max(0.5, s * 0.28), 0, Math.PI * 2); ctx.fill();
-    } else if (p.kind === 'dust') {
-      ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-      ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.6, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.arc(p.x, p.y, s * 1.6, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-    } else ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+  { const m = ctx.getTransform(); pA = m.a; pB = m.b; pC = m.c; pD = m.d; pE = m.e; pF = m.f; }
+  let nLive = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (P_SOLO[p.kind]) { drawPartSolo(p); continue; }
+    if (p.kind === 'bit' && p.life < 0.6 && Math.floor(p.life * 20) % 2) continue; // bits blink as they fade
+    const q = Math.round(Math.min(1, p.life / p.max * 1.6) * PA); if (q <= 0) continue;
+    const g = p._g || (p._g = pGroupOf(p));
+    if (!g.on) { g.on = true; pLive[nLive++] = g; }
+    g.b[q][g.n[q]++] = p;
+  }
+  if (nLive) {
+    const add = TH.light ? 'source-over' : 'lighter';
+    for (let k = 0; k < P_ORDER.length; k++) { const kind = P_ORDER[k]; for (let i = 0; i < nLive; i++) if (pLive[i].kind === kind) drawPartGroup(pLive[i], add); }
+    for (let i = 0; i < nLive; i++) { const g = pLive[i]; g.on = false; for (let q = 0; q <= PA; q++) g.n[q] = 0; } // counts, not lengths: the arrays keep their room
+    ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
   }
   ctx.globalAlpha = 1;
 }
@@ -628,7 +708,7 @@ function screenBrackets(col, a, grow) {
 function drawMultiFx() {
   if (!mbFx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const f of mbFx) {
+  for (let q = 0; q < mbFx.length; q++) { const f = mbFx[q];
     const lv = f.lv, x = f.x, y = f.y, t = f.t, gold = lv >= 3;
     const c1 = gold ? TH.css.gold : f.c1, c2 = gold ? '#ffffff' : f.c2;
     // fade: the afterglow eases out over the last 60%; a tier superseded by a higher one in the same chain goes in 0.25 s
@@ -678,7 +758,7 @@ function drawMultiFx() {
     if (gold) wireGlobe(x, y, 62 + 10 * easeOut(Math.min(1, t / 0.5)), t + f.seed, c1, '#7ff6ff', A * (0.4 + 0.5 * imp));
   }
   // scanlines in a band round a DEVASTATION or ANNIHILATION for its first 2.5 s
-  for (const f of mbFx) {
+  for (let i = 0; i < mbFx.length; i++) { const f = mbFx[i];
     if (f.lv < 2 || f.cutAt != null || f.t > 2.5) continue;
     const a = clamp(1 - (f.t - 1.5), 0, 1) * Math.min(1, f.t / 0.1), off = (performance.now() / 40) % 4, y0 = Math.max(-FOY, f.y - 150), y1 = Math.min(VH - FOY, f.y + 150);
     ctx.save(); ctx.translate(0, off); ctx.globalAlpha = a * 0.08; ctx.fillStyle = scanPattern(); ctx.fillRect(0, y0 - off, W, y1 - y0); ctx.restore();
@@ -703,7 +783,7 @@ function frameSnapshot() {
 // (v3.19: the whole frame was copied first, a full-screen copy on every one of those frames).
 let bandCv = null;
 function glitchBands() {
-  let k = 0; for (const f of mbFx) if (f.lv >= 2 && f.t < 0.3) k = Math.max(k, 1 - f.t / 0.3);
+  let k = 0; for (let i = 0; i < mbFx.length; i++) { const f = mbFx[i]; if (f.lv >= 2 && f.t < 0.3) k = Math.max(k, 1 - f.t / 0.3); }
   if (k <= 0) return;
   const n = 3 + Math.floor(k * 3), w = cv.width, hMax = Math.ceil(28 * dpr * scale) + 1;
   if (!bandCv || bandCv.width !== w || bandCv.height < hMax) { bandCv = document.createElement('canvas'); bandCv.width = w; bandCv.height = hMax; }
@@ -942,7 +1022,7 @@ function drawBackdrop(now) {
   const zs = TH.zone ? TH.zone.style : 'grid';
   (ZONE_SHOWS[zs] || ZONE_SHOWS.grid)(now, E, P, A, B);
   // every break throws light onto the black behind it
-  for (const f of bgFlashes) { const k = f.life / f.max, r = 84 * (1.3 - 0.3 * k); ctx.globalAlpha = k * 0.22; ctx.drawImage(glow(f.col), f.x - r, f.y - r, r * 2, r * 2); }
+  for (let i = 0; i < bgFlashes.length; i++) { const f = bgFlashes[i]; const k = f.life / f.max, r = 84 * (1.3 - 0.3 * k); ctx.globalAlpha = k * 0.22; ctx.drawImage(glow(f.col), f.x - r, f.y - r, r * 2, r * 2); }
   ctx.restore();
 }
 // colour i of a light show: the zone's pair, or the rainbow during FEVER
@@ -986,7 +1066,7 @@ const ZONE_SHOWS = {
       for (let i = 0; i < 7; i++) {
         const y0 = H * 0.62 + i * (LY - H * 0.62) / 7;
         ctx.strokeStyle = showCol(i, now, A, B); ctx.lineWidth = 1.2; ctx.globalAlpha = (0.12 + 0.05 * i) * a + 0.2 * P; ctx.beginPath();
-        for (let x = 0; x <= W; x += 8) ctx.lineTo(x, y0 + Math.sin(x * 0.02 + now / (700 - 350 * E) + i * 0.8) * (3 + 7 * E + 6 * P));
+        for (let x = 0; x <= W + 6; x += 12) ctx.lineTo(x, y0 + Math.sin(x * 0.02 + now / (700 - 350 * E) + i * 0.8) * (3 + 7 * E + 6 * P)); // (v3.20: every 12 px, was 8)
         ctx.stroke();
       }
     }
@@ -1081,12 +1161,12 @@ const ZONE_SHOWS = {
 };
 function drawBreakLight() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const p of pillars) { // a short shaft of light rising from a broken brick
+  for (let i = 0; i < pillars.length; i++) { const p = pillars[i]; // a short shaft of light rising from a broken brick
     const k = p.life / p.max, w = p.w * 0.35 * (0.4 + 0.6 * k), top = Math.max(TOP, p.y - 150 * (1.2 - 0.4 * k));
     const gr = ctx.createLinearGradient(0, p.y, 0, top); gr.addColorStop(0, hexOf(p.col) + '99'); gr.addColorStop(1, hexOf(p.col) + '00');
     ctx.globalAlpha = k * 0.7; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, top, w, p.y - top);
   }
-  for (const b of blooms) { const k = b.life / b.max, r = b.r * 0.7 * (1.4 - 0.4 * k); ctx.globalAlpha = k * 0.4; ctx.drawImage(glow(b.col), b.x - r, b.y - r, r * 2, r * 2); ctx.globalAlpha = k * 0.2; ctx.drawImage(glow('#ffffff'), b.x - r * 0.3, b.y - r * 0.3, r * 0.6, r * 0.6); }
+  for (let i = 0; i < blooms.length; i++) { const b = blooms[i]; const k = b.life / b.max, r = b.r * 0.7 * (1.4 - 0.4 * k); ctx.globalAlpha = k * 0.4; ctx.drawImage(glow(b.col), b.x - r, b.y - r, r * 2, r * 2); ctx.globalAlpha = k * 0.2; ctx.drawImage(glow('#ffffff'), b.x - r * 0.3, b.y - r * 0.3, r * 0.6, r * 0.6); }
   ctx.restore();
 }
 
@@ -1104,7 +1184,7 @@ function drawBalls(now) {
   const r = ballR(), bc = ballColor(), gl = glow(TH.ball.glow), glT = glow(TH.ball.temp);
   const fever = S.fever, busy = S.movers.length > 36;
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-  for (const b of S.movers) {
+  for (let j = 0; j < S.movers.length; j++) { const b = S.movers[j];
     // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
     const kid = b.splitKid, ka = kid ? 0.5 * Math.min(1, b.age / 0.12) : 1, own = b.temp && !kid;
     const t = b.trail, step = bgLite || busy ? 4 : 2; // busy field or lighter graphics: half the trail glows (v3.19)
@@ -1118,20 +1198,20 @@ function drawBalls(now) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const outline = TH.brick === 'comic' || TH.light;
   ctx.fillStyle = bc; ctx.beginPath();
-  for (const b of S.movers) if (!b.temp && !b.iron) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
-  for (const h of homers) { ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+  for (let i = 0; i < homers.length; i++) { const h = homers[i]; ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
   ctx.fill(); if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
   ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
-  for (const b of S.movers) if (b.temp && !b.splitKid) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   ctx.fill(); if (outline) ctx.stroke();
-  for (const b of S.movers) if (b.splitKid) { // split-off balls: the ball's colour at half strength, with a faint rim
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid) { // split-off balls: the ball's colour at half strength, with a faint rim
     const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
     ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-  }
+  } }
   ctx.globalAlpha = 1;
   // iron balls: heavy steel spheres with a motion streak; after a hit they glow hot for a moment
-  for (const b of S.movers) if (b.iron) {
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.iron) {
     const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
     ctx.globalAlpha = 0.3; ctx.strokeStyle = '#c9d1e3'; ctx.lineWidth = b.r * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - ux * b.r * 2.4, b.y - uy * b.r * 2.4); ctx.stroke(); ctx.globalAlpha = 1;
     const g = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.4, 1, b.x, b.y, b.r);
@@ -1140,7 +1220,7 @@ function drawBalls(now) {
     ctx.strokeStyle = '#1e222d'; ctx.lineWidth = 1.5; ctx.stroke();
     if (b.heat > 0.03) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = b.heat; ctx.drawImage(glow('#ff8a3d'), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2); ctx.fillStyle = '#ffb36b'; ctx.globalAlpha = b.heat * 0.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; b.heat *= 0.9; }
     ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 2, -2.5, -1.0); ctx.stroke();
-  }
+  } }
 }
 
 function drawHud(now, ch) {
@@ -1184,8 +1264,8 @@ function drawHud(now, ch) {
     const n = STG.bosses;
     for (let i = 0; i < n; i++) {
       const x = 46 + i * 11, y = 69, s = i === n - 1 ? 3.6 : 2.6;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = i < S.bosses ? hd.accent : hd.xpBg; ctx.fillRect(-s, -s, s * 2, s * 2); ctx.restore();
+      const d = s * Math.SQRT2; // a diamond (a square turned 45°), as a path: no save/restore (v3.20)
+      ctx.fillStyle = i < S.bosses ? hd.accent : hd.xpBg; ctx.beginPath(); ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); ctx.fill();
     }
     const alive = S.bricks.find(b => b.type === 'boss' && !b.dead), next = nextBossRank();
     const left = S.nextBossTurn === null ? null : S.nextBossTurn - S.turn, nm = next === 'boss' ? 'BOSS' : next === 'main' ? 'MAIN' : 'STAGE';
@@ -1228,15 +1308,15 @@ function draw(now) {
   }
 
   ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, H - TOP); ctx.clip();
-  for (const br of S.bricks) if (!br.dead) drawBrick(br, now);
-  for (const br of S.bricks) if (!br.dead && br.type === 'boss' && isBigBoss(br)) drawBossDecor(br, now);
+  brickBase(); for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) drawBrick(br, now); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) drawBossDecor(br, now); }
   ctx.restore();
   // the crown sits on the main boss's top edge, even when that pokes above the field
-  for (const br of S.bricks) if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage');
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage'); }
 
   // laser beams
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-  for (const b of beams) {
+  for (let i = 0; i < beams.length; i++) { const b = beams[i];
     const k = b.life / b.max, hz = b.w > b.h;
     if (TH.wordStyle === 'refined') { // a fine beam: soft glow that narrows as it fades, a bright core
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1257,14 +1337,14 @@ function draw(now) {
   // break pops: a quick expanding outline where a brick died
   if (TH.brick === 'neonx') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const p of pops) {
+    for (let i = 0; i < pops.length; i++) { const p = pops[i];
       const k = 1 - p.life / p.max, e = 1 - Math.pow(1 - k, 3), g = e * 7;
       ctx.globalAlpha = (1 - k) * 0.3; ctx.fillStyle = p.col || '#ffffff'; brickPath(p.x, p.y, p.w, p.h); ctx.fill();
       ctx.globalAlpha = 1 - k; ctx.strokeStyle = p.col || '#ffffff'; ctx.lineWidth = 1.6 * (1 - k) + 0.4;
       brickPath(p.x - g, p.y - g, p.w + g * 2, p.h + g * 2); ctx.stroke();
     }
     ctx.restore();
-  } else for (const p of pops) {
+  } else for (let i = 0; i < pops.length; i++) { const p = pops[i];
     const k = 1 - p.life / p.max, e = 6 + k * 14;
     ctx.globalAlpha = 1 - k; ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 3 * (1 - k) + 1;
     ctx.strokeRect(p.x - e, p.y - e, p.w + e * 2, p.h + e * 2);
@@ -1294,7 +1374,7 @@ function draw(now) {
   drawParticles();
   drawSkillFx(); // the cards' own effects (55-skillfx.js)
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
-  for (const g of rings) {
+  for (let i = 0; i < rings.length; i++) { const g = rings[i];
     const t = 1 - g.life / g.max, e = 1 - Math.pow(1 - t, 3), r = g.r * (0.3 + 0.7 * e);
     ctx.globalAlpha = (1 - t) * 0.9; ctx.strokeStyle = g.col; ctx.lineWidth = 2 * (1 - t) + 0.5;
     ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.stroke();
@@ -1304,22 +1384,28 @@ function draw(now) {
   drawMultiFx();
   ctx.globalAlpha = 1;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const b of bolts) { // 연쇄 번개 (v3.17): a wide glow, a bright body, a white core and forks, flickering
+  for (let j = 0; j < bolts.length; j++) { const b = bolts[j]; // 연쇄 번개 (v3.17): a wide glow, a bright body, a white core and forks, flickering
     const a = b.life / b.max, fl = b.zap ? 0.6 + 0.4 * rnd() : 1, col = b.col || (b.zap ? '#a5e9ff' : TH.accent);
-    ctx.beginPath(); b.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    if (b.branches) for (const [x0, y0, x1, y1, x2, y2] of b.branches) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); }
-    for (const [c, lw, al] of b.zap ? [[col, 10, 0.18], [col, 3.4, 0.9], ['#ffffff', 1.4, 1]] : [[col, 3, 1], ['#ffffff', 1.2, 1]]) { ctx.globalAlpha = a * al * fl; ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.stroke(); }
+    ctx.beginPath(); const P = b.pts; for (let i = 0; i < P.length; i++) { const q = P[i]; if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+    if (b.branches) for (let i = 0; i < b.branches.length; i++) { const r = b.branches[i]; ctx.moveTo(r[0], r[1]); ctx.lineTo(r[2], r[3]); ctx.lineTo(r[4], r[5]); }
+    const L = b.zap ? BOLT_ZAP : BOLT_LINE;
+    for (let i = 0; i < L.length; i++) { const s = L[i]; ctx.globalAlpha = a * s[2] * fl; ctx.strokeStyle = s[0] ? '#ffffff' : col; ctx.lineWidth = s[1]; ctx.stroke(); }
   }
   ctx.restore();
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const refined = TH.wordStyle === 'refined';
-  for (const t of texts) {
-    const k = 1 - t.life / t.max, s = 1 + (refined ? 0.2 : 0.5) * Math.max(0, 1 - k * 7);
-    ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.35));
-    ctx.save(); ctx.translate(t.x, t.y); ctx.scale(s, s);
-    if (refined) softText(t.s, 0, 0, t.col, t.size * 0.85); else outlined(t.s, 0, 0, t.col, t.size);
-    ctx.restore();
+  if (texts.length) { // one matrix per number on top of the field's, not a save/restore each (v3.20); the
+    // settings the text helpers change are put back after the last one
+    const m = ctx.getTransform(), A = m.a, B = m.b, C = m.c, D = m.d, E = m.e, F = m.f;
+    const font = ctx.font, join = ctx.lineJoin, lw = ctx.lineWidth, ss = ctx.strokeStyle, fs = ctx.fillStyle;
+    for (let i = 0; i < texts.length; i++) { const t = texts[i];
+      const k = 1 - t.life / t.max, s = 1 + (refined ? 0.2 : 0.5) * Math.max(0, 1 - k * 7);
+      ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.35));
+      ctx.setTransform(A * s, B * s, C * s, D * s, A * t.x + C * t.y + E, B * t.x + D * t.y + F);
+      if (refined) softText(t.s, 0, 0, t.col, t.size * 0.85); else outlined(t.s, 0, 0, t.col, t.size);
+    }
+    ctx.setTransform(A, B, C, D, E, F); ctx.font = font; ctx.lineJoin = join; ctx.lineWidth = lw; ctx.strokeStyle = ss; ctx.fillStyle = fs;
   }
   ctx.globalAlpha = 1;
   if (S.phase === 'fire' && S.combo >= 5) {
@@ -1338,7 +1424,7 @@ function draw(now) {
     ctx.restore();
   }
   drawAcidLabel();
-  for (const bw of bigWords) drawBigWord(bw, now);
+  for (let i = 0; i < bigWords.length; i++) { const bw = bigWords[i]; drawBigWord(bw, now); }
   ctx.restore(); // end shake
 
   glitchBands();
@@ -1360,7 +1446,7 @@ function draw(now) {
     if (S.danger >= 0.5 && Math.floor(now / 350) % 2 === 0) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined('DANGER', W / 2, FB - 16, '#ff2846', 10); }
   }
   // coins flying to the HUD gold counter
-  for (const c of flyers) {
+  for (let i = 0; i < flyers.length; i++) { const c = flyers[i];
     const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); // into the HUD gold
     ctx.drawImage(glow(TH.css.gold), x - 9, y - 9, 18, 18);
     ctx.beginPath(); ctx.ellipse(x, y, 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8, 4.5, 0, 0, Math.PI * 2);

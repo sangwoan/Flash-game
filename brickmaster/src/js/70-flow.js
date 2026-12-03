@@ -21,7 +21,7 @@ function encore() {
 }
 function recall() {
   if (S.phase !== 'fire') return;
-  for (const b of S.movers) b.alive = false;
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; b.alive = false; }
   S.movers = [];
   if (S.nextLaunchX === null) S.nextLaunchX = S.launchX;
   S.toFire = 0;
@@ -37,7 +37,7 @@ function endTurn() {
   S.bricks = S.bricks.filter(b => !b.dead);
   shiftDown(true);
   let hurt = 0;
-  for (const br of S.bricks) {
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.r < ROWS || br.dead) continue;
     br.dead = true;
     if (isItem(br)) continue;
@@ -47,7 +47,7 @@ function endTurn() {
       const cx = br.X + br.Wd / 2;
       rings.push({ x: cx, y: FB - 10, r: 90, life: 0.35, max: 0.35, col: SHIELD_COL });
       burst(cx, FB - 10, SHIELD_COL, 24, 300);
-      for (const o of S.bricks) if (!o.dead && !isItem(o) && o.r >= ROWS - 2 && Math.abs(o.X + o.Wd / 2 - cx) < CW * 1.6) dealDamage(o, S.dmg * 3, false);
+      for (let i = 0; i < S.bricks.length; i++) { const o = S.bricks[i]; if (!o.dead && !isItem(o) && o.r >= ROWS - 2 && Math.abs(o.X + o.Wd / 2 - cx) < CW * 1.6) dealDamage(o, S.dmg * 3, false); }
       texts.push(mkText(cx, FB - 40, 'BLOCK', SHIELD_COL, 1, 12));
       shake(6); sfx.boom();
       continue;
@@ -66,13 +66,13 @@ function endTurn() {
   if (S.worldPending) switchWorld();
   // what the volley left (already one row lower): few bricks and none past the middle means a rush
   let left = 0, lowest = -1;
-  for (const br of S.bricks) if (!br.dead && !isItem(br)) { left++; lowest = Math.max(lowest, br.r); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) { left++; lowest = Math.max(lowest, br.r); } }
   spawnRow(S.turn, true);
   const extraRow = rush => {
-    for (const br of S.bricks) if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } // only items can be that low
+    for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) { br.r++; br.oy -= RH; setRect(br); if (br.r >= ROWS) br.dead = true; } } // only items can be that low
     S.bricks = S.bricks.filter(b => !b.dead);
     rebuildGrid(); S.rushSpawn = rush; spawnRow(S.turn, true); S.rushSpawn = false;
-    if (rush) for (const br of S.bricks) if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; }
+    if (rush) for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; } }
   };
   if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
     // BRICK RUSH: the field is nearly empty, so 4-5 rows drop at once (never pushing the lowest brick
@@ -85,7 +85,7 @@ function endTurn() {
   } else {
     // the field is being kept clear: a second row drops in at once, so there is always more to break
     let top = 0;
-    for (const br of S.bricks) if (!br.dead && !isItem(br)) top = Math.max(top, br.r);
+    for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) top = Math.max(top, br.r); }
     if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
       extraRow(false); S.doubles++; S.lastDouble = S.turn;
       pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
@@ -93,7 +93,7 @@ function endTurn() {
   }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
-  for (const br of S.bricks) if (!br.dead && !isItem(br)) low = Math.max(low, br.r);
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) low = Math.max(low, br.r); }
   S.deepest = Math.max(S.deepest, low);
   S.danger = clamp((low - (ROWS - 6)) / 5, 0, 1); S.beat = 0.2;
   if (S.hp <= 0) { S.hp = 0; S.phase = 'dying'; S.dieTimer = 0.9; sfx.over(); return; }
@@ -617,8 +617,8 @@ function updateWorld(dt) {
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
-    for (const b of S.movers) if (b.alive) moveBall(b, gdt);
-    S.movers = S.movers.filter(b => b.alive);
+    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.alive) moveBall(b, gdt); }
+    prune(S.movers, ballAlive);
     processBlasts(gdt);
     if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it
     if (S.toFire === 0 && S.movers.length === 0 && S.blasts.length === 0) {
@@ -636,46 +636,55 @@ function updateWorld(dt) {
     if (S.dieTimer <= 0) showResults(false);
   }
 }
-const newest = (a, n) => a.length > n ? a.slice(-n) : a;
+const mbLive = f => f.t < f.max && (f.cutAt == null || f.t - f.cutAt < 0.25), shardLive = h => h.life > 0 && h.y < H + 40, ballAlive = b => b.alive;
+// Particles move in a small function of their own (v3.20): it stays optimized, where inside the long
+// updateFx it kept dropping back to slow code (its rare branches) that boxed every number it touched.
+function stepParts(dt) {
+  const fa = 1 - dt * 2.5, fb = 1 - dt * 1.5;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.rot += p.vr * dt;
+    if (p.kind === 'confetti' || p.kind === 'spark') { p.vx *= fa; p.vy *= fb; }
+  }
+}
 function updateFx(dt) {
-  for (const p of parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.kind === 'confetti' || p.kind === 'spark') { p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 1.5; } }
-  parts = parts.filter(p => p.life > 0);
+  stepParts(dt);
+  { let j = 0; for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p.life > 0) parts[j++] = p; else if (partPool.length < 700) partPool.push(p); } parts.length = j; }
   // (v3.19: the oldest go first past a cap; a strong build in a long volley piled up a hundred and more)
-  for (const r of rings) r.life -= dt; rings = newest(rings.filter(r => r.life > 0), 40);
-  for (const b of bolts) b.life -= dt; bolts = newest(bolts.filter(b => b.life > 0), 48);
-  for (const b of beams) b.life -= dt; beams = newest(beams.filter(b => b.life > 0), 32);
-  for (const p of pops) p.life -= dt; pops = pops.filter(p => p.life > 0);
-  for (const p of pillars) p.life -= dt; pillars = pillars.filter(p => p.life > 0);
-  for (const b of blooms) b.life -= dt; blooms = blooms.filter(b => b.life > 0);
-  for (const f of skfx) f.t += dt; skfx = skfx.filter(f => f.t < f.max);
-  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < partCap() / 2) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (const b of S.movers) if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
-    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 }); }
+  for (let i = 0; i < rings.length; i++) { const r = rings[i]; r.life -= dt; } prune(rings, alive, 40);
+  for (let i = 0; i < bolts.length; i++) { const b = bolts[i]; b.life -= dt; } prune(bolts, alive, 48);
+  for (let i = 0; i < beams.length; i++) { const b = beams[i]; b.life -= dt; } prune(beams, alive, 32);
+  for (let i = 0; i < pops.length; i++) { const p = pops[i]; p.life -= dt; } prune(pops, alive);
+  for (let i = 0; i < pillars.length; i++) { const p = pillars[i]; p.life -= dt; } prune(pillars, alive);
+  for (let i = 0; i < blooms.length; i++) { const b = blooms[i]; b.life -= dt; } prune(blooms, alive);
+  for (let i = 0; i < skfx.length; i++) { const f = skfx[i]; f.t += dt; } prune(skfx, running);
+  if (S.lv && S.lv.fire > 0 && S.movers && !bgLite && parts.length < partCap() / 2) { const pr = 9 * dt * Math.min(1, 10 / Math.max(1, S.movers.length)); for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.splitKid && rnd() < pr) // 화염탄: the balls trail embers (about 90 a second at most, however many balls)
+    addPart({ x: b.x, y: b.y, vx: -b.vx * 0.06 + (rnd() - 0.5) * 26, vy: -b.vy * 0.06 - 18, life: 0.22 + rnd() * 0.2, max: 0.42, size: 1.3 + rnd() * 1.1, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: -40 }); } }
   if (S.acidLabel) { S.acidLabel.pop = Math.max(0, S.acidLabel.pop - dt * 6); if (!S.acidSeq && (S.acidLabel.life -= dt) <= 0) S.acidLabel = null; } // the ACID total holds while it counts
-  for (const f of bgFlashes) f.life -= dt; bgFlashes = bgFlashes.filter(f => f.life > 0);
-  for (const f of mbFx) f.t += dt; mbFx = mbFx.filter(f => f.t < f.max && (f.cutAt == null || f.t - f.cutAt < 0.25));
+  for (let i = 0; i < bgFlashes.length; i++) { const f = bgFlashes[i]; f.life -= dt; } prune(bgFlashes, alive);
+  for (let i = 0; i < mbFx.length; i++) { const f = mbFx[i]; f.t += dt; } prune(mbFx, mbLive);
   // stage lights follow the combo: rise fast, fade slowly once the volley is over
   const tgt = S.fever ? 1 : S.phase === 'fire' ? clamp(S.combo / 22, 0, 1) : 0;
   S.energy += (tgt - S.energy) * Math.min(1, dt * (tgt > S.energy ? 4 : 0.7));
   S.pulse = Math.max(0, (S.pulse || 0) - dt * 3.2);
-  for (const h of shards) {
+  for (let i = 0; i < shards.length; i++) { const h = shards[i];
     h.vy += 1100 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; h.life -= dt;
     if (h.y > LY + 8 && h.vy > 0 && h.bounced < 2) { h.y = LY + 8; h.vy *= -0.38; h.vx *= 0.7; h.vr *= 0.6; h.bounced++; }
     if (h.x < 0 || h.x > W) h.vx *= -0.6;
   }
-  shards = shards.filter(h => h.life > 0 && h.y < H + 40);
+  prune(shards, shardLive);
   const k = Math.min(1, dt * 16);
-  for (const br of S.bricks) if (br.kx || br.ky) { br.kx -= br.kx * k; br.ky -= br.ky * k; if (Math.abs(br.kx) + Math.abs(br.ky) < 0.05) br.kx = br.ky = 0; }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (br.kx || br.ky) { br.kx -= br.kx * k; br.ky -= br.ky * k; if (Math.abs(br.kx) + Math.abs(br.ky) < 0.05) br.kx = br.ky = 0; } }
   S.camZ *= Math.exp(-dt * 7); S.camR *= Math.exp(-dt * 7); S.chroma = Math.max(0, S.chroma - dt * 1.8);
   S.beatPulse = Math.max(0, (S.beatPulse || 0) - dt * 5);
-  for (const w of bigWords) w.life -= dt; bigWords = bigWords.filter(w => w.life > 0);
-  for (const c of flyers) { c.t += dt; if (c.t >= c.dur) { c.done = true; S.goldBump = 1; sfx.tick(); } }
-  flyers = flyers.filter(c => !c.done);
-  for (const p of parts) p.rot += p.vr * dt;
-  for (const t of texts) { t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } texts = newest(texts.filter(t => t.life > 0), 60);
+  for (let i = 0; i < bigWords.length; i++) { const w = bigWords[i]; w.life -= dt; } prune(bigWords, alive);
+  for (let i = 0; i < flyers.length; i++) { const c = flyers[i]; c.t += dt; if (c.t >= c.dur) { c.done = true; S.goldBump = 1; sfx.tick(); } }
+  prune(flyers, notDone);
+  for (let i = 0; i < texts.length; i++) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } prune(texts, alive, 60);
   const tx = S.nextLaunchX ?? S.launchX;
-  for (const h of homers) { const d = tx - h.x; h.x += Math.sign(d) * Math.min(Math.abs(d), 900 * dt); if (Math.abs(d) < 1) h.done = true; }
-  homers = homers.filter(h => !h.done);
-  for (const br of S.bricks) {
+  for (let i = 0; i < homers.length; i++) { const h = homers[i]; const d = tx - h.x; h.x += Math.sign(d) * Math.min(Math.abs(d), 900 * dt); if (Math.abs(d) < 1) h.done = true; }
+  prune(homers, notDone);
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.flash > 0) br.flash = Math.max(0, br.flash - dt * 9);
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }

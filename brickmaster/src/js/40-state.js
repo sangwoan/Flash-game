@@ -2,8 +2,18 @@
 let S, uid = 0;
 const grid = new Array(COLS * ROWS).fill(null);
 let parts = [], rings = [], bolts = [], texts = [], beams = [], homers = [], pops = [], bigWords = [], flyers = [], shards = [], mbFx = [];
+// Lists are pruned in place (v3.20): what is still alive moves to the front and the list is cut, and past
+// a cap of n the oldest go. A new array for every list every frame was garbage the phone had to stop and
+// clean up now and then (a visible hitch).
+function prune(a, ok, n = Infinity) {
+  let j = 0;
+  for (let i = 0; i < a.length; i++) { const o = a[i]; if (ok(o)) a[j++] = o; }
+  if (j > n) { a.copyWithin(0, j - n, j); j = n; }
+  a.length = j; return a;
+}
+const alive = o => o.life > 0, running = f => f.t < f.max, notDone = o => !o.done;
 // Callouts share one lane: a new one quickly fades out whatever is showing, so words never pile up.
-function pushWord(w) { for (const o of bigWords) o.life = Math.min(o.life, 0.1); bigWords.push(w); }
+function pushWord(w) { for (let i = 0; i < bigWords.length; i++) { const o = bigWords[i]; o.life = Math.min(o.life, 0.1); } bigWords.push(w); }
 let pillars = [], blooms = [], bgFlashes = [];
 
 // Items sit in a cell like a brick, but balls pass through them.
@@ -59,10 +69,10 @@ function clearCells(br) {
 }
 function rebuildGrid() {
   grid.fill(null);
-  for (const br of S.bricks) if (!br.dead && br.r < ROWS) for (let k = 0; k < br.span; k++) grid[br.r * COLS + br.c + k] = br;
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.r < ROWS) for (let k = 0; k < br.span; k++) grid[br.r * COLS + br.c + k] = br; }
 }
 function shiftDown(slide) {
-  for (const br of S.bricks) if (!br.dead) { br.r++; if (slide) br.oy = -RH; setRect(br); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) { br.r++; if (slide) br.oy = -RH; setRect(br); } }
 }
 
 function spawnRow(t, slide = true) {
@@ -99,6 +109,19 @@ function spawnRow(t, slide = true) {
 
 // ---------- fx helpers ----------
 function mkText(x, y, s, col, life = 0.9, size = 12) { return { x, y, s, col, life, max: life, size, vy: -40 }; }
+// Every particle has one shape (v3.20): the same fields in the same order, whatever made it. The code that
+// moves and draws particles then stays optimized; a dozen differently written ones kept knocking it back to
+// slow code that boxed every number it touched (garbage, and so pauses to clean it up).
+// Pooled (v3.20): a dead particle is reused for the next one. They live about a second, long enough to
+// be moved to the old heap, so fresh objects every burst led to a full garbage collection every two
+// seconds or so, a short hitch on a phone.
+const partPool = [];
+function mkPart(o) {
+  const p = partPool.length ? partPool.pop() : { x: 0.5, y: 0.5, vx: 0.5, vy: 0.5, life: 0.5, max: 0.5, size: 0.5, col: '', kind: '', rot: 0.5, vr: 0.5, g: 0.5, _g: null };
+  p.x = o.x; p.y = o.y; p.vx = o.vx; p.vy = o.vy; p.life = o.life; p.max = o.max; p.size = o.size; p.col = o.col; p.kind = o.kind;
+  p.rot = o.rot || 0; p.vr = o.vr || 0; p.g = o.g || 0; p._g = null;
+  return p;
+}
 // Particle look follows the theme: squares, confetti, sparks, coins or comic shards.
 function burst(x, y, col, n, spd = 220) {
   const kind = TH.particle;
@@ -110,7 +133,7 @@ function burst(x, y, col, n, spd = 220) {
     else if (kind === 'coin') { if (rnd() < 0.5) { p.kind = 'coin'; p.size = 3 + rnd() * 2; } else p.kind = 'square'; }
     else if (kind === 'spark') { p.g = 120; p.size = 2 + rnd() * 2; p.vx *= 1.4; p.vy *= 1.4; }
     else if (kind === 'shard') { p.size = 3 + rnd() * 5; p.g = 900; }
-    parts.push(p);
+    parts.push(mkPart(p));
   }
 }
 function shake(a) { S.shake = Math.min(14, S.shake + a * (RM ? 0.25 : 1)); }

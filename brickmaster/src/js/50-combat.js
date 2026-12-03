@@ -45,8 +45,8 @@ function shatter(br) {
     const n = isBigBoss(br) ? 46 : br.type === 'boss' ? 34 : 9, kx = br.kdx || 0, ky = br.kdy || -1, sp = br.type === 'boss' ? 420 : 260;
     for (let i = 0; i < n && parts.length < partCap(); i++) {
       const a = rnd() * Math.PI * 2, v = sp * (0.25 + rnd() * 0.75);
-      parts.push({ x: br.X + rnd() * w, y: br.Y + rnd() * h, vx: Math.cos(a) * v + kx * sp * 0.5, vy: Math.sin(a) * v + ky * sp * 0.5 - 40,
-        life: 0.28 + rnd() * 0.32, max: 0.6, size: 1.4 + rnd() * 1.4, col: i % 4 ? col : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 220 });
+      parts.push(mkPart({ x: br.X + rnd() * w, y: br.Y + rnd() * h, vx: Math.cos(a) * v + kx * sp * 0.5, vy: Math.sin(a) * v + ky * sp * 0.5 - 40,
+        life: 0.28 + rnd() * 0.32, max: 0.6, size: 1.4 + rnd() * 1.4, col: i % 4 ? col : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 220 }));
     }
     return;
   }
@@ -74,7 +74,7 @@ function shatter(br) {
 }
 // Neighbours of a broken brick get shoved away from it (they spring back).
 function shockwave(cx, cy, rad, force) {
-  for (const o of S.bricks) {
+  for (let i = 0; i < S.bricks.length; i++) { const o = S.bricks[i];
     if (o.dead || isItem(o)) continue;
     const dx = o.X + o.Wd / 2 - cx, dy = o.Y + o.Ht / 2 - cy, d = Math.hypot(dx, dy);
     if (d > 0 && d < rad) { const f = force * (1 - d / rad); o.kx = (o.kx || 0) + dx / d * f; o.ky = (o.ky || 0) + dy / d * f; }
@@ -116,19 +116,19 @@ function multiFx(lv, x, y, dur) {
   const [c1, c2] = TIER_COL()[lv];
   // a higher tier of the same chain takes over (it draws everything the lower one did); at most three
   // lights at once, two on lighter graphics (v3.19, was five)
-  for (const o of mbFx) if (o.chain === S.burstId && o.cutAt == null) o.cutAt = o.t;
+  for (let i = 0; i < mbFx.length; i++) { const o = mbFx[i]; if (o.chain === S.burstId && o.cutAt == null) o.cutAt = o.t; }
   const live = mbFx.filter(o => o.cutAt == null); if (live.length >= (bgLite ? 2 : 3)) live[0].cutAt = live[0].t;
   mbFx.push({ lv, x, y, t: 0, max: dur, seed: rnd() * 6.283, c1, c2, chain: S.burstId });
   const n = [14, 28, 44, 64][lv], spd = [260, 340, 420, 520][lv];
   for (let i = 0; i < n && parts.length < partCap(); i++) {
     const a = rnd() * 6.283, v = spd * (0.35 + rnd() * 0.8);
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.55 + rnd() * 0.5 + lv * 0.12, max: 1 + lv * 0.12, size: 2 + rnd() * 2, col: rnd() < 0.45 ? c1 : rnd() < 0.6 ? c2 : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 260 });
+    parts.push(mkPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.55 + rnd() * 0.5 + lv * 0.12, max: 1 + lv * 0.12, size: 2 + rnd() * 2, col: rnd() < 0.45 ? c1 : rnd() < 0.6 ? c2 : '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 260 }));
   }
   if (lv >= 2) for (let i = 0; i < 16 + lv * 8 && parts.length < partCap(); i++)
-    parts.push({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 });
+    parts.push(mkPart({ x: x + (rnd() - 0.5) * 240, y: y + (rnd() - 0.5) * 90, vx: (rnd() - 0.5) * 30, vy: -50 - rnd() * 90, life: 1 + rnd() * 0.9, max: 1.9, size: 2 + rnd() * 2, col: rnd() < 0.5 ? c1 : c2, kind: 'dust', rot: 0, vr: 0, g: -25 }));
   // digital bits: small squares that drift up and blink out (more each tier)
   for (let i = 0; i < 8 + lv * 10 && parts.length < partCap(); i++)
-    parts.push({ x: x + (rnd() - 0.5) * (120 + lv * 60), y: y + (rnd() - 0.5) * 60, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 70, life: 0.8 + rnd() * 1.2 + lv * 0.2, max: 2.2, size: rnd() < 0.3 ? 3 : 2, col: rnd() < 0.5 ? (lv >= 3 ? TH.css.gold : c1) : '#ffffff', kind: 'bit', rot: 0, vr: 0, g: -10 });
+    parts.push(mkPart({ x: x + (rnd() - 0.5) * (120 + lv * 60), y: y + (rnd() - 0.5) * 60, vx: (rnd() - 0.5) * 20, vy: -30 - rnd() * 70, life: 0.8 + rnd() * 1.2 + lv * 0.2, max: 2.2, size: rnd() < 0.3 ? 3 : 2, col: rnd() < 0.5 ? (lv >= 3 ? TH.css.gold : c1) : '#ffffff', kind: 'bit', rot: 0, vr: 0, g: -10 }));
 }
 function lineClear(br) {
   S.score += 200;
@@ -237,16 +237,17 @@ function shrinkSlime(br) {
 
 function processBlasts(dt) {
   if (!S.blasts.length) return;
-  for (const b of S.blasts) b.t -= dt;
-  const due = S.blasts.filter(b => b.t <= 0);
-  S.blasts = S.blasts.filter(b => b.t > 0);
-  for (const b of due) {
+  let due = null, j = 0; // (v3.20: in place; a new list only on the frames a blast goes off)
+  for (let i = 0; i < S.blasts.length; i++) { const b = S.blasts[i]; b.t -= dt; if (b.t <= 0) (due || (due = [])).push(b); else S.blasts[j++] = b; }
+  S.blasts.length = j;
+  if (!due) return;
+  for (let i = 0; i < due.length; i++) { const b = due[i];
     if (b.kind === 'void') { // the vortex implodes (vortexFx draws it); a ring traces the area hit
       rings.push({ x: b.x, y: b.y, r: b.rad * 0.8, life: 0.5, max: 0.5, col: UPG.void.col }); burst(b.x, b.y, UPG.void.col, 18, 340);
     } else fireBlastFx(b.x, b.y, b.rad, b.kind); // fire, bombs and meteors: a fireball (55-skillfx.js)
     if (b.kind === 'bomb' || b.kind === 'void') { shake(7); sfx.boom(); buzz(30); } // (v3.19: no hit-stop; chained bombs kept stalling the game)
     else if (b.kind === 'meteor') { shake(2.5); sfx.slam(1); } else { shake(1.2); sfx.fire(); }
-    for (const br of S.bricks) {
+    for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
       if (br.dead || isItem(br)) continue;
       const dx = Math.max(br.X - b.x, 0, b.x - (br.X + br.Wd)), dy = Math.max(br.Y - b.y, 0, b.y - (br.Y + br.Ht));
       if (dx * dx + dy * dy <= (b.rad * 0.55) ** 2) {
@@ -290,7 +291,7 @@ function meteors() {
 // 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest.
 function voidBlast() {
   let best = null, bestN = -1;
-  for (const b of S.bricks) {
+  for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
     if (b.dead || isItem(b)) continue;
     const n = S.bricks.filter(o => !o.dead && !isItem(o) && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
@@ -321,9 +322,9 @@ function acidStep(dt) {
     if (br.dead || !br.acid) continue;
     const d = acidDmg(br), cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
     for (let k = 0; k < 7 && parts.length < partCap(); k++)
-      parts.push({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 });
+      parts.push(mkPart({ x: br.X + 4 + rnd() * (br.Wd - 8), y: br.Y + br.Ht * (0.35 + rnd() * 0.55), vx: (rnd() - 0.5) * 36, vy: -45 - rnd() * 80, life: 0.45 + rnd() * 0.45, max: 0.9, size: 1.4 + rnd() * 2.6, col: UPG.acid.col, kind: 'bubble', rot: 0, vr: 0, g: -40 }));
     if (blooms.length < 40) blooms.push({ x: cx, y: cy, r: 46, col: UPG.acid.col, life: 0.25, max: 0.25 });
-    for (let k = 0; k < 3 && parts.length < partCap(); k++) parts.push({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 });
+    for (let k = 0; k < 3 && parts.length < partCap(); k++) parts.push(mkPart({ x: br.X + 6 + rnd() * (br.Wd - 12), y: br.Y + 4, vx: (rnd() - 0.5) * 16, vy: -30 - rnd() * 40, life: 0.7 + rnd() * 0.5, max: 1.2, size: 7 + rnd() * 5, col: UPG.acid.col, kind: 'fume', rot: 0, vr: 0, g: -20 }));
     acidPlumeFx(cx, br.Y + br.Ht * 0.4, br.Wd); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (rnd() - 0.5) * 2.8, v = 80 + rnd() * 120; addPart({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4 + rnd() * 0.3, max: 0.7, size: 1.4 + rnd() * 1.6, col: UPG.acid.col, kind: 'drop', g: 520 }); }
     br.acid = Math.floor(br.acid / 2); br.acidFlash = 0.9; // the burns flare, then the corrosion recedes a little
     q.total += d; S.acidLabel.total = q.total; S.acidLabel.n++; S.acidLabel.pop = 1; S.acidLabel.life = S.acidLabel.max;
@@ -338,10 +339,10 @@ function fireLaser(item) {
   item.flash = 1;
   if (item.type === 'lzh') {
     beams.push({ x: 0, y: item.Y + item.Ht / 2 - 5, w: W, h: 10, life: 0.18, max: 0.18 });
-    for (const br of S.bricks) if (!br.dead && !isItem(br) && br.r === item.r) dealDamage(br, S.dmg, false);
+    for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br) && br.r === item.r) dealDamage(br, S.dmg, false); }
   } else {
     beams.push({ x: item.X + item.Wd / 2 - 5, y: TOP, w: 10, h: FB - TOP, life: 0.18, max: 0.18 });
-    for (const br of S.bricks) if (!br.dead && !isItem(br) && br.c <= item.c && item.c < br.c + br.span) dealDamage(br, S.dmg, false);
+    for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br) && br.c <= item.c && item.c < br.c + br.span) dealDamage(br, S.dmg, false); }
   }
   sfx.laser();
 }
@@ -362,7 +363,7 @@ function hitBrick(br, b) {
   br.kdx = ux / ul; br.kdy = uy / ul;
   if (parts.length < partCap() - 80) for (let i = 0; i < 2; i++) {
     const a = Math.atan2(b.vy, b.vx) + (rnd() - 0.5) * 1.2, v = 260 + rnd() * 220;
-    parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 });
+    parts.push(mkPart({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18, max: 0.22, size: 2.4, col: '#ffffff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
   if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron; // 철구: every hit lands hard (and shakes the bricks round it, below)
   if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
@@ -396,7 +397,7 @@ function hitBrick(br, b) {
       let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
       if (Math.abs(vy) < sp * 0.14) { vy = Math.sign(vy || -1) * sp * 0.14; vx = Math.sign(vx || 1) * Math.sqrt(sp * sp - vy * vy); }
       const kid = mkBall(b.x, b.y, vx, vy, true); kid.splitKid = true; kid.age = 0; S.movers.push(kid);
-      if (parts.length < partCap()) parts.push({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 });
+      if (parts.length < partCap()) parts.push(mkPart({ x: b.x, y: b.y, vx: vx * 0.45, vy: vy * 0.45, life: 0.2, max: 0.22, size: 2.2, col, kind: 'spark', rot: 0, vr: 0, g: 0 }));
     }
   }
 }

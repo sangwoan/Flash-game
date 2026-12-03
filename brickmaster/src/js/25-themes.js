@@ -10,9 +10,13 @@ const lerpHex = (a, b, k) => {
   const ch = s => Math.round(((pa >> s) & 255) * (1 - k) + ((pb >> s) & 255) * k);
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 };
-const rampOf = stops => k => {
-  const x = clamp(k, 0, 0.9999) * (stops.length - 1), i = Math.floor(x);
-  return lerpHex(stops[i], stops[i + 1], x - i);
+const rampOf = stops => { // remembered per k (bricks ask for one of 40 steps every frame; v3.20)
+  const memo = new Map();
+  return k => {
+    let c = memo.get(k); if (c !== undefined) return c;
+    const x = clamp(k, 0, 0.9999) * (stops.length - 1), i = Math.floor(x);
+    c = lerpHex(stops[i], stops[i + 1], x - i); if (memo.size < 256) memo.set(k, c); return c;
+  };
 };
 
 // Static landscape layers are cached (2x resolution); only a few are kept at once.

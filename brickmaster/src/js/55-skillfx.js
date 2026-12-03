@@ -9,10 +9,10 @@ function addFx(o) {
   const cap = FX_CAP[o.k]; if (cap && fxCount(o.k) >= (bgLite ? Math.ceil(cap / 2) : cap)) return o;
   if (skfx.length < (FX_KEEP[o.k] ? 90 : 70)) skfx.push(Object.assign({ t: 0 }, o)); return o;
 }
-const fxCount = k => { let n = 0; for (const f of skfx) if (f.k === k) n++; return n; };
+const fxCount = k => { let n = 0; for (let i = 0; i < skfx.length; i++) { const f = skfx[i]; if (f.k === k) n++; } return n; };
 // the particle budget (v3.19: 480, 260 on lighter graphics; it was 700)
 function partCap() { return bgLite ? 260 : 480; }
-function addPart(p) { if (parts.length < partCap()) parts.push(Object.assign({ rot: 0, vr: 0 }, p)); }
+function addPart(p) { if (parts.length < partCap()) parts.push(mkPart(p)); }
 const FIRE_PAL = { fire: ['#fff3c4', '#ffd166', '#ff8a3d', '#ff3d2e'], bomb: ['#fff0e0', '#ffb36b', '#ff5a3d', '#c0213a'], meteor: ['#fff6d6', '#ffcf5a', '#ff9a3d', '#ff5a2a'] };
 
 // 화염탄, bombs, meteors: a fireball. A white-hot flash, a fireball that swells and cools through
@@ -93,8 +93,11 @@ function acidTongueSprite() {
 
 function drawSkillFx() {
   if (!skfx.length) return;
-  ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round';
-  for (const f of skfx) {
+  ctx.save(); const gco = TH.light ? 'source-over' : 'lighter'; ctx.globalCompositeOperation = gco; ctx.lineCap = 'round';
+  // turned or skewed sprites set one matrix on top of this one, not a save/restore each (v3.20: every save()
+  // is an object on the browser's garbage-collected heap)
+  const M = ctx.getTransform(), mA = M.a, mB = M.b, mC = M.c, mD = M.d, mE = M.e, mF = M.f;
+  for (let m = 0; m < skfx.length; m++) { const f = skfx[m];
     const k = f.t / f.max, x = f.x, y = f.y;
     if (f.k === 'fire') {
       const [c0, c1, c2, c3] = f.pal, r = f.r;
@@ -103,7 +106,9 @@ function drawSkillFx() {
       if (k < 0.5 && !bgLite) { const rr = r * 0.32 * (1 - k); ctx.globalAlpha = (1 - k * 2) * 0.9; ctx.drawImage(glow(c0), x - rr, y - rr, rr * 2, rr * 2); } // the white-hot heart
       if (k < 0.6) { // flame tongues (a sprite, turned a little as they lick out)
         const q = k / 0.6, L = r * (0.5 + 0.55 * easeOut(q)), sp = flameSprite(f.pal);
-        ctx.save(); ctx.translate(x, y); ctx.rotate(f.seed + Math.sin(f.t * 9) * 0.12); ctx.globalAlpha = (1 - q) * 0.8; ctx.drawImage(sp, -L, -L, L * 2, L * 2); ctx.restore();
+        const ro = f.seed + Math.sin(f.t * 9) * 0.12, co = Math.cos(ro), si = Math.sin(ro);
+        ctx.setTransform(mA * co + mC * si, mB * co + mD * si, mC * co - mA * si, mD * co - mB * si, mA * x + mC * y + mE, mB * x + mD * y + mF);
+        ctx.globalAlpha = (1 - q) * 0.8; ctx.drawImage(sp, -L, -L, L * 2, L * 2); ctx.setTransform(mA, mB, mC, mD, mE, mF);
       }
       const rs = r * (0.4 + 1.0 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = c1; ctx.lineWidth = 2 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(x, y, rs, 0, 6.283); ctx.stroke();
     } else if (f.k === 'impact') {
@@ -111,7 +116,7 @@ function drawSkillFx() {
       if (k < 0.4) { const q = k / 0.4; ctx.globalAlpha = (1 - q) * 0.9; ctx.strokeStyle = '#fff2d8'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = f.seed + i * 0.5236 + (i % 2) * 0.2, r0 = 12 + 34 * easeOut(q), r1 = r0 + (i % 2 ? 9 : 16) * (1 - q); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } ctx.stroke(); } // speed lines
       const r1 = 8 + 56 * easeOut(Math.min(1, k * 1.5)); ctx.globalAlpha = Math.max(0, 1 - k * 1.5) * 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - k) + 0.8; ctx.beginPath(); ctx.arc(x, y, r1, 0, 6.283); ctx.stroke();
       ctx.strokeStyle = '#ffc46b'; ctx.lineWidth = 1.4; ctx.globalAlpha *= 0.8; ctx.beginPath(); ctx.arc(x, y, r1 * 0.72, 0, 6.283); ctx.stroke();
-      if (!bgLite) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.restore(); } // dust
+      if (!bgLite) { ctx.globalCompositeOperation = 'source-over'; const rd = 10 + 40 * easeOut(k); ctx.globalAlpha = (1 - k) * 0.35; ctx.strokeStyle = '#8a90a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(x, y, rd, 0, 6.283); ctx.stroke(); ctx.globalCompositeOperation = gco; } // dust
       if (k < 0.55) { ctx.globalAlpha = (1 - k / 0.55) * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = f.a + Math.PI + (i - 2) * 0.55 + Math.sin(f.seed + i) * 0.2, l = 10 + 9 * ((i * 7) % 3); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l * 0.55 + Math.sin(f.seed * i) * 2, y + Math.sin(a) * l * 0.55); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } ctx.stroke(); } // cracks
     } else if (f.k === 'plume') {
       const w = f.w, n = f.lite ? 4 : 8;
@@ -127,7 +132,8 @@ function drawSkillFx() {
         for (let i = 0; i < 3; i++) {
           const bx = x + (i - 1) * w * 0.25, h = (24 + 16 * ((i + 1) % 2)) * easeOut(Math.min(1, q * 2)) * (1 - q * 0.4), hw = w * 0.1, sway = Math.sin(f.t * 16 + i * 2 + f.seed) * 4;
           if (h < 1) continue;
-          ctx.save(); ctx.transform(1, 0, -sway * 1.6 / h, 1, bx, y); ctx.drawImage(sp, -hw, -h, hw * 2, h); ctx.restore(); // skewed so the tip sways
+          const kx = -sway * 1.6 / h; ctx.setTransform(mA, mB, mA * kx + mC, mB * kx + mD, mA * bx + mC * y + mE, mB * bx + mD * y + mF); ctx.drawImage(sp, -hw, -h, hw * 2, h); // skewed so the tip sways
+          ctx.setTransform(mA, mB, mC, mD, mE, mF);
         }
       }
       const rs = w * (0.3 + 0.5 * easeOut(k)); ctx.globalAlpha = (1 - k) * 0.7; ctx.strokeStyle = '#9dff5a'; ctx.lineWidth = 2 * (1 - k) + 0.4; ctx.beginPath(); ctx.ellipse(x, y + 2, rs, rs * 0.4, 0, 0, 6.283); ctx.stroke(); // spatter ring
@@ -153,7 +159,7 @@ function drawSkillFx() {
       if (rnd() < 0.9) addPart({ x: mx, y: my, vx: -ux * 60 + (rnd() - 0.5) * 50, vy: -uy * 60 + (rnd() - 0.5) * 50, life: 0.3 + rnd() * 0.3, max: 0.6, size: 1.5 + rnd() * 1.5, col: rnd() < 0.5 ? '#ffb13b' : '#ff6a3d', kind: 'ember', g: 120 });
     } else if (f.k === 'vortex') {
       const open = clamp(f.t / f.delay, 0, 1), post = clamp((f.t - f.delay) / 0.45, 0, 1), R = f.r * (0.35 + 0.65 * easeOut(open)) * (1 - easeOut(post) * 0.9), spin = f.seed + f.t * 9;
-      ctx.save(); ctx.globalCompositeOperation = 'source-over'; const gc = ctx.createRadialGradient(x, y, 0, x, y, R * 0.55); gc.addColorStop(0, 'rgba(2,0,8,.95)'); gc.addColorStop(0.7, 'rgba(20,6,40,.75)'); gc.addColorStop(1, 'rgba(20,6,40,0)'); ctx.globalAlpha = 1 - post; ctx.fillStyle = gc; ctx.beginPath(); ctx.arc(x, y, R * 0.55, 0, 6.283); ctx.fill(); ctx.restore();
+      ctx.globalCompositeOperation = 'source-over'; const gc = ctx.createRadialGradient(x, y, 0, x, y, R * 0.55); gc.addColorStop(0, 'rgba(2,0,8,.95)'); gc.addColorStop(0.7, 'rgba(20,6,40,.75)'); gc.addColorStop(1, 'rgba(20,6,40,0)'); ctx.globalAlpha = 1 - post; ctx.fillStyle = gc; ctx.beginPath(); ctx.arc(x, y, R * 0.55, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = gco;
       ctx.globalAlpha = (1 - post) * 0.55; ctx.drawImage(glow('#7c4dff'), x - R * 1.2, y - R * 1.2, R * 2.4, R * 2.4); // a violet halo
       ctx.globalAlpha = (1 - post) * 0.9;
       for (let arm = 0; arm < 4; arm++) { // spiral arms: a soft wide stroke under a bright one
