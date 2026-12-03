@@ -221,7 +221,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.11: was x(1.5+n), r 1.1+0.2n
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -274,32 +274,36 @@ function zap(from) {
     for (let i = 1; i < pts.length - 1; i++) if (rnd() < 0.45) { const [x0, y0] = pts[i], a = Math.atan2(ty - py, tx - px) + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 10 + rnd() * 18; branches.push([x0, y0, x0 + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y0 + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]); }
     bolts.push({ pts, branches, zap: true, life: 0.22, max: 0.22 });
     zapHitFx(tx, ty);
-    dealDamage(b, S.dmg * 2 * S.mf.chain, false); // v3.11: x2 (was x1.5)
+    dealDamage(b, S.dmg * 1.6 * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
 }
 
-// 운석: each shot, n+2 random bricks get hit from above for 4x attack.
+// 운석: each shot, the n+2 lowest bricks get hit from above for 10x attack (v3.22; was n+2 random bricks, 4x).
 function meteors() {
   const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall');
-  for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
-    const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });
+  // v3.22: the lowest bricks first, the ones closest to the red line (ties at random); they used to fall on random bricks
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  pool.sort((a, b) => b.r - a.r);
+  for (let i = 0; i < S.lv.meteor + 2 && i < pool.length; i++) {
+    const br = pool[i], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
+    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * 10 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
     meteorFx(x - 90 + rnd() * 40, TOP - 30, x, y, 0.26 + i * 0.1); // long enough to see it fall
   }
 }
-// 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest.
+// 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest among the lowest 4 rows.
 function voidBlast() {
-  let best = null, bestN = -1;
+  let best = null, bestN = -1, low = -1;
+  for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i]; if (!b.dead && !isItem(b) && b.type !== 'wall') low = Math.max(low, b.r); }
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
-    if (b.dead || isItem(b) || b.type === 'wall') continue;
+    if (b.dead || isItem(b) || b.type === 'wall' || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
     const n = S.bricks.filter(o => !o.dead && !isItem(o) && o.type !== 'wall' && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (7 + 5 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
@@ -427,7 +431,7 @@ function hitBrick(br, b) {
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
   if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
-    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) { if (!(br.frostUntil >= S.turn)) freezeFx(br.X + br.Wd / 2, br.Y + br.Ht / 2); br.frostUntil = S.turn + 1; } // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);

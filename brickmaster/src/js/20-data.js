@@ -1,5 +1,10 @@
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
+// v3.22 balance (see DESIGN.md): power steps, and cards that grow with the volley so they keep up late
+const POWER_STEP = 0.4; // 공격력 per card, in units of the run's base damage (was 0.6)
+const multiN = () => Math.round((6 + 0.1 * S.balls) * S.mf.multi); // 공 추가: 6 and 10% of the balls (was a flat 6)
+const twinN = n => n * (5 + Math.round(0.1 * S.balls)); // 거울 공: per level 5 and 10% of the balls (was 4)
+const FIRE_K = n => 2.5 + 1.5 * n, FIRE_HP = n => 0.04 + 0.03 * n; // 화염탄 blast: x power, plus this share of the broken brick's starting HP (v3.22)
 const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // 철구 (v3.17): no longer pierces. The iron ball bounces like the others but every hit lands hard: x ironMul on
 // the brick it hits, and IRON_SPLASH of that shakes the bricks round it (the 4 sides; from level 2 the corners too).
@@ -7,31 +12,31 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // about the old card: a bouncing ball reaches far fewer bricks than one that ploughs through, so each hit is big.
 const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_SPLASH = 0.5;
 const UPG = {
-  multi:  { tag: 'BALL+6', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${Math.round(6 * S.mf.multi)}개`, `+${Math.round(6 * S.mf.multi)} balls per shot`), apply() { S.balls += Math.round(6 * S.mf.multi); } },
-  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * 0.6 * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
-  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${15 * n}% 확률로 4배 피해`, `${15 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
-  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${2.5 + 1.5 * n}, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd hit on a boss, sets off a fire blast (×${2.5 + 1.5 * n} power, wider each level)`), apply() {} },
+  multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
+  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
+  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${17 * n}% 확률로 4배 피해`, `${17 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.17 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${FIRE_K(n)} + 부서진 벽돌 원래 체력의 ${Math.round(FIRE_HP(n) * 100)}%, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd boss hit, sets off a blast: ×${FIRE_K(n)} power + ${Math.round(FIRE_HP(n) * 100)}% of the brick's starting HP, wider each level`), apply() {} },
   chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
-  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${10 * n}% 확률로 벽돌을 뚫고 지나감`, `${10 * n}% chance to pass through a brick`), apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
+  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${6 * n}% 확률로 벽돌을 뚫고 지나감`, `${6 * n}% chance to pass through a brick`), apply() { S.pierce = 0.06 * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
   rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, `Each hit gives that ball +${30 * n}% damage and more speed`), apply() {} },
   iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron: ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
-  bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${20 + 15 * n}% of the time (up to ${n}× each)`), apply() {} },
+  bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
   acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
-  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, `Each shot drops meteors on ${n + 2} random bricks (×4 power)`), apply() {} },
+  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×10 피해`, `Each shot drops meteors on the ${n + 2} lowest bricks (×10 power)`), apply() {} },
   frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, `Hit bricks freeze: +${35 * n}% damage taken this turn and next`), apply() {} },
-  twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${4 * n} mirrored balls fly with yours (they don't return)`), apply() {} },
-  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where bricks are thickest: ×${3 + 2 * n} power around it`), apply() {} },
+  twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${twinN(n)}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${twinN(n)} mirrored balls fly with yours (they don't return)`), apply() {} },
+  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 아래쪽에서 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${7 + 5 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where the lowest bricks are thickest: ×${7 + 5 * n} power around it`), apply() {} },
 };
 // Gamble cards (v3.21): now and then (BAL.gambleChance of level-up screens) one of the cards is a gamble.
 // It pays far more than a card or nothing at all, and on average about as much as a card: 공 도박 is 40% of
-// 15 balls, the 6 of 공 추가; 화력 도박 30% of 2 power steps, the 0.6 of 공격력. They have no levels, and
+// 15 balls + 25% of the balls, about the 6 + 10% of 공 추가; 화력 도박 30% of 1.33 units, the 0.4 of 공격력 (v3.22). They have no levels, and
 // mastery of the matching card (공 추가, 공격력) makes them pay more, as it does the card.
-const gBalls = () => Math.round(15 * S.mf.multi), gPower = () => S.unit * 2 * S.mf.power;
+const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * 1.33 * S.mf.power;
 const jackpotCards = () => Object.keys(UPG).filter(k => S.lv[k] > 0 && S.lv[k] < UPG[k].max);
 const GAMBLES = {
   balls:   { p: 0.4, w: 3, get name() { return L('공 도박', 'Ball Gamble'); }, get prize() { return L(`공 +${gBalls()}개`, `+${gBalls()} balls`); }, tag: () => `+${gBalls()} BALLS`, apply() { S.balls += gBalls(); } },

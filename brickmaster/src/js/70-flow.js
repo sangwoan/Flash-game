@@ -686,10 +686,20 @@ function heartbeat(dt) {
   S.beat -= dt;
   if (S.beat <= 0) { S.beat = 1.0 - 0.45 * S.danger; S.beatPulse = 1; sfx.beat(); if (S.danger >= 0.75) buzz(15); }
 }
+// v3.22: every ball still in play is on its way down below the lowest brick (or no brick is left), so
+// nothing but the bounce pad can send it back up: the wait for the last balls skips two speed steps.
+function allFalling() {
+  let low = -Infinity;
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br) && br.Y + br.Ht > low) low = br.Y + br.Ht; }
+  if (low === -Infinity) return true;
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.alive && (b.vy <= 0 || b.y - b.r < low + 2)) return false; }
+  return true;
+}
 function updateWorld(dt) {
   if (S.phase === 'fire') {
     S.turnTime += dt;
-    S.timeScale = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
+    const base = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
+    S.timeScale = S.toFire === 0 && S.movers.length && allFalling() ? base + 2 : base; // x1 -> x3 ... x4 -> x6 (a pad bounce drops it back)
     if (S.turnTime > 1.5 && recallEl.hidden) recallEl.hidden = false;
     if (S.turnTime > 45 && S.movers.length) recall(); // safety: no turn runs forever (e.g. endless bounce loops)
     const gdt = dt * S.timeScale;
@@ -701,8 +711,8 @@ function updateWorld(dt) {
         const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
         if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
         S.movers.push(b);
-        // 거울 공: the first 4n balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < 4 * S.lv.twin) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
+        // 거울 공: the first twinN() balls of a volley each bring a mirrored twin (it doesn't come back)
+        if (S.lv.twin && S.balls - S.toFire < twinN(S.lv.twin)) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }

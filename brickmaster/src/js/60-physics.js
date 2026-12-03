@@ -73,8 +73,8 @@ function moveBall(b, dt) {
     if (b.y < TOP + b.r) { b.y = TOP + b.r; b.vy = Math.abs(b.vy); sfx.wall(); }
     collide(b, 1, py);
     if (b.ghost.size) for (const g of b.ghost) if (g.dead || !overlaps(b, g)) b.ghost.delete(g);
-    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < (0.2 + 0.15 * S.lv.bounce) * S.mf.bounce) {
-      // bounce pad: 35/50/65% to send the ball back up, at most once a level per ball
+    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < (0.1 + 0.1 * S.lv.bounce) * S.mf.bounce) {
+      // bounce pad: 20/30/40% (v3.22; was 35/50/65%) to send the ball back up, at most once a level per ball
       b.fb++; b.y = LY - 0.5; b.vy = -Math.abs(b.vy);
       rings.push({ x: b.x, y: LY, r: 26, life: 0.22, max: 0.22, col: UPG.bounce.col }); sfx.wall();
     } else if (b.vy > 0 && b.y >= LY) {

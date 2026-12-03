@@ -553,7 +553,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.21'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.22'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -645,6 +645,9 @@ const BAL = {
   levelHp: g => g <= BAL.hpLateFrom ? BAL.hpCurve(g) : BAL.hpCurve(BAL.hpLateFrom) * Math.pow(BAL.hpLate, g - BAL.hpLateFrom),
   hpCurve: g => BAL.classicHp * Math.pow(BAL.hpGrowth, g) * Math.pow(BAL.hpRamp, g * g / 100) * Math.min(1, 0.35 + 0.13 * g),
   hpRamp: 1.031, hpLateFrom: 90, hpLate: 1.1225,
+  // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
+  // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
+  hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -662,7 +665,9 @@ const chapterOf = t => Math.ceil(t / BAL.chapterLen);
 const randIn = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
 
 // DOM
-const cv = $('cv'), ctx = cv.getContext('2d');
+// opaque (v3.22): draw() covers every pixel each frame, so the compositor can skip blending the game's
+// full-screen layer with the page behind it
+const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
 const stage = $('stage'), wrap = $('wrap');
 const titleEl = $('title'), lvlEl = $('lvl'), cardsEl = $('cards'), overEl = $('over'), shopEl = $('shop');
 const recallEl = $('recall'), pauseBtn = $('pauseBtn');
@@ -762,6 +767,11 @@ function buzz(ms) {
 // ---- 20-data.js ----
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
+// v3.22 balance (see DESIGN.md): power steps, and cards that grow with the volley so they keep up late
+const POWER_STEP = 0.4; // 공격력 per card, in units of the run's base damage (was 0.6)
+const multiN = () => Math.round((6 + 0.1 * S.balls) * S.mf.multi); // 공 추가: 6 and 10% of the balls (was a flat 6)
+const twinN = n => n * (5 + Math.round(0.1 * S.balls)); // 거울 공: per level 5 and 10% of the balls (was 4)
+const FIRE_K = n => 2.5 + 1.5 * n, FIRE_HP = n => 0.04 + 0.03 * n; // 화염탄 blast: x power, plus this share of the broken brick's starting HP (v3.22)
 const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // 철구 (v3.17): no longer pierces. The iron ball bounces like the others but every hit lands hard: x ironMul on
 // the brick it hits, and IRON_SPLASH of that shakes the bricks round it (the 4 sides; from level 2 the corners too).
@@ -769,31 +779,31 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // about the old card: a bouncing ball reaches far fewer bricks than one that ploughs through, so each hit is big.
 const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_SPLASH = 0.5;
 const UPG = {
-  multi:  { tag: 'BALL+6', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${Math.round(6 * S.mf.multi)}개`, `+${Math.round(6 * S.mf.multi)} balls per shot`), apply() { S.balls += Math.round(6 * S.mf.multi); } },
-  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * 0.6 * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * 0.6 * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * 0.6 * S.mf.power; } },
-  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${15 * n}% 확률로 4배 피해`, `${15 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.15 * S.lv.crit * S.mf.crit; } },
-  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${2.5 + 1.5 * n}, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd hit on a boss, sets off a fire blast (×${2.5 + 1.5 * n} power, wider each level)`), apply() {} },
+  multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
+  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
+  crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${17 * n}% 확률로 4배 피해`, `${17 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.17 * S.lv.crit * S.mf.crit; } },
+  fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${FIRE_K(n)} + 부서진 벽돌 원래 체력의 ${Math.round(FIRE_HP(n) * 100)}%, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd boss hit, sets off a blast: ×${FIRE_K(n)} power + ${Math.round(FIRE_HP(n) * 100)}% of the brick's starting HP, wider each level`), apply() {} },
   chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
-  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${10 * n}% 확률로 벽돌을 뚫고 지나감`, `${10 * n}% chance to pass through a brick`), apply() { S.pierce = 0.1 * S.lv.pierce * S.mf.pierce; } },
+  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${6 * n}% 확률로 벽돌을 뚫고 지나감`, `${6 * n}% chance to pass through a brick`), apply() { S.pierce = 0.06 * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
   rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, `Each hit gives that ball +${30 * n}% damage and more speed`), apply() {} },
   iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron: ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
-  bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${20 + 15 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${20 + 15 * n}% of the time (up to ${n}× each)`), apply() {} },
+  bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
   acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
-  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 무작위 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×4 피해`, `Each shot drops meteors on ${n + 2} random bricks (×4 power)`), apply() {} },
+  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×10 피해`, `Each shot drops meteors on the ${n + 2} lowest bricks (×10 power)`), apply() {} },
   frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, `Hit bricks freeze: +${35 * n}% damage taken this turn and next`), apply() {} },
-  twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${4 * n}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${4 * n} mirrored balls fly with yours (they don't return)`), apply() {} },
-  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${3 + 2 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where bricks are thickest: ×${3 + 2 * n} power around it`), apply() {} },
+  twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${twinN(n)}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${twinN(n)} mirrored balls fly with yours (they don't return)`), apply() {} },
+  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 아래쪽에서 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${7 + 5 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where the lowest bricks are thickest: ×${7 + 5 * n} power around it`), apply() {} },
 };
 // Gamble cards (v3.21): now and then (BAL.gambleChance of level-up screens) one of the cards is a gamble.
 // It pays far more than a card or nothing at all, and on average about as much as a card: 공 도박 is 40% of
-// 15 balls, the 6 of 공 추가; 화력 도박 30% of 2 power steps, the 0.6 of 공격력. They have no levels, and
+// 15 balls + 25% of the balls, about the 6 + 10% of 공 추가; 화력 도박 30% of 1.33 units, the 0.4 of 공격력 (v3.22). They have no levels, and
 // mastery of the matching card (공 추가, 공격력) makes them pay more, as it does the card.
-const gBalls = () => Math.round(15 * S.mf.multi), gPower = () => S.unit * 2 * S.mf.power;
+const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * 1.33 * S.mf.power;
 const jackpotCards = () => Object.keys(UPG).filter(k => S.lv[k] > 0 && S.lv[k] < UPG[k].max);
 const GAMBLES = {
   balls:   { p: 0.4, w: 3, get name() { return L('공 도박', 'Ball Gamble'); }, get prize() { return L(`공 +${gBalls()}개`, `+${gBalls()} balls`); }, tag: () => `+${gBalls()} BALLS`, apply() { S.balls += gBalls(); } },
@@ -1737,7 +1747,7 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
   if (backCv.width !== cw || backCv.height !== ch) { backCv.width = cw; backCv.height = ch; backKey = ''; }
   const hero = heroOf(R, Z), moving = hero === 'sun' || hero === 'aurora' || hero === 'rays' || (hero === 'moon' && Z.key === 'blue');
   if (key !== backKey || now < backAt) {
-    backJob = null; const J = { now, E, cw, ch }, b = backCv.getContext('2d');
+    backJob = null; const J = { now, E, cw, ch }, b = backCtx(backCv);
     for (let i = 0; i < BACK_STEPS; i++) backStep(b, i, J, R, pal, Z, key);
     backAt = now; backKey = key; backE = E;
   } else {
@@ -1747,12 +1757,19 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
     if (backJob) {
       if (!backNext) backNext = document.createElement('canvas');
       if (backNext.width !== cw || backNext.height !== ch) { backNext.width = cw; backNext.height = ch; }
-      const J = backJob; backStep(backNext.getContext('2d'), J.i++, J, R, pal, Z, key);
+      const J = backJob; backStep(backCtx(backNext), J.i++, J, R, pal, Z, key);
       if (J.i === BACK_STEPS) { const t = backCv; backCv = backNext; backNext = t; backAt = J.now; backE = J.E; backJob = null; }
     }
   }
-  g.drawImage(backCv, 0, 0, W, H);
+  // at full resolution it is the screen's own pixels: one unscaled, opaque copy (v3.22; a scaled copy is
+  // filtered pixel by pixel, which was the biggest single part of a frame on software-drawn screens)
+  const m = g.getTransform();
+  if (res === scale * dpr && m.b === 0 && m.c === 0 && Math.abs(m.a - res) < 1e-5 && Math.abs(m.d - res) < 1e-5) {
+    g.save(); g.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f)); g.drawImage(backCv, 0, 0); g.restore();
+  } else g.drawImage(backCv, 0, 0, W, H);
 }
+// the sky covers it all, so the composed canvases are opaque (cheaper to draw and to copy)
+function backCtx(c) { return c._g || (c._g = c.getContext('2d', { alpha: false })); }
 // Solid silhouettes (cached) so ridges, trees and water hide what is behind them; each ridge's
 // top catches a little of its colour, far ridges lighter than near ones.
 function sceneShapes(g, R, pal) {
@@ -2285,7 +2302,7 @@ function levelInfo(g) {
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick,
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
@@ -2747,7 +2764,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.11: was x(1.5+n), r 1.1+0.2n
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -2800,32 +2817,36 @@ function zap(from) {
     for (let i = 1; i < pts.length - 1; i++) if (rnd() < 0.45) { const [x0, y0] = pts[i], a = Math.atan2(ty - py, tx - px) + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 10 + rnd() * 18; branches.push([x0, y0, x0 + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y0 + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]); }
     bolts.push({ pts, branches, zap: true, life: 0.22, max: 0.22 });
     zapHitFx(tx, ty);
-    dealDamage(b, S.dmg * 2 * S.mf.chain, false); // v3.11: x2 (was x1.5)
+    dealDamage(b, S.dmg * 1.6 * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
 }
 
-// 운석: each shot, n+2 random bricks get hit from above for 4x attack.
+// 운석: each shot, the n+2 lowest bricks get hit from above for 10x attack (v3.22; was n+2 random bricks, 4x).
 function meteors() {
   const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall');
-  for (let i = 0; i < S.lv.meteor + 2 && pool.length; i++) {
-    const br = pool.splice(Math.floor(rnd() * pool.length), 1)[0], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 0.9, dmg: S.dmg * 4 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });
+  // v3.22: the lowest bricks first, the ones closest to the red line (ties at random); they used to fall on random bricks
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  pool.sort((a, b) => b.r - a.r);
+  for (let i = 0; i < S.lv.meteor + 2 && i < pool.length; i++) {
+    const br = pool[i], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
+    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * 10 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
     meteorFx(x - 90 + rnd() * 40, TOP - 30, x, y, 0.26 + i * 0.1); // long enough to see it fall
   }
 }
-// 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest.
+// 블랙홀: at the end of a volley, a black hole opens where the bricks are thickest among the lowest 4 rows.
 function voidBlast() {
-  let best = null, bestN = -1;
+  let best = null, bestN = -1, low = -1;
+  for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i]; if (!b.dead && !isItem(b) && b.type !== 'wall') low = Math.max(low, b.r); }
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
-    if (b.dead || isItem(b) || b.type === 'wall') continue;
+    if (b.dead || isItem(b) || b.type === 'wall' || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
     const n = S.bricks.filter(o => !o.dead && !isItem(o) && o.type !== 'wall' && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (3 + 2 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (7 + 5 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
@@ -2953,7 +2974,7 @@ function hitBrick(br, b) {
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
   if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
-    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * (2.5 + 1.5 * S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) { if (!(br.frostUntil >= S.turn)) freezeFx(br.X + br.Wd / 2, br.Y + br.Ht / 2); br.frostUntil = S.turn + 1; } // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
@@ -3243,8 +3264,8 @@ function moveBall(b, dt) {
     if (b.y < TOP + b.r) { b.y = TOP + b.r; b.vy = Math.abs(b.vy); sfx.wall(); }
     collide(b, 1, py);
     if (b.ghost.size) for (const g of b.ghost) if (g.dead || !overlaps(b, g)) b.ghost.delete(g);
-    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < (0.2 + 0.15 * S.lv.bounce) * S.mf.bounce) {
-      // bounce pad: 35/50/65% to send the ball back up, at most once a level per ball
+    if (b.vy > 0 && b.y >= LY && b.fb < S.lv.bounce && rnd() < (0.1 + 0.1 * S.lv.bounce) * S.mf.bounce) {
+      // bounce pad: 20/30/40% (v3.22; was 35/50/65%) to send the ball back up, at most once a level per ball
       b.fb++; b.y = LY - 0.5; b.vy = -Math.abs(b.vy);
       rings.push({ x: b.x, y: LY, r: 26, life: 0.22, max: 0.22, col: UPG.bounce.col }); sfx.wall();
     } else if (b.vy > 0 && b.y >= LY) {
@@ -3978,10 +3999,20 @@ function heartbeat(dt) {
   S.beat -= dt;
   if (S.beat <= 0) { S.beat = 1.0 - 0.45 * S.danger; S.beatPulse = 1; sfx.beat(); if (S.danger >= 0.75) buzz(15); }
 }
+// v3.22: every ball still in play is on its way down below the lowest brick (or no brick is left), so
+// nothing but the bounce pad can send it back up: the wait for the last balls skips two speed steps.
+function allFalling() {
+  let low = -Infinity;
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br) && br.Y + br.Ht > low) low = br.Y + br.Ht; }
+  if (low === -Infinity) return true;
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.alive && (b.vy <= 0 || b.y - b.r < low + 2)) return false; }
+  return true;
+}
 function updateWorld(dt) {
   if (S.phase === 'fire') {
     S.turnTime += dt;
-    S.timeScale = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
+    const base = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
+    S.timeScale = S.toFire === 0 && S.movers.length && allFalling() ? base + 2 : base; // x1 -> x3 ... x4 -> x6 (a pad bounce drops it back)
     if (S.turnTime > 1.5 && recallEl.hidden) recallEl.hidden = false;
     if (S.turnTime > 45 && S.movers.length) recall(); // safety: no turn runs forever (e.g. endless bounce loops)
     const gdt = dt * S.timeScale;
@@ -3993,8 +4024,8 @@ function updateWorld(dt) {
         const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
         if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
         S.movers.push(b);
-        // 거울 공: the first 4n balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < 4 * S.lv.twin) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
+        // 거울 공: the first twinN() balls of a volley each bring a mirrored twin (it doesn't come back)
+        if (S.lv.twin && S.balls - S.toFire < twinN(S.lv.twin)) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
         S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
@@ -4935,9 +4966,9 @@ function smokeSprite() {
 // 9-13 canvas calls (half of all the calls in a frame). The few kinds with their own turn (confetti,
 // shards, chips, ice, coins) are still drawn one by one.
 const PA = 6, pGroups = new Map(), pLive = [];
-const P_SOLO = { confetti: 1, coin: 1, shard: 1, chip: 1, ice: 1 };
+const P_SOLO = { confetti: 1, shard: 1, chip: 1, ice: 1 };
 // the order the batched kinds are drawn in: the plain ones first, then the ones that add light
-const P_ORDER = ['smoke', 'drop', 'bubble', 'rect', 'fume', 'dust', 'bit', 'spark', 'ember', 'glint'];
+const P_ORDER = ['coin', 'smoke', 'drop', 'bubble', 'rect', 'fume', 'dust', 'bit', 'spark', 'ember', 'glint']; // (coins batched since v3.22)
 function pGroupOf(p) {
   const kind = P_ORDER.includes(p.kind) ? p.kind : 'rect';
   const w = kind === 'spark' ? Math.max(0.5, Math.round(p.size * 1.2) / 2) : kind === 'ember' ? Math.max(1, Math.round(p.size * 2) / 2) : 0;
@@ -4957,9 +4988,6 @@ function drawPartSolo(p) {
   ctx.globalAlpha = a; ctx.fillStyle = p.col;
   if (p.kind === 'confetti') {
     pTurn(p.x, p.y, p.rot, Math.cos(p.rot * 2)); ctx.fillRect(-s / 2, -s / 4, s, s / 2);
-  } else if (p.kind === 'coin') {
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.6, s * Math.abs(Math.cos(p.rot))), s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke(); return;
   } else if (p.kind === 'shard') {
     pTurn(p.x, p.y, p.rot, 1);
     ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
@@ -4976,7 +5004,7 @@ function drawPartSolo(p) {
 function pDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.283); }
 function drawPartGroup(g, add) {
   const col = g.col, kind = g.kind;
-  ctx.globalCompositeOperation = kind === 'smoke' || kind === 'drop' || kind === 'bubble' || kind === 'rect' ? 'source-over' : add;
+  ctx.globalCompositeOperation = kind === 'smoke' || kind === 'drop' || kind === 'bubble' || kind === 'rect' || kind === 'coin' ? 'source-over' : add;
   ctx.fillStyle = col; ctx.strokeStyle = col;
   if (kind === 'spark' || kind === 'ember') { ctx.lineWidth = g.w; ctx.lineCap = kind === 'ember' ? 'round' : 'butt'; }
   else if (kind === 'bubble') ctx.lineWidth = 1;
@@ -4991,6 +5019,9 @@ function drawPartGroup(g, add) {
         const gl = glow(col); ctx.globalAlpha = a * 0.45;
         for (let i = 0; i < n; i++) { const p = L[i], r = p.size * 2.6; ctx.drawImage(gl, p.x - r, p.y - r, r * 2, r * 2); }
       }
+    } else if (kind === 'coin') { // a spinning gold coin
+      ctx.beginPath(); for (let i = 0; i < n; i++) { const p = L[i], rx = Math.max(0.6, p.size * Math.abs(Math.cos(p.rot))); ctx.moveTo(p.x + rx, p.y); ctx.ellipse(p.x, p.y, rx, p.size, 0, 0, 6.283); }
+      ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
     } else if (kind === 'bit') { // a digital bit: a crisp square
       for (let i = 0; i < n; i++) { const p = L[i]; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size); }
     } else if (kind === 'rect') {
@@ -5103,6 +5134,7 @@ function screenBrackets(col, a, grow) {
   for (let y = top + 60; y < bot - 50; y += 38) { ctx.moveTo(lft, y); ctx.lineTo(lft + 6, y); ctx.moveTo(rgt, y); ctx.lineTo(rgt - 6, y); }
   ctx.stroke();
 }
+const bitY = new Float32Array(96), bitQ = new Int8Array(96); // the data streams' bits, one fx at a time
 function drawMultiFx() {
   if (!mbFx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -5138,17 +5170,22 @@ function drawMultiFx() {
         for (let i = 0; i < n; i++) { const an = rot + i / n * Math.PI * 2, L = (380 + ((i * 53) % 7) * 30) * easeOut(kl), P = G[(i % 3 ? 0 : 2) + (i % 2)]; P.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); P.lineTo(x + Math.cos(an) * (r0 + L), y + Math.sin(an) * (r0 + L)); }
         ctx.lineWidth = 1; G.forEach((P, j) => { ctx.globalAlpha = la * (j % 2 ? 0.7 : 1); ctx.strokeStyle = j < 2 ? c1 : '#ffffff'; ctx.stroke(P); });
       }
-      // data streams: columns of bits rising from the break
+      // data streams: columns of bits rising from the break, filled together by colour and one of six alpha
+      // steps (v3.22: 96 fills a frame for each DEVASTATION or ANNIHILATION on screen)
       if (t < 2.4) {
-        const kd = t / 2.4;
-        for (let c = 0; c < 16; c++) {
-          const cx = x + (c - 7.5) * 15, sp = 120 + ((c * 37) % 5) * 30;
-          for (let k = 0; k < 6; k++) {
-            const yy = y - ((t * sp + k * 26 + c * 13) % 220), fade = 1 - Math.abs(yy - y) / 220;
-            ctx.globalAlpha = fade * (1 - kd) * 0.8 * cut; ctx.fillStyle = (c + k) % 4 ? c1 : '#ffffff';
-            ctx.fillRect(cx, yy, (c + k) % 3 ? 2 : 3, (c + k) % 3 ? 4 : 2);
-          }
+        const base = (1 - t / 2.4) * 0.8 * cut;
+        for (let c = 0, i = 0; c < 16; c++) {
+          const sp = 120 + ((c * 37) % 5) * 30;
+          for (let k = 0; k < 6; k++, i++) { const yy = y - ((t * sp + k * 26 + c * 13) % 220); bitY[i] = yy; bitQ[i] = Math.round((1 - Math.abs(yy - y) / 220) * base * PA); }
         }
+        for (let white = 0; white < 2; white++) { ctx.fillStyle = white ? '#ffffff' : c1;
+          for (let q = 1; q <= PA; q++) { let any = false;
+            for (let c = 0, i = 0; c < 16; c++) for (let k = 0; k < 6; k++, i++) {
+              if (bitQ[i] !== q || ((c + k) % 4 === 0) !== (white === 1)) continue;
+              if (!any) { ctx.beginPath(); any = true; } const sq = (c + k) % 3; ctx.rect(x + (c - 7.5) * 15, bitY[i], sq ? 2 : 3, sq ? 4 : 2);
+            }
+            if (any) { ctx.globalAlpha = q / PA; ctx.fill(); }
+          } }
       }
       // screen corners in HUD brackets (they spring out, then stay faintly for the afterglow)
       screenBrackets(gold ? TH.css.gold : c2, A * (0.45 + 0.55 * imp), 0.6 + 0.4 * easeOut(Math.min(1, t / 0.3)));
@@ -5432,6 +5469,7 @@ function beamWedge(ox, oy, an, len, spread, col, alpha) {
   ctx.lineTo(ox + Math.cos(an - spread) * len, oy + Math.sin(an - spread) * len); ctx.lineTo(ox + Math.cos(an + spread) * len, oy + Math.sin(an + spread) * len); ctx.fill();
 }
 // Each zone's light show, layered in as energy E (0..1) rises; P is the break pulse.
+const STREAK_A = 6, STREAK_MAX = 96, streakBuf = new Float32Array(STREAK_MAX * 5); let streakN = 0; // warp's batched streaks
 const ZONE_SHOWS = {
   // NEON DAWN: floor grid rushing in, spotlight beams from below, sparkles, equalizer
   grid(now, E, P, A, B) {
@@ -5470,10 +5508,13 @@ const ZONE_SHOWS = {
     }
     const nb = E > 0.28 ? Math.min(bgLite ? 0 : 3, Math.round(2 + (E - 0.28) * 5)) : 0;
     for (let i = 0; i < nb; i++) beamWedge((i + 0.5) / nb * W + Math.sin(now / 1500 + i) * 30, -10, Math.PI / 2 + Math.sin(now / 2100 + i * 1.3) * 0.18, H * 1.05, 0.09, showCol(i, now, A, B), Math.min(1, (E - 0.28) * 1.6) * (0.5 + 0.5 * P));
-    for (let i = 0, nk = Math.round(E * (bgLite ? 12 : 24)); i < nk; i++) {
-      const y = H - wrapN(i * 71 + now * (0.03 + 0.04 * E) * (1 + i % 3), H), x = wrapN(i * 53, W) + Math.sin(now / 600 + i) * 7, r = 2 + i % 5;
-      ctx.globalAlpha = 0.45 + 0.4 * E; ctx.strokeStyle = i % 2 ? A : B; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.fillRect(x - r * 0.4, y - r * 0.5, 1.4, 1.4);
+    // glowing bubbles: the rims in two strokes (one per colour) and the glints in one fill (v3.22: 48 draws)
+    const nk = Math.round(E * (bgLite ? 12 : 24));
+    if (nk) {
+      const by = i => H - wrapN(i * 71 + now * (0.03 + 0.04 * E) * (1 + i % 3), H), bx = i => wrapN(i * 53, W) + Math.sin(now / 600 + i) * 7;
+      ctx.globalAlpha = 0.45 + 0.4 * E; ctx.lineWidth = 1.2;
+      for (let odd = 0; odd < 2; odd++) { ctx.strokeStyle = odd ? A : B; ctx.beginPath(); for (let i = odd; i < nk; i += 2) { const x = bx(i), y = by(i), r = 2 + i % 5; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); } ctx.stroke(); }
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.beginPath(); for (let i = 0; i < nk; i++) { const r = 2 + i % 5; ctx.rect(bx(i) - r * 0.4, by(i) - r * 0.5, 1.4, 1.4); } ctx.fill();
     }
     if (E > 0.5) {
       const a = Math.min(1, (E - 0.5) * 2);
@@ -5491,7 +5532,7 @@ const ZONE_SHOWS = {
       gr.addColorStop(0, hexOf(S.fever ? RAINBOW[Math.floor(now / 200) % 8] : A) + '88'); gr.addColorStop(1, '#00000000');
       ctx.globalAlpha = 0.35 * a + 0.25 * P; ctx.fillStyle = gr; ctx.fillRect(0, H * 0.5, W, H * 0.5);
       ctx.strokeStyle = B; ctx.lineWidth = 1; ctx.globalAlpha = 0.15 * a;
-      for (let i = 0; i < 6; i++) { const y = H * 0.66 + i * 18; ctx.beginPath(); for (let x = 0; x <= W; x += 6) ctx.lineTo(x, y + Math.sin(x * 0.05 + now / 120 + i) * 1.5 * (1 + E)); ctx.stroke(); }
+      ctx.beginPath(); for (let i = 0; i < 6; i++) { const y = H * 0.66 + i * 18; for (let x = 0; x <= W; x += 6) { const yy = y + Math.sin(x * 0.05 + now / 120 + i) * 1.5 * (1 + E); if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } } ctx.stroke(); // one stroke for the six heat lines
     }
     const nb = E > 0.3 ? Math.min(bgLite ? 3 : 6, Math.round(3 + (E - 0.3) * 7)) : 0;
     for (let i = 0; i < nb; i++) {
@@ -5538,13 +5579,22 @@ const ZONE_SHOWS = {
       const r = 170 + 30 * Math.sin(now / 3000 + k); // (v3.19: smaller, these are drawn every frame)
       ctx.globalAlpha = 0.06 + 0.22 * E + 0.12 * P; ctx.drawImage(glow(S.fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
     });
+    // star streaks, stroked together by colour and by one of six alpha steps (v3.22: one stroke each was up
+    // to 86 draws a frame, the biggest part of a busy frame here)
     const ns = Math.round(bgLite ? 30 + 30 * E : 36 + 50 * E), speed = 0.02 + 0.35 * E;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
-    for (let i = 0; i < ns; i++) {
+    ctx.lineWidth = 1.3; streakN = 0;
+    for (let i = 0; i < ns && i < STREAK_MAX; i++) {
       const an = i * 2.399, r = wrapN(i * 37 + now * speed * (0.6 + (i % 5) * 0.2), maxR), len = 2 + r * (0.03 + 0.22 * E);
-      ctx.globalAlpha = Math.min(1, r / 120) * (0.35 + 0.5 * E); ctx.strokeStyle = i % 4 === 0 ? A : i % 4 === 1 ? B : '#ffffff';
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); ctx.lineTo(cx + Math.cos(an) * (r + len), cy + Math.sin(an) * (r + len)); ctx.stroke();
+      const q = Math.round(Math.min(1, r / 120) * (0.35 + 0.5 * E) * STREAK_A); if (q <= 0) continue;
+      const c = Math.cos(an), s = Math.sin(an), j = streakN++ * 5;
+      streakBuf[j] = cx + c * r; streakBuf[j + 1] = cy + s * r; streakBuf[j + 2] = cx + c * (r + len); streakBuf[j + 3] = cy + s * (r + len);
+      streakBuf[j + 4] = (i % 4 === 0 ? 0 : i % 4 === 1 ? 1 : 2) * 8 + q;
     }
+    for (let col = 0; col < 3; col++) { ctx.strokeStyle = col === 0 ? A : col === 1 ? B : '#ffffff';
+      for (let q = 1; q <= STREAK_A; q++) { const key = col * 8 + q; let any = false;
+        for (let j = 0; j < streakN * 5; j += 5) if (streakBuf[j + 4] === key) { if (!any) { ctx.beginPath(); any = true; } ctx.moveTo(streakBuf[j], streakBuf[j + 1]); ctx.lineTo(streakBuf[j + 2], streakBuf[j + 3]); }
+        if (any) { ctx.globalAlpha = q / STREAK_A; ctx.stroke(); }
+      } }
     if (E > 0.3) {
       const a = Math.min(1, (E - 0.3) * 1.5);
       for (let k = 0; k < 3; k++) {
@@ -5615,11 +5665,20 @@ function drawBalls(now) {
   ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   ctx.fill(); if (outline) ctx.stroke();
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent) { // split-off balls: the ball's colour at half strength, with a faint rim
-    const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+  // split-off balls: the ball's colour at half strength, with a faint rim. Grown ones share one path, one
+  // fill and one stroke (v3.22: two draws each, 60+ a frame with split cards); ones still peeling off fade in
+  let kids = 0; ctx.fillStyle = bc; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent) {
+    if (b.age < 0.12) { const k = b.age / 0.12, r = b.r * (0.7 + 0.3 * k);
+      ctx.globalAlpha = 0.5 * k; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.35 * k; ctx.stroke();
+    } else kids++;
   } }
+  if (kids) {
+    ctx.beginPath();
+    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent && b.age >= 0.12) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+    ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 0.35; ctx.stroke();
+  }
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.spent) { // trick levels: it touched steel, greys and fades
     ctx.globalAlpha = Math.max(0, b.fade / SPENT_FADE) * 0.85; ctx.fillStyle = WALL_COL; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
   } }
@@ -5864,10 +5923,13 @@ function draw(now) {
     if (S.danger >= 0.5 && Math.floor(now / 350) % 2 === 0) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined('DANGER', W / 2, FB - 16, '#ff2846', 10); }
   }
   // coins flying to the HUD gold counter
-  for (let i = 0; i < flyers.length; i++) { const c = flyers[i];
-    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); // into the HUD gold
-    ctx.drawImage(glow(TH.css.gold), x - 9, y - 9, 18, 18);
-    ctx.beginPath(); ctx.ellipse(x, y, 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8, 4.5, 0, 0, Math.PI * 2);
+  if (flyers.length) { // (v3.22: the coins share one fill and one stroke; were two draws each)
+    const fx = c => { const k = clamp(c.t / c.dur, 0, 1), e = k * k; return (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2; };
+    const fy = c => { const k = clamp(c.t / c.dur, 0, 1), e = k * k; return (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); }; // into the HUD gold
+    const gl = glow(TH.css.gold);
+    for (let i = 0; i < flyers.length; i++) { const c = flyers[i], x = fx(c), y = fy(c); ctx.drawImage(gl, x - 9, y - 9, 18, 18); }
+    ctx.beginPath();
+    for (let i = 0; i < flyers.length; i++) { const c = flyers[i], x = fx(c), y = fy(c), rx = 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8; ctx.moveTo(x + rx, y); ctx.ellipse(x, y, rx, 4.5, 0, 0, Math.PI * 2); }
     ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
   }
 
