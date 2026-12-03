@@ -113,7 +113,9 @@ const chapterOf = t => Math.ceil(t / BAL.chapterLen);
 const randIn = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
 
 // DOM
-const cv = $('cv'), ctx = cv.getContext('2d');
+// opaque (v3.22): draw() covers every pixel each frame, so the compositor can skip blending the game's
+// full-screen layer with the page behind it
+const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
 const stage = $('stage'), wrap = $('wrap');
 const titleEl = $('title'), lvlEl = $('lvl'), cardsEl = $('cards'), overEl = $('over'), shopEl = $('shop');
 const recallEl = $('recall'), pauseBtn = $('pauseBtn');

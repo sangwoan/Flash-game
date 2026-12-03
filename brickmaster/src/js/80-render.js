@@ -560,9 +560,9 @@ function smokeSprite() {
 // 9-13 canvas calls (half of all the calls in a frame). The few kinds with their own turn (confetti,
 // shards, chips, ice, coins) are still drawn one by one.
 const PA = 6, pGroups = new Map(), pLive = [];
-const P_SOLO = { confetti: 1, coin: 1, shard: 1, chip: 1, ice: 1 };
+const P_SOLO = { confetti: 1, shard: 1, chip: 1, ice: 1 };
 // the order the batched kinds are drawn in: the plain ones first, then the ones that add light
-const P_ORDER = ['smoke', 'drop', 'bubble', 'rect', 'fume', 'dust', 'bit', 'spark', 'ember', 'glint'];
+const P_ORDER = ['coin', 'smoke', 'drop', 'bubble', 'rect', 'fume', 'dust', 'bit', 'spark', 'ember', 'glint']; // (coins batched since v3.22)
 function pGroupOf(p) {
   const kind = P_ORDER.includes(p.kind) ? p.kind : 'rect';
   const w = kind === 'spark' ? Math.max(0.5, Math.round(p.size * 1.2) / 2) : kind === 'ember' ? Math.max(1, Math.round(p.size * 2) / 2) : 0;
@@ -582,9 +582,6 @@ function drawPartSolo(p) {
   ctx.globalAlpha = a; ctx.fillStyle = p.col;
   if (p.kind === 'confetti') {
     pTurn(p.x, p.y, p.rot, Math.cos(p.rot * 2)); ctx.fillRect(-s / 2, -s / 4, s, s / 2);
-  } else if (p.kind === 'coin') {
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.6, s * Math.abs(Math.cos(p.rot))), s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke(); return;
   } else if (p.kind === 'shard') {
     pTurn(p.x, p.y, p.rot, 1);
     ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s, -s * 0.2); ctx.lineTo(-s * 0.2, s); ctx.closePath();
@@ -601,7 +598,7 @@ function drawPartSolo(p) {
 function pDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.283); }
 function drawPartGroup(g, add) {
   const col = g.col, kind = g.kind;
-  ctx.globalCompositeOperation = kind === 'smoke' || kind === 'drop' || kind === 'bubble' || kind === 'rect' ? 'source-over' : add;
+  ctx.globalCompositeOperation = kind === 'smoke' || kind === 'drop' || kind === 'bubble' || kind === 'rect' || kind === 'coin' ? 'source-over' : add;
   ctx.fillStyle = col; ctx.strokeStyle = col;
   if (kind === 'spark' || kind === 'ember') { ctx.lineWidth = g.w; ctx.lineCap = kind === 'ember' ? 'round' : 'butt'; }
   else if (kind === 'bubble') ctx.lineWidth = 1;
@@ -616,6 +613,9 @@ function drawPartGroup(g, add) {
         const gl = glow(col); ctx.globalAlpha = a * 0.45;
         for (let i = 0; i < n; i++) { const p = L[i], r = p.size * 2.6; ctx.drawImage(gl, p.x - r, p.y - r, r * 2, r * 2); }
       }
+    } else if (kind === 'coin') { // a spinning gold coin
+      ctx.beginPath(); for (let i = 0; i < n; i++) { const p = L[i], rx = Math.max(0.6, p.size * Math.abs(Math.cos(p.rot))); ctx.moveTo(p.x + rx, p.y); ctx.ellipse(p.x, p.y, rx, p.size, 0, 0, 6.283); }
+      ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
     } else if (kind === 'bit') { // a digital bit: a crisp square
       for (let i = 0; i < n; i++) { const p = L[i]; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size); }
     } else if (kind === 'rect') {
@@ -728,6 +728,7 @@ function screenBrackets(col, a, grow) {
   for (let y = top + 60; y < bot - 50; y += 38) { ctx.moveTo(lft, y); ctx.lineTo(lft + 6, y); ctx.moveTo(rgt, y); ctx.lineTo(rgt - 6, y); }
   ctx.stroke();
 }
+const bitY = new Float32Array(96), bitQ = new Int8Array(96); // the data streams' bits, one fx at a time
 function drawMultiFx() {
   if (!mbFx.length) return;
   ctx.save(); ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -763,17 +764,22 @@ function drawMultiFx() {
         for (let i = 0; i < n; i++) { const an = rot + i / n * Math.PI * 2, L = (380 + ((i * 53) % 7) * 30) * easeOut(kl), P = G[(i % 3 ? 0 : 2) + (i % 2)]; P.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); P.lineTo(x + Math.cos(an) * (r0 + L), y + Math.sin(an) * (r0 + L)); }
         ctx.lineWidth = 1; G.forEach((P, j) => { ctx.globalAlpha = la * (j % 2 ? 0.7 : 1); ctx.strokeStyle = j < 2 ? c1 : '#ffffff'; ctx.stroke(P); });
       }
-      // data streams: columns of bits rising from the break
+      // data streams: columns of bits rising from the break, filled together by colour and one of six alpha
+      // steps (v3.22: 96 fills a frame for each DEVASTATION or ANNIHILATION on screen)
       if (t < 2.4) {
-        const kd = t / 2.4;
-        for (let c = 0; c < 16; c++) {
-          const cx = x + (c - 7.5) * 15, sp = 120 + ((c * 37) % 5) * 30;
-          for (let k = 0; k < 6; k++) {
-            const yy = y - ((t * sp + k * 26 + c * 13) % 220), fade = 1 - Math.abs(yy - y) / 220;
-            ctx.globalAlpha = fade * (1 - kd) * 0.8 * cut; ctx.fillStyle = (c + k) % 4 ? c1 : '#ffffff';
-            ctx.fillRect(cx, yy, (c + k) % 3 ? 2 : 3, (c + k) % 3 ? 4 : 2);
-          }
+        const base = (1 - t / 2.4) * 0.8 * cut;
+        for (let c = 0, i = 0; c < 16; c++) {
+          const sp = 120 + ((c * 37) % 5) * 30;
+          for (let k = 0; k < 6; k++, i++) { const yy = y - ((t * sp + k * 26 + c * 13) % 220); bitY[i] = yy; bitQ[i] = Math.round((1 - Math.abs(yy - y) / 220) * base * PA); }
         }
+        for (let white = 0; white < 2; white++) { ctx.fillStyle = white ? '#ffffff' : c1;
+          for (let q = 1; q <= PA; q++) { let any = false;
+            for (let c = 0, i = 0; c < 16; c++) for (let k = 0; k < 6; k++, i++) {
+              if (bitQ[i] !== q || ((c + k) % 4 === 0) !== (white === 1)) continue;
+              if (!any) { ctx.beginPath(); any = true; } const sq = (c + k) % 3; ctx.rect(x + (c - 7.5) * 15, bitY[i], sq ? 2 : 3, sq ? 4 : 2);
+            }
+            if (any) { ctx.globalAlpha = q / PA; ctx.fill(); }
+          } }
       }
       // screen corners in HUD brackets (they spring out, then stay faintly for the afterglow)
       screenBrackets(gold ? TH.css.gold : c2, A * (0.45 + 0.55 * imp), 0.6 + 0.4 * easeOut(Math.min(1, t / 0.3)));
@@ -1057,6 +1063,7 @@ function beamWedge(ox, oy, an, len, spread, col, alpha) {
   ctx.lineTo(ox + Math.cos(an - spread) * len, oy + Math.sin(an - spread) * len); ctx.lineTo(ox + Math.cos(an + spread) * len, oy + Math.sin(an + spread) * len); ctx.fill();
 }
 // Each zone's light show, layered in as energy E (0..1) rises; P is the break pulse.
+const STREAK_A = 6, STREAK_MAX = 96, streakBuf = new Float32Array(STREAK_MAX * 5); let streakN = 0; // warp's batched streaks
 const ZONE_SHOWS = {
   // NEON DAWN: floor grid rushing in, spotlight beams from below, sparkles, equalizer
   grid(now, E, P, A, B) {
@@ -1095,10 +1102,13 @@ const ZONE_SHOWS = {
     }
     const nb = E > 0.28 ? Math.min(bgLite ? 0 : 3, Math.round(2 + (E - 0.28) * 5)) : 0;
     for (let i = 0; i < nb; i++) beamWedge((i + 0.5) / nb * W + Math.sin(now / 1500 + i) * 30, -10, Math.PI / 2 + Math.sin(now / 2100 + i * 1.3) * 0.18, H * 1.05, 0.09, showCol(i, now, A, B), Math.min(1, (E - 0.28) * 1.6) * (0.5 + 0.5 * P));
-    for (let i = 0, nk = Math.round(E * (bgLite ? 12 : 24)); i < nk; i++) {
-      const y = H - wrapN(i * 71 + now * (0.03 + 0.04 * E) * (1 + i % 3), H), x = wrapN(i * 53, W) + Math.sin(now / 600 + i) * 7, r = 2 + i % 5;
-      ctx.globalAlpha = 0.45 + 0.4 * E; ctx.strokeStyle = i % 2 ? A : B; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.fillRect(x - r * 0.4, y - r * 0.5, 1.4, 1.4);
+    // glowing bubbles: the rims in two strokes (one per colour) and the glints in one fill (v3.22: 48 draws)
+    const nk = Math.round(E * (bgLite ? 12 : 24));
+    if (nk) {
+      const by = i => H - wrapN(i * 71 + now * (0.03 + 0.04 * E) * (1 + i % 3), H), bx = i => wrapN(i * 53, W) + Math.sin(now / 600 + i) * 7;
+      ctx.globalAlpha = 0.45 + 0.4 * E; ctx.lineWidth = 1.2;
+      for (let odd = 0; odd < 2; odd++) { ctx.strokeStyle = odd ? A : B; ctx.beginPath(); for (let i = odd; i < nk; i += 2) { const x = bx(i), y = by(i), r = 2 + i % 5; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); } ctx.stroke(); }
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.beginPath(); for (let i = 0; i < nk; i++) { const r = 2 + i % 5; ctx.rect(bx(i) - r * 0.4, by(i) - r * 0.5, 1.4, 1.4); } ctx.fill();
     }
     if (E > 0.5) {
       const a = Math.min(1, (E - 0.5) * 2);
@@ -1116,7 +1126,7 @@ const ZONE_SHOWS = {
       gr.addColorStop(0, hexOf(S.fever ? RAINBOW[Math.floor(now / 200) % 8] : A) + '88'); gr.addColorStop(1, '#00000000');
       ctx.globalAlpha = 0.35 * a + 0.25 * P; ctx.fillStyle = gr; ctx.fillRect(0, H * 0.5, W, H * 0.5);
       ctx.strokeStyle = B; ctx.lineWidth = 1; ctx.globalAlpha = 0.15 * a;
-      for (let i = 0; i < 6; i++) { const y = H * 0.66 + i * 18; ctx.beginPath(); for (let x = 0; x <= W; x += 6) ctx.lineTo(x, y + Math.sin(x * 0.05 + now / 120 + i) * 1.5 * (1 + E)); ctx.stroke(); }
+      ctx.beginPath(); for (let i = 0; i < 6; i++) { const y = H * 0.66 + i * 18; for (let x = 0; x <= W; x += 6) { const yy = y + Math.sin(x * 0.05 + now / 120 + i) * 1.5 * (1 + E); if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } } ctx.stroke(); // one stroke for the six heat lines
     }
     const nb = E > 0.3 ? Math.min(bgLite ? 3 : 6, Math.round(3 + (E - 0.3) * 7)) : 0;
     for (let i = 0; i < nb; i++) {
@@ -1163,13 +1173,22 @@ const ZONE_SHOWS = {
       const r = 170 + 30 * Math.sin(now / 3000 + k); // (v3.19: smaller, these are drawn every frame)
       ctx.globalAlpha = 0.06 + 0.22 * E + 0.12 * P; ctx.drawImage(glow(S.fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
     });
+    // star streaks, stroked together by colour and by one of six alpha steps (v3.22: one stroke each was up
+    // to 86 draws a frame, the biggest part of a busy frame here)
     const ns = Math.round(bgLite ? 30 + 30 * E : 36 + 50 * E), speed = 0.02 + 0.35 * E;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
-    for (let i = 0; i < ns; i++) {
+    ctx.lineWidth = 1.3; streakN = 0;
+    for (let i = 0; i < ns && i < STREAK_MAX; i++) {
       const an = i * 2.399, r = wrapN(i * 37 + now * speed * (0.6 + (i % 5) * 0.2), maxR), len = 2 + r * (0.03 + 0.22 * E);
-      ctx.globalAlpha = Math.min(1, r / 120) * (0.35 + 0.5 * E); ctx.strokeStyle = i % 4 === 0 ? A : i % 4 === 1 ? B : '#ffffff';
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); ctx.lineTo(cx + Math.cos(an) * (r + len), cy + Math.sin(an) * (r + len)); ctx.stroke();
+      const q = Math.round(Math.min(1, r / 120) * (0.35 + 0.5 * E) * STREAK_A); if (q <= 0) continue;
+      const c = Math.cos(an), s = Math.sin(an), j = streakN++ * 5;
+      streakBuf[j] = cx + c * r; streakBuf[j + 1] = cy + s * r; streakBuf[j + 2] = cx + c * (r + len); streakBuf[j + 3] = cy + s * (r + len);
+      streakBuf[j + 4] = (i % 4 === 0 ? 0 : i % 4 === 1 ? 1 : 2) * 8 + q;
     }
+    for (let col = 0; col < 3; col++) { ctx.strokeStyle = col === 0 ? A : col === 1 ? B : '#ffffff';
+      for (let q = 1; q <= STREAK_A; q++) { const key = col * 8 + q; let any = false;
+        for (let j = 0; j < streakN * 5; j += 5) if (streakBuf[j + 4] === key) { if (!any) { ctx.beginPath(); any = true; } ctx.moveTo(streakBuf[j], streakBuf[j + 1]); ctx.lineTo(streakBuf[j + 2], streakBuf[j + 3]); }
+        if (any) { ctx.globalAlpha = q / STREAK_A; ctx.stroke(); }
+      } }
     if (E > 0.3) {
       const a = Math.min(1, (E - 0.3) * 1.5);
       for (let k = 0; k < 3; k++) {
@@ -1240,11 +1259,20 @@ function drawBalls(now) {
   ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   ctx.fill(); if (outline) ctx.stroke();
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent) { // split-off balls: the ball's colour at half strength, with a faint rim
-    const k = Math.min(1, b.age / 0.12), r = b.r * (0.7 + 0.3 * k);
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+  // split-off balls: the ball's colour at half strength, with a faint rim. Grown ones share one path, one
+  // fill and one stroke (v3.22: two draws each, 60+ a frame with split cards); ones still peeling off fade in
+  let kids = 0; ctx.fillStyle = bc; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent) {
+    if (b.age < 0.12) { const k = b.age / 0.12, r = b.r * (0.7 + 0.3 * k);
+      ctx.globalAlpha = 0.5 * k; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.35 * k; ctx.stroke();
+    } else kids++;
   } }
+  if (kids) {
+    ctx.beginPath();
+    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.splitKid && !b.spent && b.age >= 0.12) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+    ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 0.35; ctx.stroke();
+  }
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.spent) { // trick levels: it touched steel, greys and fades
     ctx.globalAlpha = Math.max(0, b.fade / SPENT_FADE) * 0.85; ctx.fillStyle = WALL_COL; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
   } }
@@ -1489,10 +1517,13 @@ function draw(now) {
     if (S.danger >= 0.5 && Math.floor(now / 350) % 2 === 0) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; outlined('DANGER', W / 2, FB - 16, '#ff2846', 10); }
   }
   // coins flying to the HUD gold counter
-  for (let i = 0; i < flyers.length; i++) { const c = flyers[i];
-    const k = clamp(c.t / c.dur, 0, 1), e = k * k, x = (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2, y = (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); // into the HUD gold
-    ctx.drawImage(glow(TH.css.gold), x - 9, y - 9, 18, 18);
-    ctx.beginPath(); ctx.ellipse(x, y, 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8, 4.5, 0, 0, Math.PI * 2);
+  if (flyers.length) { // (v3.22: the coins share one fill and one stroke; were two draws each)
+    const fx = c => { const k = clamp(c.t / c.dur, 0, 1), e = k * k; return (1 - e) * ((1 - k) * c.sx + k * c.cx) + e * W / 2; };
+    const fy = c => { const k = clamp(c.t / c.dur, 0, 1), e = k * k; return (1 - e) * ((1 - k) * c.sy + k * c.cy) + e * (50 + HOY - FOY); }; // into the HUD gold
+    const gl = glow(TH.css.gold);
+    for (let i = 0; i < flyers.length; i++) { const c = flyers[i], x = fx(c), y = fy(c); ctx.drawImage(gl, x - 9, y - 9, 18, 18); }
+    ctx.beginPath();
+    for (let i = 0; i < flyers.length; i++) { const c = flyers[i], x = fx(c), y = fy(c), rx = 4.5 * Math.abs(Math.cos(c.t * 14)) + 0.8; ctx.moveTo(x + rx, y); ctx.ellipse(x, y, rx, 4.5, 0, 0, Math.PI * 2); }
     ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a8740a'; ctx.lineWidth = 1; ctx.stroke();
   }
 

@@ -422,7 +422,7 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
   if (backCv.width !== cw || backCv.height !== ch) { backCv.width = cw; backCv.height = ch; backKey = ''; }
   const hero = heroOf(R, Z), moving = hero === 'sun' || hero === 'aurora' || hero === 'rays' || (hero === 'moon' && Z.key === 'blue');
   if (key !== backKey || now < backAt) {
-    backJob = null; const J = { now, E, cw, ch }, b = backCv.getContext('2d');
+    backJob = null; const J = { now, E, cw, ch }, b = backCtx(backCv);
     for (let i = 0; i < BACK_STEPS; i++) backStep(b, i, J, R, pal, Z, key);
     backAt = now; backKey = key; backE = E;
   } else {
@@ -432,12 +432,19 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
     if (backJob) {
       if (!backNext) backNext = document.createElement('canvas');
       if (backNext.width !== cw || backNext.height !== ch) { backNext.width = cw; backNext.height = ch; }
-      const J = backJob; backStep(backNext.getContext('2d'), J.i++, J, R, pal, Z, key);
+      const J = backJob; backStep(backCtx(backNext), J.i++, J, R, pal, Z, key);
       if (J.i === BACK_STEPS) { const t = backCv; backCv = backNext; backNext = t; backAt = J.now; backE = J.E; backJob = null; }
     }
   }
-  g.drawImage(backCv, 0, 0, W, H);
+  // at full resolution it is the screen's own pixels: one unscaled, opaque copy (v3.22; a scaled copy is
+  // filtered pixel by pixel, which was the biggest single part of a frame on software-drawn screens)
+  const m = g.getTransform();
+  if (res === scale * dpr && m.b === 0 && m.c === 0 && Math.abs(m.a - res) < 1e-5 && Math.abs(m.d - res) < 1e-5) {
+    g.save(); g.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f)); g.drawImage(backCv, 0, 0); g.restore();
+  } else g.drawImage(backCv, 0, 0, W, H);
 }
+// the sky covers it all, so the composed canvases are opaque (cheaper to draw and to copy)
+function backCtx(c) { return c._g || (c._g = c.getContext('2d', { alpha: false })); }
 // Solid silhouettes (cached) so ridges, trees and water hide what is behind them; each ridge's
 // top catches a little of its colour, far ridges lighter than near ones.
 function sceneShapes(g, R, pal) {
