@@ -382,7 +382,7 @@ function renderShop() {
   list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
   const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
   for (const k of Object.keys(META)) {
-    const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
+    const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
     const row = document.createElement('div'); row.className = 'meta';
     if (m.need && SAVE.unlocked < m.need) { // milestone line not open yet: show what it will be
       row.classList.add('lockedRow');
@@ -391,7 +391,9 @@ function renderShop() {
     }
     // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
     const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
-    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
+    // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
+    const capNote = k === 'power' && maxed ? (n => `<div class="md capnote">${n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 시 +1`, `Max Lv ${cap} · +1 after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`)}</div>`)(powerCapNext()) : '';
+    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'buy';
     btn.textContent = maxed ? 'MAX' : fmtGold(cost);
@@ -456,7 +458,7 @@ function buyCard(k) {
 }
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
-  if (l >= META[k].max || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
+  if (l >= metaMax(k) || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
   SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); renderShop();
 }
 function closeShop() {

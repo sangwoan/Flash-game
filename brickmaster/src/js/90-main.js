@@ -203,7 +203,7 @@ window.__bm = {
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
-  levelInfo, landOf, LANDS, META, metaCost, clearBonus, enhCost, ENH_MAX, ENH_NEED,
+  levelInfo, landOf, LANDS, META, metaCost, metaMax, clearBonus, enhCost, ENH_MAX, ENH_NEED,
   // render landscape s (with its animated parts) to an image, for galleries
   landShot(s, w = 210, now = 4000) {
     const c = document.createElement('canvas'); c.width = w * 2; c.height = Math.round(w * H / W) * 2;
