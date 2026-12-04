@@ -158,5 +158,5 @@ const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
 // The most levels line k can have now: 기본 화력's ceiling rises with progress (v3.24, BAL.powerCap)
 function metaMax(k) { return k === 'power' ? BAL.powerCap(SAVE.unlocked) : META[k].max; }
-// The level whose first clear next raises 기본 화력's ceiling (its index), or -1
-function powerCapNext() { const c = BAL.powerCap(SAVE.unlocked); for (let u = SAVE.unlocked + 1; u <= SAVE.unlocked + 60; u++) if (BAL.powerCap(u) > c) return u - 1; return -1; }
+// The level whose first clear lifts 기본 화력's ceiling to lv (default: one above today's), as its index, or -1
+function powerCapNext(lv = BAL.powerCap(SAVE.unlocked) + 1) { for (let u = SAVE.unlocked + 1; u <= SAVE.unlocked + 400; u++) if (BAL.powerCap(u) >= lv) return u - 1; return -1; }
