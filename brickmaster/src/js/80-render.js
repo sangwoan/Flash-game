@@ -1249,13 +1249,41 @@ function drawBreakLight() {
 }
 
 function drawAim() {
-  const { pre, post, hit } = aimPath(), r = ballR();
+  const { pre, post, hit } = aimPath(), r = ballR(), clear = r * AIM_RING[1] + 5; // dots start outside the aiming ring
   ctx.fillStyle = TH.light ? TH.hud.ink : '#ffffff';
-  for (let i = 0; i < pre.length; i += 2) { ctx.globalAlpha = 0.95 - (i / pre.length) * 0.45; ctx.beginPath(); ctx.arc(pre[i], pre[i + 1], 2.4, 0, Math.PI * 2); ctx.fill(); }
+  for (let i = 0; i < pre.length; i += 2) { if (Math.hypot(pre[i] - S.launchX, pre[i + 1] - LY) < clear) continue; ctx.globalAlpha = 0.95 - (i / pre.length) * 0.45; ctx.beginPath(); ctx.arc(pre[i], pre[i + 1], 2.4, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = TH.accent;
   for (let i = 0; i < post.length; i += 2) { ctx.globalAlpha = 0.8 * (1 - i / post.length); ctx.beginPath(); ctx.arc(post[i], post[i + 1], 1.8, 0, Math.PI * 2); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (hit) { ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hit.x, hit.y, r, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+// v3.24: an aiming ring over the launcher ball, cut off at the floor line. Faint and slowly breathing while
+// the shot waits; while aiming it tightens and brightens, and a short arc with a chevron points along the
+// shot. It eases in and out (aimRingK), and fades as the volley leaves.
+const AIM_RING = [2.75, 2.4]; // ring radius in ball radii: waiting, aiming
+let aimRingK = 0, aimRingT = 0;
+function drawAimRing(now) {
+  const dt = clamp((now - aimRingT) / 1000, 0, 0.05); aimRingT = now;
+  const want = S.phase === 'aim' ? (S.aiming && S.aimOk ? 1 : 0.4) : 0;
+  aimRingK += (want - aimRingK) * Math.min(1, dt * 14);
+  if (aimRingK < 0.02) return;
+  const act = clamp((aimRingK - 0.4) / 0.6, 0, 1), r = ballR(), x = S.launchX, y = LY; // act: 0 waiting .. 1 aiming
+  const R = r * (AIM_RING[0] + (AIM_RING[1] - AIM_RING[0]) * act), cut = Math.asin(clamp((r + 1) / R, 0, 1)); // the floor line
+  const ink = TH.light ? TH.hud.ink : '#ffffff';
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.3;
+  ctx.globalAlpha = Math.min(1, aimRingK / 0.4) * ((0.2 + 0.07 * Math.sin(now / 450)) * (1 - act) + 0.38 * act);
+  ctx.beginPath(); ctx.arc(x, y, R, cut, Math.PI - cut, true); ctx.stroke();
+  if (act > 0.01 && S.aim) {
+    const a = Math.atan2(S.aim.y, S.aim.x), ux = Math.cos(a), uy = Math.sin(a), d = R + 5.5;
+    ctx.globalAlpha = act; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(x, y, R, a - 0.4, a + 0.4); ctx.stroke();
+    ctx.lineWidth = 1.8; ctx.beginPath(); // the chevron, just outside the ring
+    ctx.moveTo(x + ux * d - uy * 3.5 - ux * 3.2, y + uy * d + ux * 3.5 - uy * 3.2); ctx.lineTo(x + ux * d, y + uy * d);
+    ctx.lineTo(x + ux * d + uy * 3.5 - ux * 3.2, y + uy * d - ux * 3.5 - uy * 3.2); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // A trick level: the way into the vault glows softly, and the launcher has a gold mark (it stays put).
@@ -1472,6 +1500,7 @@ function draw(now) {
     ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(S.launchX, LY, r * kick, 0, Math.PI * 2); ctx.fill();
     if (TH.light) { ctx.strokeStyle = TH.hud.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
   }
+  drawAimRing(now);
   if (S.nextLaunchX !== null) { ctx.strokeStyle = TH.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S.nextLaunchX, LY, r, 0, Math.PI * 2); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const cnt = S.phase === 'fire' ? S.toFire : S.balls;
