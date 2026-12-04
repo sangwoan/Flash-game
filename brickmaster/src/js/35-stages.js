@@ -103,7 +103,8 @@ function levelForHp(h, top) {
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 
-// Boss kinds: a plain boss is 3 cells wide, the main and stage bosses 5 (classic levels: BAL.bossSpans).
+// Boss kinds: a plain boss is 3 cells wide, the main and stage bosses 5. Classic levels (STG.faces) use the
+// narrower BAL.bossSpans (2, 3, 3, v3.24); endless (plain bosses only) and trick vaults keep these.
 const BOSS_KIND = { boss: { span: 3, hp: () => BAL.bossHp }, main: { span: 5, hp: () => BAL.mainBossHp }, stage: { span: 5, hp: () => BAL.stageBossHp } };
 // The next boss this level will send (endless: always a plain boss); undefined once all are out.
 const nextBossRank = () => STG.bossList ? STG.bossList[S.bossIdx] : 'boss';
