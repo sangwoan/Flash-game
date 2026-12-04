@@ -1631,7 +1631,7 @@ function draw(now) {
 
   if (S.phase === 'fire' && S.timeScale > 1) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined('FAST x' + S.timeScale, W / 2, H - 22, TH.accent, 9);
+    outlined('FAST x' + Math.round(S.timeScale), W / 2, H - 22, TH.accent, 9);
   } else if (S.phase === 'aim' && !S.aiming) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300);
     outlined('HOLD & AIM', W / 2, H - 22, TH.css.dim, 8); ctx.globalAlpha = 1;

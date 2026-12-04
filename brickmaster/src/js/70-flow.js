@@ -3,7 +3,7 @@ let curChoices = [];
 
 function fire() {
   S.kick = 1; rings.push({ x: S.launchX, y: LY, r: 40, life: 0.25, max: 0.25, col: TH.accent });
-  S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1;
+  S.phase = 'fire'; S.toFire = S.balls; S.fireTimer = 0; S.turnTime = 0; S.timeScale = 1; S.hitT = 0; S.fallK = 0;
   S.combo = 0; S.nextLaunchX = null; S.aiming = false;
   S.encoreChecked = false; S.acidDone = false; S.acidSeq = null; S.perfectDone = false; S.burstN = 0; S.encoreVolley = false;
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
@@ -693,6 +693,7 @@ function heartbeat(dt) {
 }
 // v3.22: every ball still in play is on its way down below the lowest brick (or no brick is left), so
 // nothing but the bounce pad can send it back up: the wait for the last balls skips two speed steps.
+// v3.22.1: only once the breaking is over (see updateWorld); v3.22 jumped to x3 mid-chain.
 function allFalling() {
   let low = -Infinity;
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br) && br.Y + br.Ht > low) low = br.Y + br.Ht; }
@@ -704,7 +705,12 @@ function updateWorld(dt) {
   if (S.phase === 'fire') {
     S.turnTime += dt;
     const base = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
-    S.timeScale = S.toFire === 0 && S.movers.length && allFalling() ? base + 2 : base; // x1 -> x3 ... x4 -> x6 (a pad bounce drops it back)
+    // two steps faster (x1 -> x3 ... x4 -> x6) while the balls only fall: no ball left to fire, no blast
+    // pending, no slow motion, nothing hit for BAL.fallQuiet s. It eases in; a pad bounce drops it at once.
+    const idle = S.toFire === 0 && S.movers.length && !S.blasts.length && S.slowmo <= 0
+      && S.turnTime - S.hitT >= BAL.fallQuiet && allFalling();
+    S.fallK = idle ? Math.min(1, S.fallK + dt / BAL.fallEase) : 0;
+    S.timeScale = base + 2 * S.fallK;
     if (S.turnTime > 1.5 && recallEl.hidden) recallEl.hidden = false;
     if (S.turnTime > 45 && S.movers.length) recall(); // safety: no turn runs forever (e.g. endless bounce loops)
     const gdt = dt * S.timeScale;

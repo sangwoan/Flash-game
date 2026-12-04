@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.22'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.22.1'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +39,7 @@ const BAL = {
   // felt like doubling the damage) and are drawn as see-through copies of the ball.
   splitDmg: 0.5,
   ballSpeed: 760, fireGap: 0.055,
+  fallQuiet: 0.5, fallEase: 0.3, // v3.22.1: falling balls speed up only after this long with nothing hit, easing in (s)
   hp: t => Math.max(1, Math.round(t * (1 + t / 12) * Math.pow(1.045, t))), // exponential tail ends runaway builds
   density: t => Math.min(0.82, 0.48 + t * 0.012),
   doubleHp: 0.15,
