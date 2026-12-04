@@ -121,6 +121,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .pips i{width:calc(var(--s)*8px);height:calc(var(--s)*8px);background:var(--line)}
 .pips i.on{background:var(--gold)}
 .lvtag{font:700 calc(var(--s)*11px) 'Chakra Petch',sans-serif;color:var(--gold);margin-left:calc(var(--s)*4px)}
+.meta .capnote{color:var(--gold);margin-top:calc(var(--s)*2px);word-break:keep-all}
 .buy{font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));min-width:calc(var(--s)*74px);padding:calc(var(--s)*10px) calc(var(--s)*8px);background:var(--gold);color:var(--btnInk);border:0;border-radius:calc(var(--s)*4px);cursor:pointer}
 .buy:disabled{background:var(--line);color:var(--dim);cursor:default}
 #stats{display:grid;grid-template-columns:1fr auto;gap:calc(var(--s)*7px) calc(var(--s)*24px);font-size:calc(var(--s)*17px);text-align:left;width:80%}
@@ -553,9 +554,12 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.23'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.24'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
+// v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
+// starts a drag from it, and its middle, where letting go cancels the shot.
+const PAD = { r: 30, hit: 50, dead: 13 };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -629,6 +633,9 @@ const BAL = {
   // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
   bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
+  // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
+  // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
+  bossSpans: { boss: 2, main: 3, stage: 3 },
   // Number inflation (classic): brick HP and gold both grow x1.13 per level (x1.84 per stage), so the
   // numbers climb from tens into K, M, B and beyond. 기본 화력 in the workshop multiplies damage by
   // dmgStep per level to keep up.
@@ -662,28 +669,41 @@ const BAL = {
   // classic level (structM[g], 1-1 = index 0; levelInfo leaves trick vaults at x1). Each was tuned by a
   // progression bot that aims well, on the save it reached that level with: random aim clears about
   // 15% of first tries (1-1 x1 as before, 1-2 about 30%), aimed play about 85% (DESIGN.md v3.23).
+  // v3.24 (narrower bosses, 기본 화력 ceiling): harder, random aim about 10% and aimed play about 75%. Each
+  // block of five stages was scaled by one factor, pooled over three progression walks (DESIGN.md v3.24).
   structHp: g => BAL.structM[Math.min(Math.max(0, g), BAL.structM.length - 1)],
+  // v3.24: 기본 화력 (workshop) has a ceiling that rises with progress (u = levels cleared): one level above
+  // what a player who never replays a level has bought on arrival (mean of four aiming progression walks,
+  // DESIGN.md v3.24). Without it, replaying every level once bought 4-6 more levels by 3-1..9-1
+  // (x2.4-3.8 damage) and random aim cleared 90-100% of first tries. Past the last point: +1 per 2 levels.
+  powerCapPts: [[0, 3], [2, 4], [3, 5], [5, 7], [8, 9], [10, 11], [12, 12], [15, 13], [18, 15], [20, 15], [25, 17],
+    [30, 20], [35, 21], [40, 21], [45, 26], [50, 27], [55, 31], [60, 33], [70, 39], [80, 43], [90, 49], [100, 56],
+    [110, 58], [120, 63], [130, 70], [140, 75], [150, 81], [160, 85], [170, 89], [180, 94], [190, 98], [200, 104]],
+  powerCap: u => { const P = BAL.powerCapPts, n = P.length; u = Math.max(0, u);
+    if (u >= P[n - 1][0]) return P[n - 1][1] + Math.floor((u - P[n - 1][0]) / 2);
+    let i = 0; while (P[i + 1][0] <= u) i++;
+    const [a, x] = P[i], [b, y] = P[i + 1]; return Math.round(x + (y - x) * (u - a) / (b - a)); },
   structM: [
-    1, 1.28, 1.11, 1.15, 1.22, 1.41, 1.4, 1.45, 1.61, 1.67,  // 1-1 .. 2-5
-    1.65, 1.84, 1.95, 1.78, 1, 1.73, 1.68, 1.57, 1.73, 2.04,  // 3-1 .. 4-5
-    2.49, 2.56, 2.51, 2.35, 2, 2.09, 2.74, 3.14, 3.25, 3.34,  // 5-1 .. 6-5
-    2.3, 1.95, 1.82, 1.97, 1, 1.73, 1.61, 1.31, 1.09, 1,  // 7-1 .. 8-5
-    0.93, 0.97, 1.1, 1.33, 1.44, 2.14, 2, 1.93, 2.03, 1,  // 9-1 .. 10-5
-    1.19, 1.02, 0.9, 0.9, 0.9, 1.96, 1.72, 1.53, 1.62, 1.9,  // 11-1 .. 12-5
-    1.61, 1.46, 1.23, 1.05, 0.92, 0.91, 0.93, 0.97, 0.99, 1,  // 13-1 .. 14-5
-    1.44, 1.44, 1.28, 1.15, 1.11, 0.8, 0.83, 0.88, 0.91, 0.86,  // 15-1 .. 16-5
-    0.8, 0.76, 0.7, 0.69, 0.76, 0.81, 0.79, 0.83, 0.93, 1,  // 17-1 .. 18-5
-    0.95, 0.98, 0.95, 0.86, 0.81, 0.91, 1.14, 1.36, 1.45, 1.43,  // 19-1 .. 20-5
-    1.03, 0.88, 0.88, 1, 1, 0.76, 0.75, 0.86, 0.99, 1.04,  // 21-1 .. 22-5
-    0.91, 0.94, 0.9, 0.88, 0.95, 0.89, 0.83, 0.82, 0.81, 0.75,  // 23-1 .. 24-5
-    1.02, 1.27, 1.47, 1.45, 1, 1.11, 1.05, 1.11, 1.18, 1.12,  // 25-1 .. 26-5
-    1.58, 1.41, 1.3, 1.27, 1.19, 1.49, 1.47, 1.42, 1.24, 1,  // 27-1 .. 28-5
-    1.18, 1.2, 1.32, 1.49, 1.44, 1.24, 1.22, 1.28, 1.37, 1.35,  // 29-1 .. 30-5
-    1.73, 1.68, 1.7, 1.61, 1.42, 1.09, 1.17, 1.35, 1.43, 1,  // 31-1 .. 32-5
-    1.03, 1.1, 1.09, 1.05, 1.13, 1.45, 1.19, 1.04, 1.09, 1.17,  // 33-1 .. 34-5
-    1.69, 1.67, 1.5, 1.59, 1, 1.03, 1.02, 0.91, 0.87, 0.91,  // 35-1 .. 36-5
-    1.24, 1.19, 1.06, 0.98, 1.1, 0.8, 0.78, 0.68, 0.67, 0.75,  // 37-1 .. 38-5
-    0.67, 0.69, 0.68, 0.65, 1, 0.8, 0.92, 1.01, 1.05, 1.05,  // 39-1 .. 40-5
+    1, 1.33, 1.16, 1.2, 1.27, 1.47, 1.46, 1.51, 1.68, 1.75,  // 1-1 .. 2-5
+    1.73, 1.93, 2.03, 1.86, 1, 1.81, 1.76, 1.64, 1.81, 2.13,  // 3-1 .. 4-5
+    2.6, 2.68, 2.63, 2.46, 2.09, 2.35, 3.09, 3.54, 3.66, 3.76,  // 5-1 .. 6-5
+    2.59, 2.2, 2.05, 2.22, 1, 1.95, 1.81, 1.48, 1.23, 1.13,  // 7-1 .. 8-5
+    1.05, 1.09, 1.24, 1.49, 1.62, 2.42, 2.25, 2.18, 2.29, 1,  // 9-1 .. 10-5
+    1.34, 1.15, 1.01, 1.01, 1.01, 2.21, 1.94, 1.73, 1.83, 2.15,  // 11-1 .. 12-5
+    1.82, 1.65, 1.39, 1.18, 1.03, 1.02, 1.04, 1.09, 1.11, 1,  // 13-1 .. 14-5
+    1.62, 1.62, 1.44, 1.29, 1.25, 0.94, 0.97, 1.03, 1.06, 1.01,  // 15-1 .. 16-5
+    0.94, 0.89, 0.82, 0.81, 0.89, 0.95, 0.93, 0.97, 1.08, 1,  // 17-1 .. 18-5
+    1.12, 1.15, 1.12, 1.01, 0.95, 1.06, 1.34, 1.59, 1.69, 1.67,  // 19-1 .. 20-5
+    1.12, 0.96, 0.96, 1.09, 1, 0.82, 0.81, 0.94, 1.08, 1.13,  // 21-1 .. 22-5
+    0.99, 1.03, 0.98, 0.96, 1.04, 0.97, 0.9, 0.89, 0.88, 0.81,  // 23-1 .. 24-5
+    1.11, 1.38, 1.6, 1.58, 1, 1.14, 1.08, 1.14, 1.22, 1.15,  // 25-1 .. 26-5
+    1.62, 1.45, 1.34, 1.31, 1.23, 1.53, 1.51, 1.46, 1.28, 1,  // 27-1 .. 28-5
+    1.22, 1.24, 1.36, 1.53, 1.48, 1.28, 1.26, 1.32, 1.41, 1.39,  // 29-1 .. 30-5
+    2.01, 1.95, 1.98, 1.87, 1.64, 1.26, 1.36, 1.56, 1.65, 1,  // 31-1 .. 32-5
+    1.19, 1.28, 1.26, 1.22, 1.31, 1.68, 1.38, 1.21, 1.26, 1.36,  // 33-1 .. 34-5
+    1.96, 1.94, 1.74, 1.85, 1, 1.14, 1.13, 1.01, 0.97, 1.01,  // 35-1 .. 36-5
+    1.38, 1.33, 1.19, 1.09, 1.23, 0.89, 0.87, 0.76, 0.75, 0.84,  // 37-1 .. 38-5
+    0.75, 0.77, 0.76, 0.73, 1, 0.89, 1.02, 1.12, 1.18, 1.18,  // 39-1 .. 40-5
   ],
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
@@ -960,6 +980,10 @@ const SKINS = [
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
+// The most levels line k can have now: 기본 화력's ceiling rises with progress (v3.24, BAL.powerCap)
+function metaMax(k) { return k === 'power' ? BAL.powerCap(SAVE.unlocked) : META[k].max; }
+// The level whose first clear lifts 기본 화력's ceiling to lv (default: one above today's), as its index, or -1
+function powerCapNext(lv = BAL.powerCap(SAVE.unlocked) + 1) { for (let u = SAVE.unlocked + 1; u <= SAVE.unlocked + 400; u++) if (BAL.powerCap(u) >= lv) return u - 1; return -1; }
 
 // ---- 23-landmarks.js ----
 // Landmarks (v3.12): the buildings, boats and animals that make a place recognisable, drawn like the
@@ -2364,7 +2388,8 @@ function levelForHp(h, top) {
 const ENDLESS_UNLOCK = LEVELS_PER_STAGE; // levels cleared before endless opens
 let STG = levelInfo(0);
 
-// Boss kinds: a plain boss is 3 cells wide, the main and stage bosses 5.
+// Boss kinds: a plain boss is 3 cells wide, the main and stage bosses 5. Classic levels (STG.faces) use the
+// narrower BAL.bossSpans (2, 3, 3, v3.24); endless (plain bosses only) and trick vaults keep these.
 const BOSS_KIND = { boss: { span: 3, hp: () => BAL.bossHp }, main: { span: 5, hp: () => BAL.mainBossHp }, stage: { span: 5, hp: () => BAL.stageBossHp } };
 // The next boss this level will send (endless: always a plain boss); undefined once all are out.
 const nextBossRank = () => STG.bossList ? STG.bossList[S.bossIdx] : 'boss';
@@ -2376,7 +2401,7 @@ function bossAt(t) {
   if (S.nextBossTurn === null || t < S.nextBossTurn) return null;
   const rank = nextBossRank();
   if (!rank || S.bricks.some(b => b.type === 'boss' && !b.dead)) return null;
-  return { rank, span: BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() };
+  return { rank, span: STG.faces ? BAL.bossSpans[rank] : BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() };
 }
 const isBigBoss = br => br.rank === 'main' || br.rank === 'stage';
 
@@ -3779,7 +3804,7 @@ function renderShop() {
   list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
   const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
   for (const k of Object.keys(META)) {
-    const m = META[k], l = SAVE.meta[k], maxed = l >= m.max, cost = metaCost(k, l);
+    const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
     const row = document.createElement('div'); row.className = 'meta';
     if (m.need && SAVE.unlocked < m.need) { // milestone line not open yet: show what it will be
       row.classList.add('lockedRow');
@@ -3788,7 +3813,12 @@ function renderShop() {
     }
     // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
     const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
-    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
+    // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
+    // at the ceiling: when it rises; a save from before v3.24 can sit above it, then: when it can buy again
+    const capNote = k === 'power' && maxed ? (n => `<div class="md capnote">${l > cap
+      ? (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 후 다시 구매`, `Max Lv ${cap} · buy again after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))
+      : (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 시 +1`, `Max Lv ${cap} · +1 after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))}</div>`)(powerCapNext(l + 1)) : '';
+    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'buy';
     btn.textContent = maxed ? 'MAX' : fmtGold(cost);
@@ -3853,7 +3883,7 @@ function buyCard(k) {
 }
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
-  if (l >= META[k].max || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
+  if (l >= metaMax(k) || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
   SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); renderShop();
 }
 function closeShop() {
@@ -4917,7 +4947,7 @@ function drawBrick(br, now) {
   if (TH.numInk === 'auto' && ink === '#ffffff') { ctx.fillStyle = 'rgba(30,20,60,.25)'; ctx.fillText(label, w / 2, h / 2 + 2.5); }
   if (TH.numStroke) { ctx.strokeStyle = TH.numStroke; ctx.lineWidth = 3; ctx.strokeText(label, w / 2, h / 2 + 1); }
   ctx.fillStyle = ink; ctx.fillText(label, w / 2, h / 2 + 1);
-  if (big) { // a gold crown on each side of the name
+  if (big && ctx.measureText(label).width + 52 <= w) { // a gold crown on each side of the name, when there is room (v3.24 classic bosses are 3 cells)
     const tw = ctx.measureText(label).width;
     ctx.fillStyle = TH.css.gold;
     for (const x0 of [w / 2 - tw / 2 - 22, w / 2 + tw / 2 + 7]) crown(x0, h / 2 - 6);
@@ -5751,13 +5781,53 @@ function drawBreakLight() {
 }
 
 function drawAim() {
-  const { pre, post, hit } = aimPath(), r = ballR();
+  const { pre, post, hit } = aimPath(), r = ballR(), clear = PAD.r * 1.06 + 6; // dots start outside the launch pad
   ctx.fillStyle = TH.light ? TH.hud.ink : '#ffffff';
-  for (let i = 0; i < pre.length; i += 2) { ctx.globalAlpha = 0.95 - (i / pre.length) * 0.45; ctx.beginPath(); ctx.arc(pre[i], pre[i + 1], 2.4, 0, Math.PI * 2); ctx.fill(); }
+  for (let i = 0; i < pre.length; i += 2) { if (Math.hypot(pre[i] - S.launchX, pre[i + 1] - LY) < clear) continue; ctx.globalAlpha = 0.95 - (i / pre.length) * 0.45; ctx.beginPath(); ctx.arc(pre[i], pre[i + 1], 2.4, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = TH.accent;
   for (let i = 0; i < post.length; i += 2) { ctx.globalAlpha = 0.8 * (1 - i / post.length); ctx.beginPath(); ctx.arc(post[i], post[i + 1], 1.8, 0, Math.PI * 2); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (hit) { ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hit.x, hit.y, r, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+// v3.24: the launch pad, a ring around the launcher ball to put a thumb on (PAD; input in 90-main.js).
+// Waiting: a glass disc ringed in the stage's two colours, breathing, with a light running round it and
+// ticks over the top half for the directions a shot can take. Held: it grows a little and brightens, and
+// a knob with a short arc sits on the ring where the shot will go. It pops in when a turn starts and
+// fades as the volley leaves.
+let padK = 0, padHold = 0, padT = 0;
+function padRadius() { return PAD.r * (0.82 + 0.18 * padK) * (1 + 0.06 * padHold); }
+function drawLaunchPad(now) {
+  const dt = clamp((now - padT) / 1000, 0, 0.05); padT = now;
+  const show = S.phase === 'aim' ? 1 : 0, held = show && S.aiming ? 1 : 0;
+  padK += (show - padK) * Math.min(1, dt * (show ? 9 : 16));
+  padHold += (held - padHold) * Math.min(1, dt * 14);
+  if (padK < 0.02) return;
+  const x = S.launchX, y = LY, A = hexOf(TH.accent), B = hexOf(TH.accent2 || TH.accent), R = padRadius(), k = padK, h = padHold;
+  ctx.save(); ctx.lineCap = 'round';
+  const disc = ctx.createRadialGradient(x, y, R * 0.25, x, y, R); // the glass
+  disc.addColorStop(0, A + '00'); disc.addColorStop(1, A + (h > 0.5 ? '40' : '2a'));
+  ctx.globalAlpha = k; ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  let ring = A; // the stage's two colours round the ring (one colour where conic gradients are missing)
+  if (ctx.createConicGradient) { ring = ctx.createConicGradient(-Math.PI / 2, x, y); ring.addColorStop(0, A); ring.addColorStop(0.5, B); ring.addColorStop(1, A); }
+  ctx.strokeStyle = ring; ctx.lineWidth = 2 + h;
+  ctx.globalAlpha = k * (0.6 + 0.12 * Math.sin(now / 520) * (1 - h) + 0.35 * h);
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+  if (h < 0.98) { // a light running round it while it waits
+    const a0 = now / 650; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.globalAlpha = k * (1 - h) * 0.55;
+    ctx.beginPath(); ctx.arc(x, y, R, a0, a0 + 0.55); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.globalAlpha = k * (0.25 + 0.25 * h); ctx.beginPath(); // ticks over the top
+  for (let i = 1; i < 8; i++) { const a = -Math.PI + i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(x + c * (R + 3), y + s * (R + 3)); ctx.lineTo(x + c * (R + 6.5), y + s * (R + 6.5)); }
+  ctx.stroke();
+  if (h > 0.02 && S.aimOk && S.aim) { // where the shot goes: an arc and a knob on the ring
+    const a = Math.atan2(S.aim.y, S.aim.x), kx = x + Math.cos(a) * R, ky = y + Math.sin(a) * R;
+    ctx.globalAlpha = h; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, R, a - 0.32, a + 0.32); ctx.stroke();
+    ctx.drawImage(glow(A), kx - 13, ky - 13, 26, 26);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(kx, ky, 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 // A trick level: the way into the vault glows softly, and the launcher has a gold mark (it stays put).
@@ -5967,7 +6037,10 @@ function draw(now) {
 
   // launcher
   const r = ballR(), bc = ballColor();
-  ctx.strokeStyle = TH.hud.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
+  const gap = padK > 0.02 ? Math.sqrt(Math.max(0, padRadius() ** 2 - (r + 1) ** 2)) * Math.min(1, padK * 2) : 0; // the floor line opens under the pad
+  ctx.strokeStyle = TH.hud.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LY + r + 1); ctx.lineTo(Math.max(0, S.launchX - gap), LY + r + 1);
+  ctx.moveTo(Math.min(W, S.launchX + gap), LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
+  drawLaunchPad(now);
   if (S.phase !== 'fire' || S.toFire > 0) {
     const kick = 1 + S.kick * 0.5;
     ctx.drawImage(glow(TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
@@ -5977,7 +6050,12 @@ function draw(now) {
   if (S.nextLaunchX !== null) { ctx.strokeStyle = TH.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S.nextLaunchX, LY, r, 0, Math.PI * 2); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const cnt = S.phase === 'fire' ? S.toFire : S.balls;
-  if (cnt > 0) outlined('x' + cnt, clamp(S.launchX, 30, W - 30), LY + 26, TH.css.ink, 10);
+  if (cnt > 0) { // beside the pad, moving out of the way of a low shot
+    const fits = sd => S.launchX + sd * (PAD.r + 34) > 0 && S.launchX + sd * (PAD.r + 34) < W;
+    let side = fits(1) ? 1 : -1;
+    if (S.aiming && S.aimOk && S.aim && Math.sign(S.aim.x) === side && S.aim.y > -0.45 && fits(-side)) side = -side;
+    outlined('x' + cnt, S.launchX + side * (PAD.r + 17), LY + 1, TH.css.ink, 10);
+  }
   if (S.orbsGot) outlined('+' + S.orbsGot, clamp(S.nextLaunchX ?? S.launchX, 30, W - 30), LY + 42, TH.accent, 8);
 
   drawParticles();
@@ -6136,7 +6214,7 @@ function draw(now) {
     outlined('FAST x' + Math.round(S.timeScale), W / 2, H - 22, TH.accent, 9);
   } else if (S.phase === 'aim' && !S.aiming) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300);
-    outlined('HOLD & AIM', W / 2, H - 22, TH.css.dim, 8); ctx.globalAlpha = 1;
+    outlined('HOLD & AIM', clamp(S.launchX, 46, W - 46), H - 22, TH.css.dim, 8); ctx.globalAlpha = 1; // under the launch pad
   }
   ctx.restore(); // end field
   // the HUD stays at the top of the screen, just under the camera cutout
@@ -6291,13 +6369,16 @@ addEventListener('resize', resize);
 window.__bmResize = resize; // the Android app calls this when the cutout insets arrive
 gfxLevel = gfxWanted(); bgLite = gfxLevel >= 1; resize();
 
-// Aim by pointing where the shot should go; drag below the launcher line to cancel.
+// Aim by pointing where the shot should go; drag below the launcher line to cancel. v3.24: or put a thumb
+// on the launch pad round the ball (PAD.hit) and drag: the shot goes from the ball toward the finger as
+// before (below the line too, it then aims as low as allowed), and letting go on the ball cancels.
 function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - FOY }; }
 function setAim(e) {
   const p = toLocal(e);
-  if (p.y > LY - 8) { S.aimOk = false; return; }
   let dx = p.x - S.launchX, dy = p.y - LY;
-  const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+  const len = Math.hypot(dx, dy) || 1;
+  if (S.padAim ? len < PAD.dead : p.y > LY - 8) { S.aimOk = false; return; }
+  dx /= len; dy /= len;
   const minDy = -0.14;
   if (dy > minDy) { dy = minDy; dx = Math.sign(dx || 1) * Math.sqrt(1 - dy * dy); }
   S.aim = { x: dx, y: dy }; S.aimOk = true;
@@ -6305,7 +6386,8 @@ function setAim(e) {
 cv.addEventListener('pointerdown', e => {
   ensureAudio();
   if (S.phase !== 'aim') return;
-  S.aiming = true;
+  const p = toLocal(e);
+  S.aiming = true; S.padAim = Math.hypot(p.x - S.launchX, p.y - LY) <= PAD.hit;
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   setAim(e);
 });
@@ -6461,7 +6543,7 @@ window.__bm = {
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
-  levelInfo, landOf, LANDS, META, metaCost, clearBonus, enhCost, ENH_MAX, ENH_NEED,
+  levelInfo, landOf, LANDS, META, metaCost, metaMax, clearBonus, enhCost, ENH_MAX, ENH_NEED,
   // render landscape s (with its animated parts) to an image, for galleries
   landShot(s, w = 210, now = 4000) {
     const c = document.createElement('canvas'); c.width = w * 2; c.height = Math.round(w * H / W) * 2;
