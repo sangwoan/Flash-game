@@ -1,7 +1,7 @@
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, tips: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -29,7 +29,7 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
-  for (const [k, d] of [['mastery', {}], ['enh', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
+  for (const [k, d] of [['mastery', {}], ['enh', {}], ['tips', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
   if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
   for (const k of Object.keys(SAVE.enh)) SAVE.enh[k] = clamp(Math.floor(+SAVE.enh[k]) || 0, 0, ENH_MAX);
   // v2.5 had a prestige that reset 기본 화력; it was removed in v2.6, so the level it took comes back

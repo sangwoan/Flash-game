@@ -188,6 +188,7 @@ requestAnimationFrame(frame);
 // Debug and balance-simulation hook (used by the headless balance bot).
 window.__bm = {
   get state() { return S; },
+  get stg() { return STG; }, // the level being played (benches read its rules)
   geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss' && br.type !== 'wall') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)

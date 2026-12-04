@@ -76,7 +76,7 @@ const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); retu
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
-  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick,
+  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (BAL.shieldRow, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
     hpMul: BAL.levelHp(g) * BAL.classicHard(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }

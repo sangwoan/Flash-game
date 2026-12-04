@@ -642,6 +642,11 @@ function startLevel(g) {
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
   else if (STG.trick) { showBanner('TRICK SHOT', L(`한 발에 공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번`, `Get ${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
+  else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
+    SAVE.tips.line = (SAVE.tips.line || 0) + 1;
+    showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');
+    S.banner.life = S.banner.max = 3.4;
+  }
   else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
 }
 function startEndless() {
@@ -786,6 +791,7 @@ function updateFx(dt) {
   prune(homers, notDone);
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.flash > 0) br.flash = Math.max(0, br.flash - dt * 9);
+    if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
   }

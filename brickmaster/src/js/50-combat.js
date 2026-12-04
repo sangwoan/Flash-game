@@ -402,6 +402,31 @@ function vaultBreak() {
   for (let i = 0; i < 6; i++) burst(W * (i + 0.5) / 6, GY + 120 + rnd() * 160, i % 2 ? TH.css.gold : TH.accent, 22, 420);
   sfx.whoosh(); sfx.slam(3); buzz(220);
 }
+// A ball off a steel plate (a shield brick or a boss, from below): the plate flashes and throws cold
+// sparks. The first few runs that meet one explain it once per run, at the spot (SAVE.tips counts).
+function plateFx(br, b) {
+  br.plate = 1;
+  if (parts.length < partCap() - 100) for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
+    parts.push(mkPart({ x: b.x, y: br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
+  }
+  const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
+  if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
+    S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스는 위가 약점', 'Bosses are weak on top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+  }
+}
+// A ball on a boss's weak top: hot sparks, now and then the multiplier
+function weakFx(br, b) {
+  if (parts.length < partCap() - 100) for (let i = 0; i < 2; i++) {
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, v = 200 + rnd() * 200;
+    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col: TH.css.hot, kind: 'spark', rot: 0, vr: 0, g: 0 }));
+  }
+  if (!S.tipped.weak && (SAVE.tips.weak || 0) < 4) {
+    S.tipped.weak = true; SAVE.tips.weak = (SAVE.tips.weak || 0) + 1;
+    texts.push(mkText(W / 2, br.Y - 16, L(`약점! 위에서 ×${BAL.bossTop}`, `Weak spot! ×${BAL.bossTop} from above`), TH.css.hot, 1.6, 12));
+  } else if ((S.weakN = (S.weakN || 0) + 1) % 25 === 0) texts.push(mkText(b.x, br.Y - 10, 'WEAK ×' + BAL.bossTop, TH.css.hot, 0.6, 10));
+}
 function hitBrick(br, b) {
   if (br.type === 'wall') { wallHit(br, b); return; }
   if (br.vault) { if (b.spent) wallHit(br, b); else vaultHit(br, b); return; }
@@ -421,8 +446,17 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
+  // v3.23 structures: a shield brick's plate shrugs off a ball from below, a boss is weak on top
+  // (b.face from collide; skills, lasers and blasts are not ball hits and land in full)
+  let plated = false;
+  if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
+  else if (br.type === 'boss' && STG.faces) {
+    if (b.face === 1) { d *= BAL.bossTop; weakFx(br, b); }
+    else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
+    else d *= BAL.bossSide;
+  }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
-  if (br.type === 'steel') sfx.steel(); else if (!b.iron) sfx.hit();
+  if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }

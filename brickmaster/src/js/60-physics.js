@@ -1,7 +1,7 @@
 // Ball movement. The ball collides as a square (AABB) against bricks, one axis at a time,
 // in sub-steps shorter than its radius so it never tunnels through a brick.
 function mkBall(x, y, vx, vy, temp) {
-  return { x, y, vx, vy, r: ballR(), alive: true, temp, split: false, ghost: new Set(), touched: new Set(), trail: [], rush: 0, fb: 0, iron: false };
+  return { x, y, vx, vy, r: ballR(), alive: true, temp, split: false, ghost: new Set(), touched: new Set(), trail: [], rush: 0, fb: 0, iron: false, face: 0 };
 }
 function overlaps(b, br) { return b.x + b.r > br.X && b.x - b.r < br.X + br.Wd && b.y + b.r > br.Y && b.y - b.r < br.Y + br.Ht; }
 
@@ -37,10 +37,14 @@ function collide(b, axis, prev) {
     if (isItem(br)) { touchItem(b, br, r, c); continue; }
     if (b.ghost.has(br) || !overlaps(b, br)) continue;
     // v3.17: the iron ball no longer ploughs through; it bounces and hits hard (see hitBrick)
-    if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) { b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue; }
+    if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) {
+      b.face = b.y > br.Y + br.Ht ? 2 : b.y < br.Y ? 1 : 0;
+      b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue;
+    }
     // Push out on the side the ball's centre is on (not by velocity sign), and never
     // through a wall: a ball squeezed between a brick and the wall bounces vertically.
-    let nx = null;
+    // b.face (v3.23) tells hitBrick which face was hit: 0 a side, 1 the top, 2 the underside.
+    let nx = null; b.face = 0;
     if (axis === 0) {
       const left = b.x < br.X + br.Wd / 2;
       nx = left ? br.X - b.r - 0.01 : br.X + br.Wd + b.r + 0.01;
@@ -48,7 +52,7 @@ function collide(b, axis, prev) {
       else nx = null;
     }
     if (nx === null) {
-      const up = b.y < br.Y + br.Ht / 2;
+      const up = b.y < br.Y + br.Ht / 2; b.face = up ? 1 : 2;
       b.y = up ? br.Y - b.r - 0.01 : br.Y + br.Ht + b.r + 0.01;
       b.vy = up ? -Math.abs(b.vy) : Math.abs(b.vy);
     }

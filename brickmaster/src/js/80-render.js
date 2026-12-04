@@ -97,6 +97,7 @@ function brickSprite(kind, col, w, h) {
     brickPath(0, 0, w, h, g); g.clip(); g.fillStyle = 'rgba(150,225,255,.22)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) g.fillRect(i, 2, 4, 2);
   } else if (kind === 'wall') wallBody(g, w, h);
+  else if (kind === 'armor') armorPlate(g, w, h);
   else if (kind === 'stripes') {
     g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 5; g.beginPath();
     for (let i = -h; i < w + h; i += 12) { g.moveTo(i, h); g.lineTo(i + h, 0); }
@@ -124,6 +125,36 @@ function wallBody(g, w, h) {
     g.fillStyle = '#0d1018'; g.beginPath(); g.arc(x + 0.6, y + 0.7, 2.1, 0, 6.283); g.fill();
     g.fillStyle = '#c3cce0'; g.beginPath(); g.arc(x, y, 1.7, 0, 6.283); g.fill();
   }
+}
+// Shield plate (v3.23): a riveted steel band along a shield brick's or a boss's underside, the same in
+// every theme. A ball from below glances off it (BAL.shieldBelow, BAL.bossBelow).
+function armorPlate(g, w, h) {
+  const ph = 7, y0 = h - ph;
+  g.save(); brickPath(0, 0, w, h, g); g.clip();
+  const gr = g.createLinearGradient(0, y0, 0, h);
+  gr.addColorStop(0, '#e4ebf7'); gr.addColorStop(0.3, '#97a3bb'); gr.addColorStop(1, '#3b4458');
+  g.fillStyle = gr; g.fillRect(-1, y0, w + 2, ph + 1);
+  g.fillStyle = 'rgba(8,10,18,.6)'; g.fillRect(-1, y0 - 1, w + 2, 1);
+  const n = Math.max(3, Math.round(w / 40));
+  for (let i = 0; i < n; i++) {
+    const x = 6 + (w - 12) * i / (n - 1);
+    g.fillStyle = '#1c2233'; g.beginPath(); g.arc(x + 0.4, y0 + 4.1, 1.5, 0, 6.283); g.fill();
+    g.fillStyle = '#eef3ff'; g.beginPath(); g.arc(x, y0 + 3.7, 1.15, 0, 6.283); g.fill();
+  }
+  g.restore();
+}
+// A boss's weak top (v3.23): a hot pulsing seam with arrows bobbing above it (BAL.bossTop); bricks
+// drawn later cover the arrows, so they show where the top can be reached
+function weakTop(w, now) {
+  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200);
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = TH.css.hot;
+  ctx.globalAlpha = a * 0.35; ctx.fillRect(0, -5, w, 11);
+  ctx.globalAlpha = a * 0.6; ctx.fillRect(2, -2.5, w - 4, 6);
+  ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -0.5, w - 10, 2);
+  ctx.fillStyle = TH.css.hot; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
+  for (let i = 0; i < n; i++) { const cx = w * (i + 0.5) / n, y = -15 + bob; ctx.moveTo(cx - 6, y); ctx.lineTo(cx + 6, y); ctx.lineTo(cx, y + 7); ctx.closePath(); }
+  ctx.fill();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // a brick look at the brick's origin, dx along x (the hit edge splits sideways)
 function drawSprite(c, w, h, dx = 0) { ctx.drawImage(c, dx - BRICK_PAD, -BRICK_PAD, w + BRICK_PAD * 2, h + BRICK_PAD * 2); }
@@ -347,6 +378,11 @@ function drawBrick(br, now) {
     ctx.fillRect(7, h - 6, 6, Math.min(6, 6 + wob)); ctx.fillRect(w - 16, h - 6, 6, 4 - wob); ctx.fillRect(w / 2, h - 6, 5, 6);
   } else if (br.type === 'chest') {
     if ((now / 400 + br.id) % 3 < 1) { ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 3, 3); ctx.fillRect(5, 7, 5, 1); ctx.fillRect(7, 5, 1, 5); }
+  }
+  if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
+    drawSprite(brickSprite('armor', '', w, h), w, h);
+    if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (br.type === 'boss') weakTop(w, now);
   }
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too

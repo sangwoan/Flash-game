@@ -44,7 +44,7 @@ function newRun() {
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
     shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, acidSeq: null, acidLabel: null, cleared: false,
-    gambles: { won: 0, lost: 0 }, trick: null, fixedX: null,
+    gambles: { won: 0, lost: 0 }, trick: null, fixedX: null, shieldRows: 0, tipped: {},
   };
   // star reward: every run opens with one random card already at level 1
   if (starPerk(2)) { const pool = Object.keys(UPG).filter(k => cardOpen(k) && k !== 'xp'); const k = pool[Math.floor(rnd() * pool.length)]; S.lv[k]++; UPG[k].apply(); S.starCard = k; }
@@ -52,7 +52,8 @@ function newRun() {
   grid.fill(null); skfx = []; parts = []; rings = []; bolts = []; texts = []; beams = []; homers = []; pops = []; bigWords = []; flyers = []; shards = []; mbFx = [];
   pillars = []; blooms = []; bgFlashes = [];
   if (STG.trick) buildTrick(STG.trick);
-  else for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); spawnRow(1 + i * BAL.startRowStep, false); }
+  else for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); S.openRow = i; spawnRow(1 + i * BAL.startRowStep, false); }
+  S.openRow = -1;
   rebuildGrid();
 }
 // A trick level's board (v3.21, TRICKS in 35-stages.js). Nothing moves or spawns; the vault core is on
@@ -108,13 +109,21 @@ function spawnRow(t, slide = true) {
   const boss = bossAt(t);
   if (boss) {
     const c = Math.floor(rnd() * (COLS - boss.span + 1));
-    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul, chapter: chapterOf(effTurn(t)) }, slide);
+    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)) }, slide);
     for (let k = 0; k < boss.span; k++) used[c + k] = true;
     S.bossIdx++; S.lastBossTurn = t; S.nextBossTurn = null; // the next one is timed when this one dies
     bossEntrance(boss.rank);
   }
   let placed = 0;
-  for (let c = 0; c < COLS; c++) {
+  // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
+  // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
+  // A level with shield lines has one in its opening wall at least (the third row from the bottom).
+  if (!boss && STG.faces && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+    const gaps = new Set();
+    while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
+    for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }
+    S.shieldRows++;
+  } else for (let c = 0; c < COLS; c++) {
     if (used[c] || rnd() > chance('density', t)) continue;
     let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0;
     const r = rnd();

@@ -70,6 +70,15 @@ const BAL = {
   // climb per turn at this fraction of the endless speed.
   classicPace: 0.58,
   bossHp: 6, mainBossHp: 9, stageBossHp: 8,
+  // v3.23 structures (classic; endless and trick levels keep the old rules), so a sprayed volley does far
+  // less than an aimed one. Shield bricks carry a steel plate underneath: a ball from below deals
+  // shieldBelow of its damage, from above or the side the usual (skills, lasers and blasts in full).
+  // They come as shield lines, a whole row of them but for shieldGaps open cells, each row a shield
+  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too and
+  // weak on top: a ball deals bossTop from above, bossBelow from below, bossSide from the side, and a
+  // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
+  shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
+  bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
   // Number inflation (classic): brick HP and gold both grow x1.13 per level (x1.84 per stage), so the
   // numbers climb from tens into K, M, B and beyond. 기본 화력 in the workshop multiplies damage by
   // dmgStep per level to keep up.
@@ -98,7 +107,13 @@ const BAL = {
   hpRamp: 1.031, hpLateFrom: 90, hpLate: 1.1225,
   // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
-  hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
+  hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)) * BAL.structHp(g),
+  // v3.23: brick HP set again around the structures (shield lines, boss faces): a multiplier by level,
+  // straight lines between the points of structPts [g, x] (flat before the first and after the last).
+  structHp: g => { const P = BAL.structPts; if (g <= P[0][0]) return P[0][1];
+    for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [a, x] = P[i - 1], [b, y] = P[i]; return x + (y - x) * (g - a) / (b - a); }
+    return P[P.length - 1][1]; },
+  structPts: [[0, 1], [199, 1]],
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
