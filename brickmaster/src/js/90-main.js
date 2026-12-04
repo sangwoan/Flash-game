@@ -203,6 +203,7 @@ window.__bm = {
   shoot(angle) { if (S.phase !== 'aim') return; S.aim = { x: Math.cos(angle), y: Math.sin(angle) }; fire(); },
   pick(i) { if (S.phase === 'levelup' && curChoices[i]) choose(curChoices[i]); },
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
+  topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },

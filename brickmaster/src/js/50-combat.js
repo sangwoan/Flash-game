@@ -413,19 +413,37 @@ function plateFx(br, b) {
   const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
   if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
     S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
-    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스는 위가 약점', 'Bosses are weak on top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
   }
 }
-// A ball on a boss's weak top: hot sparks, now and then the multiplier
-function weakFx(br, b) {
+// 헤드샷 (v3.25): a ball on a brick's top with the card: sparks thrown up in the card's colour, the
+// multiplier the first time in a run (a tip for the first few runs) and now and then after that
+function headFx(br, b, m) {
+  const col = UPG.headshot.col;
   if (parts.length < partCap() - 100) for (let i = 0; i < 2; i++) {
     const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, v = 200 + rnd() * 200;
-    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col: TH.css.hot, kind: 'spark', rot: 0, vr: 0, g: 0 }));
+    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col, kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
-  if (!S.tipped.weak && (SAVE.tips.weak || 0) < 4) {
-    S.tipped.weak = true; SAVE.tips.weak = (SAVE.tips.weak || 0) + 1;
-    texts.push(mkText(W / 2, br.Y - 16, L(`약점! 위에서 ×${BAL.bossTop}`, `Weak spot! ×${BAL.bossTop} from above`), TH.css.hot, 1.6, 12));
-  } else if ((S.weakN = (S.weakN || 0) + 1) % 25 === 0) texts.push(mkText(b.x, br.Y - 10, 'WEAK ×' + BAL.bossTop, TH.css.hot, 0.6, 10));
+  if (!S.tipped.head) {
+    S.tipped.head = true;
+    const tip = (SAVE.tips.head || 0) < 3; SAVE.tips.head = (SAVE.tips.head || 0) + 1;
+    texts.push(mkText(tip ? W / 2 : b.x, br.Y - 16, tip ? L(`헤드샷! 위에서 ×${fmtMul(m)}`, `Headshot! ×${fmtMul(m)} from above`) : 'HEADSHOT ×' + fmtMul(m), col, tip ? 1.6 : 0.8, tip ? 12 : 10));
+  } else if ((S.headN = (S.headN || 0) + 1) % 30 === 0) texts.push(mkText(b.x, br.Y - 10, 'HEADSHOT', col, 0.6, 10));
+}
+// 헤드샷 (v3.25): a brick broken by a hit from above passes what the blow had left down its column to the
+// next brick below, and on while some is left (6 bricks at most). On its own a hit from above mostly lands
+// on the top row, the bricks least in the way, and a big one is wasted on a brick it breaks anyway.
+function headDrop(br, x, left) {
+  let c = clamp(Math.floor(x / CW), br.c, br.c + br.span - 1), y0 = br.Y + br.Ht, n = 0;
+  for (let r = br.r + 1; r < ROWS && left > 1e-6 && n < 6; r++) {
+    const o = grid[r * COLS + c];
+    if (!o || o.dead || isItem(o)) continue;
+    if (o.type === 'wall' || o.vault) break;
+    if (pillars.length < (bgLite ? 8 : 16)) pillars.push({ x: c * CW + CW / 2, y: y0, y1: o.Y + 4, w: 9, col: UPG.headshot.col, life: 0.24, max: 0.24 });
+    o.kdx = 0; o.kdy = 1; dealDamage(o, left, false); n++;
+    if (!o.dead || !(o.hp < 0)) break;
+    left = -o.hp; y0 = o.Y + o.Ht; c = clamp(c, o.c, o.c + o.span - 1);
+  }
 }
 function hitBrick(br, b) {
   if (br.type === 'wall') { wallHit(br, b); return; }
@@ -451,13 +469,16 @@ function hitBrick(br, b) {
   let plated = false;
   if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
   else if (br.type === 'boss' && STG.faces) {
-    if (b.face === 1) { d *= BAL.bossTop; weakFx(br, b); }
+    if (b.face === 1) d *= BAL.bossTop;
     else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
     else d *= BAL.bossSide;
   }
+  const head = b.face === 1 && S.lv.headshot > 0; // 헤드샷 (v3.25)
+  if (head) { const m = topMul(); d *= m; headFx(br, b, m); }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
   if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
+  if (head && br.dead && br.hp < 0) headDrop(br, b.x, -br.hp);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
     ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang();

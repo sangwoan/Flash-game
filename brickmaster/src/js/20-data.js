@@ -11,6 +11,10 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // It used to plough through every brick at x1 / x2.2 / x3.4. Tuned with the skill benches (easy, hard, boss) to
 // about the old card: a bouncing ball reaches far fewer bricks than one that ploughs through, so each hit is big.
 const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_SPLASH = 0.5;
+// 헤드샷 (v3.25): a ball that hits a brick's top deals topMul(): BAL.headK more a level, scaled by the card's
+// mastery and boost like other cards, and a brick it breaks passes the rest down (headDrop in 50-combat.js).
+// Hits from above come from balls sent over the wall through the gaps.
+const topMul = () => S.lv.headshot ? 1 + BAL.headK * S.lv.headshot * S.mf.headshot : 1;
 const UPG = {
   multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
   power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
@@ -24,6 +28,7 @@ const UPG = {
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
   bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
   acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
+  headshot: { tag: 'HEADSHOT', get name() { return L('헤드샷', 'Headshot'); }, max: 3, col: '#ff4170', w: 1.8, desc: n => L(`공이 벽돌 위쪽을 맞히면 피해 ×${fmtMul(1 + BAL.headK * n)}, 그 벽돌을 부수면 남은 피해가 아래 벽돌로 내려감`, `Hits on top of a brick deal ×${fmtMul(1 + BAL.headK * n)}; breaking it sends what's left down to the brick below`), apply() {} },
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
@@ -64,6 +69,7 @@ const ICONS = {
   bounce: '<path d="M2.5 19.5h19"/><path d="M5 19.5l2-4h10l2 4"/><circle cx="12" cy="6.5" r="3"/><path d="M12 10.5v2"/>',
   acid: '<path d="M12 2.8s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
   shield: '<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  headshot: '<rect x="4" y="15.5" width="16" height="5.5" rx="1.5"/><path d="M12 2.5v9.5M8 8.5l4 4 4-4"/><path d="M4.5 12.5L2.5 11M19.5 12.5l2-1.5"/>', // a blow coming down on a brick's top
   xp: '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>',
   meteor: '<circle cx="15.5" cy="15.5" r="5"/><path d="M11.5 11.5L3 3M14 9.5L8 3.5M9.5 14L3.5 8"/>',
   frost: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>',

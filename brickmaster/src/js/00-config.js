@@ -78,11 +78,12 @@ const BAL = {
   // less than an aimed one. Shield bricks carry a steel plate underneath: a ball from below deals
   // shieldBelow of its damage, from above or the side the usual (skills, lasers and blasts in full).
   // They come as shield lines, a whole row of them but for shieldGaps open cells, each row a shield
-  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too and
-  // weak on top: a ball deals bossTop from above, bossBelow from below, bossSide from the side, and a
-  // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
+  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too: a ball
+  // deals bossTop from above, bossBelow from below, bossSide from the side, and a classic boss has bossHpK
+  // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3), the top takes x1 as on a
+  // shield brick; the 헤드샷 card adds headK a level to every hit from above (topMul in 20-data.js).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
-  bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
+  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 3, headK: 0.5,
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
   bossSpans: { boss: 2, main: 3, stage: 3 },

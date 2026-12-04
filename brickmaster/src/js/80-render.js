@@ -143,15 +143,16 @@ function armorPlate(g, w, h) {
   }
   g.restore();
 }
-// A boss's weak top (v3.23): a hot pulsing seam with arrows bobbing above it (BAL.bossTop); bricks
-// drawn later cover the arrows, so they show where the top can be reached
+// A boss's top with 헤드샷 (v3.25; v3.23-v3.24 it was a x3 weak spot for everyone): a pulsing seam in the
+// card's colour with arrows bobbing above it; bricks drawn later cover the arrows, so they show where the
+// top can be reached
 function weakTop(w, now) {
-  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200);
-  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = TH.css.hot;
+  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200), col = UPG.headshot.col;
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col;
   ctx.globalAlpha = a * 0.35; ctx.fillRect(0, -5, w, 11);
   ctx.globalAlpha = a * 0.6; ctx.fillRect(2, -2.5, w - 4, 6);
   ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -0.5, w - 10, 2);
-  ctx.fillStyle = TH.css.hot; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
+  ctx.fillStyle = col; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
   for (let i = 0; i < n; i++) { const cx = w * (i + 0.5) / n, y = -15 + bob; ctx.moveTo(cx - 6, y); ctx.lineTo(cx + 6, y); ctx.lineTo(cx, y + 7); ctx.closePath(); }
   ctx.fill();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -382,7 +383,7 @@ function drawBrick(br, now) {
   if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
     drawSprite(brickSprite('armor', '', w, h), w, h);
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    if (br.type === 'boss') weakTop(w, now);
+    if (br.type === 'boss' && S.lv.headshot) weakTop(w, now);
   }
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too
@@ -1240,6 +1241,11 @@ const ZONE_SHOWS = {
 function drawBreakLight() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < pillars.length; i++) { const p = pillars[i]; // a short shaft of light rising from a broken brick
+    if (p.y1 !== undefined) { // or 헤드샷's blow going down a column (v3.25), brightest where it lands
+      const k = p.life / p.max, w = p.w * (0.5 + 0.5 * k), gr = ctx.createLinearGradient(0, p.y, 0, p.y1);
+      gr.addColorStop(0, hexOf(p.col) + '00'); gr.addColorStop(1, hexOf(p.col) + 'dd');
+      ctx.globalAlpha = k; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, p.y, w, p.y1 - p.y); continue;
+    }
     const k = p.life / p.max, w = p.w * 0.35 * (0.4 + 0.6 * k), top = Math.max(TOP, p.y - 150 * (1.2 - 0.4 * k));
     const gr = ctx.createLinearGradient(0, p.y, 0, top); gr.addColorStop(0, hexOf(p.col) + '99'); gr.addColorStop(1, hexOf(p.col) + '00');
     ctx.globalAlpha = k * 0.7; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, top, w, p.y - top);
