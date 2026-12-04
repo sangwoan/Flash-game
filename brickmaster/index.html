@@ -553,7 +553,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.22.1'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.23'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -620,6 +620,15 @@ const BAL = {
   // climb per turn at this fraction of the endless speed.
   classicPace: 0.58,
   bossHp: 6, mainBossHp: 9, stageBossHp: 8,
+  // v3.23 structures (classic; endless and trick levels keep the old rules), so a sprayed volley does far
+  // less than an aimed one. Shield bricks carry a steel plate underneath: a ball from below deals
+  // shieldBelow of its damage, from above or the side the usual (skills, lasers and blasts in full).
+  // They come as shield lines, a whole row of them but for shieldGaps open cells, each row a shield
+  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too and
+  // weak on top: a ball deals bossTop from above, bossBelow from below, bossSide from the side, and a
+  // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
+  shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
+  bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
   // Number inflation (classic): brick HP and gold both grow x1.13 per level (x1.84 per stage), so the
   // numbers climb from tens into K, M, B and beyond. 기본 화력 in the workshop multiplies damage by
   // dmgStep per level to keep up.
@@ -649,6 +658,33 @@ const BAL = {
   // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
   hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
+  // v3.23: brick HP set again around the structures (shield lines, boss faces), one multiplier per
+  // classic level (structM[g], 1-1 = index 0; levelInfo leaves trick vaults at x1). Each was tuned by a
+  // progression bot that aims well, on the save it reached that level with: random aim clears about
+  // 15% of first tries (1-1 x1 as before, 1-2 about 30%), aimed play about 85% (DESIGN.md v3.23).
+  structHp: g => BAL.structM[Math.min(Math.max(0, g), BAL.structM.length - 1)],
+  structM: [
+    1, 1.28, 1.11, 1.15, 1.22, 1.41, 1.4, 1.45, 1.61, 1.67,  // 1-1 .. 2-5
+    1.65, 1.84, 1.95, 1.78, 1, 1.73, 1.68, 1.57, 1.73, 2.04,  // 3-1 .. 4-5
+    2.49, 2.56, 2.51, 2.35, 2, 2.09, 2.74, 3.14, 3.25, 3.34,  // 5-1 .. 6-5
+    2.3, 1.95, 1.82, 1.97, 1, 1.73, 1.61, 1.31, 1.09, 1,  // 7-1 .. 8-5
+    0.93, 0.97, 1.1, 1.33, 1.44, 2.14, 2, 1.93, 2.03, 1,  // 9-1 .. 10-5
+    1.19, 1.02, 0.9, 0.9, 0.9, 1.96, 1.72, 1.53, 1.62, 1.9,  // 11-1 .. 12-5
+    1.61, 1.46, 1.23, 1.05, 0.92, 0.91, 0.93, 0.97, 0.99, 1,  // 13-1 .. 14-5
+    1.44, 1.44, 1.28, 1.15, 1.11, 0.8, 0.83, 0.88, 0.91, 0.86,  // 15-1 .. 16-5
+    0.8, 0.76, 0.7, 0.69, 0.76, 0.81, 0.79, 0.83, 0.93, 1,  // 17-1 .. 18-5
+    0.95, 0.98, 0.95, 0.86, 0.81, 0.91, 1.14, 1.36, 1.45, 1.43,  // 19-1 .. 20-5
+    1.03, 0.88, 0.88, 1, 1, 0.76, 0.75, 0.86, 0.99, 1.04,  // 21-1 .. 22-5
+    0.91, 0.94, 0.9, 0.88, 0.95, 0.89, 0.83, 0.82, 0.81, 0.75,  // 23-1 .. 24-5
+    1.02, 1.27, 1.47, 1.45, 1, 1.11, 1.05, 1.11, 1.18, 1.12,  // 25-1 .. 26-5
+    1.58, 1.41, 1.3, 1.27, 1.19, 1.49, 1.47, 1.42, 1.24, 1,  // 27-1 .. 28-5
+    1.18, 1.2, 1.32, 1.49, 1.44, 1.24, 1.22, 1.28, 1.37, 1.35,  // 29-1 .. 30-5
+    1.73, 1.68, 1.7, 1.61, 1.42, 1.09, 1.17, 1.35, 1.43, 1,  // 31-1 .. 32-5
+    1.03, 1.1, 1.09, 1.05, 1.13, 1.45, 1.19, 1.04, 1.09, 1.17,  // 33-1 .. 34-5
+    1.69, 1.67, 1.5, 1.59, 1, 1.03, 1.02, 0.91, 0.87, 0.91,  // 35-1 .. 36-5
+    1.24, 1.19, 1.06, 0.98, 1.1, 0.8, 0.78, 0.68, 0.67, 0.75,  // 37-1 .. 38-5
+    0.67, 0.69, 0.68, 0.65, 1, 0.8, 0.92, 1.01, 1.05, 1.05,  // 39-1 .. 40-5
+  ],
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
@@ -2166,7 +2202,7 @@ function inkFor(col) {
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, tips: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -2194,7 +2230,7 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
-  for (const [k, d] of [['mastery', {}], ['enh', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
+  for (const [k, d] of [['mastery', {}], ['enh', {}], ['tips', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
   if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
   for (const k of Object.keys(SAVE.enh)) SAVE.enh[k] = clamp(Math.floor(+SAVE.enh[k]) || 0, 0, ENH_MAX);
   // v2.5 had a prestige that reset 기본 화력; it was removed in v2.6, so the level it took comes back
@@ -2301,9 +2337,9 @@ const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); retu
 function levelInfo(g) {
   const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
-  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick,
+  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (BAL.shieldRow, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g) * BAL.classicHard(g), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g)), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
 }
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
@@ -2404,7 +2440,7 @@ function newRun() {
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
     shield: 0, ironLeft: 0, encoreChecked: false, acidDone: false, acidSeq: null, acidLabel: null, cleared: false,
-    gambles: { won: 0, lost: 0 }, trick: null, fixedX: null,
+    gambles: { won: 0, lost: 0 }, trick: null, fixedX: null, shieldRows: 0, tipped: {},
   };
   // star reward: every run opens with one random card already at level 1
   if (starPerk(2)) { const pool = Object.keys(UPG).filter(k => cardOpen(k) && k !== 'xp'); const k = pool[Math.floor(rnd() * pool.length)]; S.lv[k]++; UPG[k].apply(); S.starCard = k; }
@@ -2412,7 +2448,8 @@ function newRun() {
   grid.fill(null); skfx = []; parts = []; rings = []; bolts = []; texts = []; beams = []; homers = []; pops = []; bigWords = []; flyers = []; shards = []; mbFx = [];
   pillars = []; blooms = []; bgFlashes = [];
   if (STG.trick) buildTrick(STG.trick);
-  else for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); spawnRow(1 + i * BAL.startRowStep, false); }
+  else for (let i = 0; i < BAL.startRows; i++) { shiftDown(false); rebuildGrid(); S.openRow = i; spawnRow(1 + i * BAL.startRowStep, false); }
+  S.openRow = -1;
   rebuildGrid();
 }
 // A trick level's board (v3.21, TRICKS in 35-stages.js). Nothing moves or spawns; the vault core is on
@@ -2468,13 +2505,21 @@ function spawnRow(t, slide = true) {
   const boss = bossAt(t);
   if (boss) {
     const c = Math.floor(rnd() * (COLS - boss.span + 1));
-    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul, chapter: chapterOf(effTurn(t)) }, slide);
+    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)) }, slide);
     for (let k = 0; k < boss.span; k++) used[c + k] = true;
     S.bossIdx++; S.lastBossTurn = t; S.nextBossTurn = null; // the next one is timed when this one dies
     bossEntrance(boss.rank);
   }
   let placed = 0;
-  for (let c = 0; c < COLS; c++) {
+  // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
+  // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
+  // A level with shield lines has one in its opening wall at least (the third row from the bottom).
+  if (!boss && STG.faces && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+    const gaps = new Set();
+    while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
+    for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }
+    S.shieldRows++;
+  } else for (let c = 0; c < COLS; c++) {
     if (used[c] || rnd() > chance('density', t)) continue;
     let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0;
     const r = rnd();
@@ -2946,6 +2991,31 @@ function vaultBreak() {
   for (let i = 0; i < 6; i++) burst(W * (i + 0.5) / 6, GY + 120 + rnd() * 160, i % 2 ? TH.css.gold : TH.accent, 22, 420);
   sfx.whoosh(); sfx.slam(3); buzz(220);
 }
+// A ball off a steel plate (a shield brick or a boss, from below): the plate flashes and throws cold
+// sparks. The first few runs that meet one explain it once per run, at the spot (SAVE.tips counts).
+function plateFx(br, b) {
+  br.plate = 1;
+  if (parts.length < partCap() - 100) for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
+    parts.push(mkPart({ x: b.x, y: br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
+  }
+  const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
+  if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
+    S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스는 위가 약점', 'Bosses are weak on top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+  }
+}
+// A ball on a boss's weak top: hot sparks, now and then the multiplier
+function weakFx(br, b) {
+  if (parts.length < partCap() - 100) for (let i = 0; i < 2; i++) {
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, v = 200 + rnd() * 200;
+    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col: TH.css.hot, kind: 'spark', rot: 0, vr: 0, g: 0 }));
+  }
+  if (!S.tipped.weak && (SAVE.tips.weak || 0) < 4) {
+    S.tipped.weak = true; SAVE.tips.weak = (SAVE.tips.weak || 0) + 1;
+    texts.push(mkText(W / 2, br.Y - 16, L(`약점! 위에서 ×${BAL.bossTop}`, `Weak spot! ×${BAL.bossTop} from above`), TH.css.hot, 1.6, 12));
+  } else if ((S.weakN = (S.weakN || 0) + 1) % 25 === 0) texts.push(mkText(b.x, br.Y - 10, 'WEAK ×' + BAL.bossTop, TH.css.hot, 0.6, 10));
+}
 function hitBrick(br, b) {
   if (br.type === 'wall') { wallHit(br, b); return; }
   if (br.vault) { if (b.spent) wallHit(br, b); else vaultHit(br, b); return; }
@@ -2965,8 +3035,17 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
+  // v3.23 structures: a shield brick's plate shrugs off a ball from below, a boss is weak on top
+  // (b.face from collide; skills, lasers and blasts are not ball hits and land in full)
+  let plated = false;
+  if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
+  else if (br.type === 'boss' && STG.faces) {
+    if (b.face === 1) { d *= BAL.bossTop; weakFx(br, b); }
+    else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
+    else d *= BAL.bossSide;
+  }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
-  if (br.type === 'steel') sfx.steel(); else if (!b.iron) sfx.hit();
+  if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
@@ -3193,7 +3272,7 @@ function drawSkillFx() {
 // Ball movement. The ball collides as a square (AABB) against bricks, one axis at a time,
 // in sub-steps shorter than its radius so it never tunnels through a brick.
 function mkBall(x, y, vx, vy, temp) {
-  return { x, y, vx, vy, r: ballR(), alive: true, temp, split: false, ghost: new Set(), touched: new Set(), trail: [], rush: 0, fb: 0, iron: false };
+  return { x, y, vx, vy, r: ballR(), alive: true, temp, split: false, ghost: new Set(), touched: new Set(), trail: [], rush: 0, fb: 0, iron: false, face: 0 };
 }
 function overlaps(b, br) { return b.x + b.r > br.X && b.x - b.r < br.X + br.Wd && b.y + b.r > br.Y && b.y - b.r < br.Y + br.Ht; }
 
@@ -3229,10 +3308,14 @@ function collide(b, axis, prev) {
     if (isItem(br)) { touchItem(b, br, r, c); continue; }
     if (b.ghost.has(br) || !overlaps(b, br)) continue;
     // v3.17: the iron ball no longer ploughs through; it bounces and hits hard (see hitBrick)
-    if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) { b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue; }
+    if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) {
+      b.face = b.y > br.Y + br.Ht ? 2 : b.y < br.Y ? 1 : 0;
+      b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue;
+    }
     // Push out on the side the ball's centre is on (not by velocity sign), and never
     // through a wall: a ball squeezed between a brick and the wall bounces vertically.
-    let nx = null;
+    // b.face (v3.23) tells hitBrick which face was hit: 0 a side, 1 the top, 2 the underside.
+    let nx = null; b.face = 0;
     if (axis === 0) {
       const left = b.x < br.X + br.Wd / 2;
       nx = left ? br.X - b.r - 0.01 : br.X + br.Wd + b.r + 0.01;
@@ -3240,7 +3323,7 @@ function collide(b, axis, prev) {
       else nx = null;
     }
     if (nx === null) {
-      const up = b.y < br.Y + br.Ht / 2;
+      const up = b.y < br.Y + br.Ht / 2; b.face = up ? 1 : 2;
       b.y = up ? br.Y - b.r - 0.01 : br.Y + br.Ht + b.r + 0.01;
       b.vy = up ? -Math.abs(b.vy) : Math.abs(b.vy);
     }
@@ -3956,6 +4039,11 @@ function startLevel(g) {
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
   else if (STG.trick) { showBanner('TRICK SHOT', L(`한 발에 공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번`, `Get ${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
+  else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
+    SAVE.tips.line = (SAVE.tips.line || 0) + 1;
+    showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');
+    S.banner.life = S.banner.max = 3.4;
+  }
   else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
 }
 function startEndless() {
@@ -4106,6 +4194,7 @@ function updateFx(dt) {
   prune(homers, notDone);
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.flash > 0) br.flash = Math.max(0, br.flash - dt * 9);
+    if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
   }
@@ -4510,6 +4599,7 @@ function brickSprite(kind, col, w, h) {
     brickPath(0, 0, w, h, g); g.clip(); g.fillStyle = 'rgba(150,225,255,.22)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(220,248,255,.7)'; for (let i = 4; i < w - 4; i += 9) g.fillRect(i, 2, 4, 2);
   } else if (kind === 'wall') wallBody(g, w, h);
+  else if (kind === 'armor') armorPlate(g, w, h);
   else if (kind === 'stripes') {
     g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 5; g.beginPath();
     for (let i = -h; i < w + h; i += 12) { g.moveTo(i, h); g.lineTo(i + h, 0); }
@@ -4537,6 +4627,36 @@ function wallBody(g, w, h) {
     g.fillStyle = '#0d1018'; g.beginPath(); g.arc(x + 0.6, y + 0.7, 2.1, 0, 6.283); g.fill();
     g.fillStyle = '#c3cce0'; g.beginPath(); g.arc(x, y, 1.7, 0, 6.283); g.fill();
   }
+}
+// Shield plate (v3.23): a riveted steel band along a shield brick's or a boss's underside, the same in
+// every theme. A ball from below glances off it (BAL.shieldBelow, BAL.bossBelow).
+function armorPlate(g, w, h) {
+  const ph = 7, y0 = h - ph;
+  g.save(); brickPath(0, 0, w, h, g); g.clip();
+  const gr = g.createLinearGradient(0, y0, 0, h);
+  gr.addColorStop(0, '#e4ebf7'); gr.addColorStop(0.3, '#97a3bb'); gr.addColorStop(1, '#3b4458');
+  g.fillStyle = gr; g.fillRect(-1, y0, w + 2, ph + 1);
+  g.fillStyle = 'rgba(8,10,18,.6)'; g.fillRect(-1, y0 - 1, w + 2, 1);
+  const n = Math.max(3, Math.round(w / 40));
+  for (let i = 0; i < n; i++) {
+    const x = 6 + (w - 12) * i / (n - 1);
+    g.fillStyle = '#1c2233'; g.beginPath(); g.arc(x + 0.4, y0 + 4.1, 1.5, 0, 6.283); g.fill();
+    g.fillStyle = '#eef3ff'; g.beginPath(); g.arc(x, y0 + 3.7, 1.15, 0, 6.283); g.fill();
+  }
+  g.restore();
+}
+// A boss's weak top (v3.23): a hot pulsing seam with arrows bobbing above it (BAL.bossTop); bricks
+// drawn later cover the arrows, so they show where the top can be reached
+function weakTop(w, now) {
+  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200);
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = TH.css.hot;
+  ctx.globalAlpha = a * 0.35; ctx.fillRect(0, -5, w, 11);
+  ctx.globalAlpha = a * 0.6; ctx.fillRect(2, -2.5, w - 4, 6);
+  ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -0.5, w - 10, 2);
+  ctx.fillStyle = TH.css.hot; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
+  for (let i = 0; i < n; i++) { const cx = w * (i + 0.5) / n, y = -15 + bob; ctx.moveTo(cx - 6, y); ctx.lineTo(cx + 6, y); ctx.lineTo(cx, y + 7); ctx.closePath(); }
+  ctx.fill();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // a brick look at the brick's origin, dx along x (the hit edge splits sideways)
 function drawSprite(c, w, h, dx = 0) { ctx.drawImage(c, dx - BRICK_PAD, -BRICK_PAD, w + BRICK_PAD * 2, h + BRICK_PAD * 2); }
@@ -4760,6 +4880,11 @@ function drawBrick(br, now) {
     ctx.fillRect(7, h - 6, 6, Math.min(6, 6 + wob)); ctx.fillRect(w - 16, h - 6, 6, 4 - wob); ctx.fillRect(w / 2, h - 6, 5, 6);
   } else if (br.type === 'chest') {
     if ((now / 400 + br.id) % 3 < 1) { ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 3, 3); ctx.fillRect(5, 7, 5, 1); ctx.fillRect(7, 5, 1, 5); }
+  }
+  if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
+    drawSprite(brickSprite('armor', '', w, h), w, h);
+    if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (br.type === 'boss') weakTop(w, now);
   }
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too
@@ -6321,6 +6446,7 @@ requestAnimationFrame(frame);
 // Debug and balance-simulation hook (used by the headless balance bot).
 window.__bm = {
   get state() { return S; },
+  get stg() { return STG; }, // the level being played (benches read its rules)
   geo: { W, H, TOP, GY, RH, ROWS, FB, LY }, // field geometry, for tests
   rebuild: () => rebuildGrid(), // after a test edits S.bricks by hand
   smash: n => { let k = 0; for (const br of S.bricks.slice()) { if (k >= n) break; if (!br.dead && !isItem(br) && br.type !== 'boss' && br.type !== 'wall') { kill(br); k++; } } return k; }, // break n bricks now (effect tests)

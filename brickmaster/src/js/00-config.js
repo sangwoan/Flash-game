@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.22.1'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.23'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,13 +108,34 @@ const BAL = {
   hpRamp: 1.031, hpLateFrom: 90, hpLate: 1.1225,
   // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
-  hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)) * BAL.structHp(g),
-  // v3.23: brick HP set again around the structures (shield lines, boss faces): a multiplier by level,
-  // straight lines between the points of structPts [g, x] (flat before the first and after the last).
-  structHp: g => { const P = BAL.structPts; if (g <= P[0][0]) return P[0][1];
-    for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [a, x] = P[i - 1], [b, y] = P[i]; return x + (y - x) * (g - a) / (b - a); }
-    return P[P.length - 1][1]; },
-  structPts: [[0, 1], [199, 1]],
+  hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
+  // v3.23: brick HP set again around the structures (shield lines, boss faces), one multiplier per
+  // classic level (structM[g], 1-1 = index 0; levelInfo leaves trick vaults at x1). Each was tuned by a
+  // progression bot that aims well, on the save it reached that level with: random aim clears about
+  // 15% of first tries (1-1 x1 as before, 1-2 about 30%), aimed play about 85% (DESIGN.md v3.23).
+  structHp: g => BAL.structM[Math.min(Math.max(0, g), BAL.structM.length - 1)],
+  structM: [
+    1, 1.28, 1.11, 1.15, 1.22, 1.41, 1.4, 1.45, 1.61, 1.67,  // 1-1 .. 2-5
+    1.65, 1.84, 1.95, 1.78, 1, 1.73, 1.68, 1.57, 1.73, 2.04,  // 3-1 .. 4-5
+    2.49, 2.56, 2.51, 2.35, 2, 2.09, 2.74, 3.14, 3.25, 3.34,  // 5-1 .. 6-5
+    2.3, 1.95, 1.82, 1.97, 1, 1.73, 1.61, 1.31, 1.09, 1,  // 7-1 .. 8-5
+    0.93, 0.97, 1.1, 1.33, 1.44, 2.14, 2, 1.93, 2.03, 1,  // 9-1 .. 10-5
+    1.19, 1.02, 0.9, 0.9, 0.9, 1.96, 1.72, 1.53, 1.62, 1.9,  // 11-1 .. 12-5
+    1.61, 1.46, 1.23, 1.05, 0.92, 0.91, 0.93, 0.97, 0.99, 1,  // 13-1 .. 14-5
+    1.44, 1.44, 1.28, 1.15, 1.11, 0.8, 0.83, 0.88, 0.91, 0.86,  // 15-1 .. 16-5
+    0.8, 0.76, 0.7, 0.69, 0.76, 0.81, 0.79, 0.83, 0.93, 1,  // 17-1 .. 18-5
+    0.95, 0.98, 0.95, 0.86, 0.81, 0.91, 1.14, 1.36, 1.45, 1.43,  // 19-1 .. 20-5
+    1.03, 0.88, 0.88, 1, 1, 0.76, 0.75, 0.86, 0.99, 1.04,  // 21-1 .. 22-5
+    0.91, 0.94, 0.9, 0.88, 0.95, 0.89, 0.83, 0.82, 0.81, 0.75,  // 23-1 .. 24-5
+    1.02, 1.27, 1.47, 1.45, 1, 1.11, 1.05, 1.11, 1.18, 1.12,  // 25-1 .. 26-5
+    1.58, 1.41, 1.3, 1.27, 1.19, 1.49, 1.47, 1.42, 1.24, 1,  // 27-1 .. 28-5
+    1.18, 1.2, 1.32, 1.49, 1.44, 1.24, 1.22, 1.28, 1.37, 1.35,  // 29-1 .. 30-5
+    1.73, 1.68, 1.7, 1.61, 1.42, 1.09, 1.17, 1.35, 1.43, 1,  // 31-1 .. 32-5
+    1.03, 1.1, 1.09, 1.05, 1.13, 1.45, 1.19, 1.04, 1.09, 1.17,  // 33-1 .. 34-5
+    1.69, 1.67, 1.5, 1.59, 1, 1.03, 1.02, 0.91, 0.87, 0.91,  // 35-1 .. 36-5
+    1.24, 1.19, 1.06, 0.98, 1.1, 0.8, 0.78, 0.68, 0.67, 0.75,  // 37-1 .. 38-5
+    0.67, 0.69, 0.68, 0.65, 1, 0.8, 0.92, 1.01, 1.05, 1.05,  // 39-1 .. 40-5
+  ],
   classicHp: 2.2,
   // v1.7: a run builds up over a long level: about LV 5 by the boss on turn 20 and LV 9 by the main
   // boss on turn 40. XP chests give a whole level.
