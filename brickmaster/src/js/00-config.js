@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.24'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.25'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -80,10 +80,11 @@ const BAL = {
   // They come as shield lines, a whole row of them but for shieldGaps open cells, each row a shield
   // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too: a ball
   // deals bossTop from above, bossBelow from below, bossSide from the side, and a classic boss has bossHpK
-  // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3), the top takes x1 as on a
-  // shield brick; the 헤드샷 card adds headK a level to every hit from above (topMul in 20-data.js).
+  // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3): the top takes x1 as on a
+  // shield brick, and bosses have 1.75x the HP (was 3x). The 헤드샷 card makes hits from above deal
+  // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
-  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 3, headK: 0.5,
+  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
   bossSpans: { boss: 2, main: 3, stage: 3 },

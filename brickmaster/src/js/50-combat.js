@@ -416,23 +416,24 @@ function plateFx(br, b) {
     texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
   }
 }
-// 헤드샷 (v3.25): a ball on a brick's top with the card: sparks thrown up in the card's colour, the
-// multiplier the first time in a run (a tip for the first few runs) and now and then after that
+// 헤드샷 (v3.25): a ball striking down with the card: sparks thrown up in the card's colour, the multiplier
+// the first time in a run (a tip for the first few runs) and a HEADSHOT now and then after that (1.5 s apart)
 function headFx(br, b, m) {
-  const col = UPG.headshot.col;
+  const col = UPG.headshot.col, y = b.face === 1 ? br.Y : b.y;
   if (parts.length < partCap() - 100) for (let i = 0; i < 2; i++) {
     const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, v = 200 + rnd() * 200;
-    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col, kind: 'spark', rot: 0, vr: 0, g: 0 }));
+    parts.push(mkPart({ x: b.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col, kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
+  const t = S.turn * 1000 + S.turnTime;
   if (!S.tipped.head) {
-    S.tipped.head = true;
+    S.tipped.head = true; S.headT = t;
     const tip = (SAVE.tips.head || 0) < 3; SAVE.tips.head = (SAVE.tips.head || 0) + 1;
-    texts.push(mkText(tip ? W / 2 : b.x, br.Y - 16, tip ? L(`헤드샷! 위에서 ×${fmtMul(m)}`, `Headshot! ×${fmtMul(m)} from above`) : 'HEADSHOT ×' + fmtMul(m), col, tip ? 1.6 : 0.8, tip ? 12 : 10));
-  } else if ((S.headN = (S.headN || 0) + 1) % 30 === 0) texts.push(mkText(b.x, br.Y - 10, 'HEADSHOT', col, 0.6, 10));
+    texts.push(mkText(tip ? W / 2 : b.x, y - 16, tip ? L(`헤드샷! 위에서 내려찍으면 ×${fmtMul(m)}`, `Headshot! ×${fmtMul(m)} striking down`) : 'HEADSHOT ×' + fmtMul(m), col, tip ? 1.6 : 0.8, tip ? 12 : 10));
+  } else if (t - (S.headT || 0) > 1.5) { S.headT = t; texts.push(mkText(b.x, y - 10, 'HEADSHOT', col, 0.6, 10)); }
 }
-// 헤드샷 (v3.25): a brick broken by a hit from above passes what the blow had left down its column to the
-// next brick below, and on while some is left (6 bricks at most). On its own a hit from above mostly lands
-// on the top row, the bricks least in the way, and a big one is wasted on a brick it breaks anyway.
+// 헤드샷 (v3.25): a brick broken by a blow from above passes what the blow had left down its column to the
+// next brick below, and on while some is left (6 bricks at most), so a big hit isn't wasted on a brick it
+// breaks anyway.
 function headDrop(br, x, left) {
   let c = clamp(Math.floor(x / CW), br.c, br.c + br.span - 1), y0 = br.Y + br.Ht, n = 0;
   for (let r = br.r + 1; r < ROWS && left > 1e-6 && n < 6; r++) {
@@ -464,8 +465,8 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
-  // v3.23 structures: a shield brick's plate shrugs off a ball from below, a boss is weak on top
-  // (b.face from collide; skills, lasers and blasts are not ball hits and land in full)
+  // v3.23 structures: a shield brick's plate shrugs off a ball from below, and so does a boss's (v3.25:
+  // its top takes x1 too, no longer x3; b.face from collide; skills, lasers and blasts land in full)
   let plated = false;
   if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
   else if (br.type === 'boss' && STG.faces) {
@@ -473,7 +474,9 @@ function hitBrick(br, b) {
     else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
     else d *= BAL.bossSide;
   }
-  const head = b.face === 1 && S.lv.headshot > 0; // 헤드샷 (v3.25)
+  // 헤드샷 (v3.25): a ball coming down onto the brick, on its top or a side on the way down (collide only
+  // turns vx round on a side hit, so vy still says which way the ball was going)
+  const head = S.lv.headshot > 0 && (b.face === 1 || (b.face === 0 && b.vy > 0));
   if (head) { const m = topMul(); d *= m; headFx(br, b, m); }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
   if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();
