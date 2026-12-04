@@ -33,13 +33,16 @@ addEventListener('resize', resize);
 window.__bmResize = resize; // the Android app calls this when the cutout insets arrive
 gfxLevel = gfxWanted(); bgLite = gfxLevel >= 1; resize();
 
-// Aim by pointing where the shot should go; drag below the launcher line to cancel.
+// Aim by pointing where the shot should go; drag below the launcher line to cancel. v3.24: or put a thumb
+// on the launch pad round the ball (PAD.hit) and drag: the shot goes from the ball toward the finger as
+// before (below the line too, it then aims as low as allowed), and letting go on the ball cancels.
 function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - FOY }; }
 function setAim(e) {
   const p = toLocal(e);
-  if (p.y > LY - 8) { S.aimOk = false; return; }
   let dx = p.x - S.launchX, dy = p.y - LY;
-  const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+  const len = Math.hypot(dx, dy) || 1;
+  if (S.padAim ? len < PAD.dead : p.y > LY - 8) { S.aimOk = false; return; }
+  dx /= len; dy /= len;
   const minDy = -0.14;
   if (dy > minDy) { dy = minDy; dx = Math.sign(dx || 1) * Math.sqrt(1 - dy * dy); }
   S.aim = { x: dx, y: dy }; S.aimOk = true;
@@ -47,7 +50,8 @@ function setAim(e) {
 cv.addEventListener('pointerdown', e => {
   ensureAudio();
   if (S.phase !== 'aim') return;
-  S.aiming = true;
+  const p = toLocal(e);
+  S.aiming = true; S.padAim = Math.hypot(p.x - S.launchX, p.y - LY) <= PAD.hit;
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   setAim(e);
 });

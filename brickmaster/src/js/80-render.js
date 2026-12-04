@@ -1249,7 +1249,7 @@ function drawBreakLight() {
 }
 
 function drawAim() {
-  const { pre, post, hit } = aimPath(), r = ballR(), clear = r * AIM_RING[1] + 5; // dots start outside the aiming ring
+  const { pre, post, hit } = aimPath(), r = ballR(), clear = PAD.r * 1.06 + 6; // dots start outside the launch pad
   ctx.fillStyle = TH.light ? TH.hud.ink : '#ffffff';
   for (let i = 0; i < pre.length; i += 2) { if (Math.hypot(pre[i] - S.launchX, pre[i + 1] - LY) < clear) continue; ctx.globalAlpha = 0.95 - (i / pre.length) * 0.45; ctx.beginPath(); ctx.arc(pre[i], pre[i + 1], 2.4, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = TH.accent;
@@ -1258,30 +1258,42 @@ function drawAim() {
   if (hit) { ctx.strokeStyle = TH.light ? TH.hud.ink : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hit.x, hit.y, r, 0, Math.PI * 2); ctx.stroke(); }
 }
 
-// v3.24: an aiming ring over the launcher ball, cut off at the floor line. Faint and slowly breathing while
-// the shot waits; while aiming it tightens and brightens, and a short arc with a chevron points along the
-// shot. It eases in and out (aimRingK), and fades as the volley leaves.
-const AIM_RING = [2.75, 2.4]; // ring radius in ball radii: waiting, aiming
-let aimRingK = 0, aimRingT = 0;
-function drawAimRing(now) {
-  const dt = clamp((now - aimRingT) / 1000, 0, 0.05); aimRingT = now;
-  const want = S.phase === 'aim' ? (S.aiming && S.aimOk ? 1 : 0.4) : 0;
-  aimRingK += (want - aimRingK) * Math.min(1, dt * 14);
-  if (aimRingK < 0.02) return;
-  const act = clamp((aimRingK - 0.4) / 0.6, 0, 1), r = ballR(), x = S.launchX, y = LY; // act: 0 waiting .. 1 aiming
-  const R = r * (AIM_RING[0] + (AIM_RING[1] - AIM_RING[0]) * act), cut = Math.asin(clamp((r + 1) / R, 0, 1)); // the floor line
-  const ink = TH.light ? TH.hud.ink : '#ffffff';
+// v3.24: the launch pad, a ring around the launcher ball to put a thumb on (PAD; input in 90-main.js).
+// Waiting: a glass disc ringed in the stage's two colours, breathing, with a light running round it and
+// ticks over the top half for the directions a shot can take. Held: it grows a little and brightens, and
+// a knob with a short arc sits on the ring where the shot will go. It pops in when a turn starts and
+// fades as the volley leaves.
+let padK = 0, padHold = 0, padT = 0;
+function padRadius() { return PAD.r * (0.82 + 0.18 * padK) * (1 + 0.06 * padHold); }
+function drawLaunchPad(now) {
+  const dt = clamp((now - padT) / 1000, 0, 0.05); padT = now;
+  const show = S.phase === 'aim' ? 1 : 0, held = show && S.aiming ? 1 : 0;
+  padK += (show - padK) * Math.min(1, dt * (show ? 9 : 16));
+  padHold += (held - padHold) * Math.min(1, dt * 14);
+  if (padK < 0.02) return;
+  const x = S.launchX, y = LY, A = hexOf(TH.accent), B = hexOf(TH.accent2 || TH.accent), R = padRadius(), k = padK, h = padHold;
   ctx.save(); ctx.lineCap = 'round';
-  ctx.strokeStyle = ink; ctx.lineWidth = 1.3;
-  ctx.globalAlpha = Math.min(1, aimRingK / 0.4) * ((0.2 + 0.07 * Math.sin(now / 450)) * (1 - act) + 0.38 * act);
-  ctx.beginPath(); ctx.arc(x, y, R, cut, Math.PI - cut, true); ctx.stroke();
-  if (act > 0.01 && S.aim) {
-    const a = Math.atan2(S.aim.y, S.aim.x), ux = Math.cos(a), uy = Math.sin(a), d = R + 5.5;
-    ctx.globalAlpha = act; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.arc(x, y, R, a - 0.4, a + 0.4); ctx.stroke();
-    ctx.lineWidth = 1.8; ctx.beginPath(); // the chevron, just outside the ring
-    ctx.moveTo(x + ux * d - uy * 3.5 - ux * 3.2, y + uy * d + ux * 3.5 - uy * 3.2); ctx.lineTo(x + ux * d, y + uy * d);
-    ctx.lineTo(x + ux * d + uy * 3.5 - ux * 3.2, y + uy * d - ux * 3.5 - uy * 3.2); ctx.stroke();
+  const disc = ctx.createRadialGradient(x, y, R * 0.25, x, y, R); // the glass
+  disc.addColorStop(0, A + '00'); disc.addColorStop(1, A + (h > 0.5 ? '40' : '2a'));
+  ctx.globalAlpha = k; ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  let ring = A; // the stage's two colours round the ring (one colour where conic gradients are missing)
+  if (ctx.createConicGradient) { ring = ctx.createConicGradient(-Math.PI / 2, x, y); ring.addColorStop(0, A); ring.addColorStop(0.5, B); ring.addColorStop(1, A); }
+  ctx.strokeStyle = ring; ctx.lineWidth = 2 + h;
+  ctx.globalAlpha = k * (0.6 + 0.12 * Math.sin(now / 520) * (1 - h) + 0.35 * h);
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+  if (h < 0.98) { // a light running round it while it waits
+    const a0 = now / 650; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.globalAlpha = k * (1 - h) * 0.55;
+    ctx.beginPath(); ctx.arc(x, y, R, a0, a0 + 0.55); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.globalAlpha = k * (0.25 + 0.25 * h); ctx.beginPath(); // ticks over the top
+  for (let i = 1; i < 8; i++) { const a = -Math.PI + i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(x + c * (R + 3), y + s * (R + 3)); ctx.lineTo(x + c * (R + 6.5), y + s * (R + 6.5)); }
+  ctx.stroke();
+  if (h > 0.02 && S.aimOk && S.aim) { // where the shot goes: an arc and a knob on the ring
+    const a = Math.atan2(S.aim.y, S.aim.x), kx = x + Math.cos(a) * R, ky = y + Math.sin(a) * R;
+    ctx.globalAlpha = h; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, R, a - 0.32, a + 0.32); ctx.stroke();
+    ctx.drawImage(glow(A), kx - 13, ky - 13, 26, 26);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(kx, ky, 4.2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -1493,18 +1505,25 @@ function draw(now) {
 
   // launcher
   const r = ballR(), bc = ballColor();
-  ctx.strokeStyle = TH.hud.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
+  const gap = padK > 0.02 ? Math.sqrt(Math.max(0, padRadius() ** 2 - (r + 1) ** 2)) * Math.min(1, padK * 2) : 0; // the floor line opens under the pad
+  ctx.strokeStyle = TH.hud.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LY + r + 1); ctx.lineTo(Math.max(0, S.launchX - gap), LY + r + 1);
+  ctx.moveTo(Math.min(W, S.launchX + gap), LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
+  drawLaunchPad(now);
   if (S.phase !== 'fire' || S.toFire > 0) {
     const kick = 1 + S.kick * 0.5;
     ctx.drawImage(glow(TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
     ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(S.launchX, LY, r * kick, 0, Math.PI * 2); ctx.fill();
     if (TH.light) { ctx.strokeStyle = TH.hud.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
   }
-  drawAimRing(now);
   if (S.nextLaunchX !== null) { ctx.strokeStyle = TH.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S.nextLaunchX, LY, r, 0, Math.PI * 2); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const cnt = S.phase === 'fire' ? S.toFire : S.balls;
-  if (cnt > 0) outlined('x' + cnt, clamp(S.launchX, 30, W - 30), LY + 26, TH.css.ink, 10);
+  if (cnt > 0) { // beside the pad, moving out of the way of a low shot
+    const fits = sd => S.launchX + sd * (PAD.r + 34) > 0 && S.launchX + sd * (PAD.r + 34) < W;
+    let side = fits(1) ? 1 : -1;
+    if (S.aiming && S.aimOk && S.aim && Math.sign(S.aim.x) === side && S.aim.y > -0.45 && fits(-side)) side = -side;
+    outlined('x' + cnt, S.launchX + side * (PAD.r + 17), LY + 1, TH.css.ink, 10);
+  }
   if (S.orbsGot) outlined('+' + S.orbsGot, clamp(S.nextLaunchX ?? S.launchX, 30, W - 30), LY + 42, TH.accent, 8);
 
   drawParticles();
@@ -1663,7 +1682,7 @@ function draw(now) {
     outlined('FAST x' + Math.round(S.timeScale), W / 2, H - 22, TH.accent, 9);
   } else if (S.phase === 'aim' && !S.aiming) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300);
-    outlined('HOLD & AIM', W / 2, H - 22, TH.css.dim, 8); ctx.globalAlpha = 1;
+    outlined('HOLD & AIM', clamp(S.launchX, 46, W - 46), H - 22, TH.css.dim, 8); ctx.globalAlpha = 1; // under the launch pad
   }
   ctx.restore(); // end field
   // the HUD stays at the top of the screen, just under the camera cutout

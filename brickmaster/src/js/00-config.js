@@ -7,6 +7,9 @@ const GY = TOP + RH;
 const GAME_VER = '3.24'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
+// v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
+// starts a drag from it, and its middle, where letting go cancels the shot.
+const PAD = { r: 30, hit: 50, dead: 13 };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = Math.random;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
