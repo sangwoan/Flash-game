@@ -415,7 +415,7 @@ function drawBrick(br, now) {
   if (TH.numInk === 'auto' && ink === '#ffffff') { ctx.fillStyle = 'rgba(30,20,60,.25)'; ctx.fillText(label, w / 2, h / 2 + 2.5); }
   if (TH.numStroke) { ctx.strokeStyle = TH.numStroke; ctx.lineWidth = 3; ctx.strokeText(label, w / 2, h / 2 + 1); }
   ctx.fillStyle = ink; ctx.fillText(label, w / 2, h / 2 + 1);
-  if (big) { // a gold crown on each side of the name
+  if (big && ctx.measureText(label).width + 52 <= w) { // a gold crown on each side of the name, when there is room (v3.24 classic bosses are 3 cells)
     const tw = ctx.measureText(label).width;
     ctx.fillStyle = TH.css.gold;
     for (const x0 of [w / 2 - tw / 2 - 22, w / 2 + tw / 2 + 7]) crown(x0, h / 2 - 6);

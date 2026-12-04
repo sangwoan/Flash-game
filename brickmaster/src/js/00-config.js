@@ -80,6 +80,9 @@ const BAL = {
   // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
   bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
+  // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
+  // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
+  bossSpans: { boss: 2, main: 3, stage: 3 },
   // Number inflation (classic): brick HP and gold both grow x1.13 per level (x1.84 per stage), so the
   // numbers climb from tens into K, M, B and beyond. 기본 화력 in the workshop multiplies damage by
   // dmgStep per level to keep up.
