@@ -796,7 +796,9 @@ function updateFx(dt) {
   for (let i = 0; i < bigWords.length; i++) { const w = bigWords[i]; w.life -= dt; } prune(bigWords, alive);
   for (let i = 0; i < flyers.length; i++) { const c = flyers[i]; c.t += dt; if (c.t >= c.dur) { c.done = true; S.goldBump = 1; sfx.tick(); } }
   prune(flyers, notDone);
-  for (let i = 0; i < texts.length; i++) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } prune(texts, alive, 60);
+  // floating numbers: the newest 60, 36 on lighter graphics (v3.25: 60 outlined numbers were 11-14 ms on a
+  // software-drawn screen in the heaviest volleys)
+  for (let i = 0; i < texts.length; i++) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } prune(texts, alive, bgLite ? 36 : 60);
   const tx = S.nextLaunchX ?? S.launchX;
   for (let i = 0; i < homers.length; i++) { const h = homers[i]; const d = tx - h.x; h.x += Math.sign(d) * Math.min(Math.abs(d), 900 * dt); if (Math.abs(d) < 1) h.done = true; }
   prune(homers, notDone);
