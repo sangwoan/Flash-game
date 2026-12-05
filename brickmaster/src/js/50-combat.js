@@ -25,9 +25,12 @@ function flyCoin(x, y) {
 }
 const COMBO_MILES = [8, 15, 25, 40, 60];
 
+// v3.27: the HP that skills take a share of (meteor, black hole, acid, zap): a brick's own max HP; a boss's
+// counts as an ordinary brick spawned this turn (BAL.hpBossRef), so the shares never melt a boss.
+const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : br.maxHp;
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br) || br.type === 'wall' || br.vault) return; // trick-level walls take nothing; the vault core counts balls (vaultHit)
-  if (br.frostUntil >= S.turn) d *= 1 + 0.35 * S.lv.frost * S.mf.frost;            // frozen by 서리
+  if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
@@ -221,7 +224,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * fireRad(S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -254,7 +257,7 @@ function processBlasts(dt) {
       if (dx * dx + dy * dy <= (b.rad * 0.55) ** 2) {
         const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;
         br.kdx = ux / ul; br.kdy = uy / ul;
-        dealDamage(br, b.dmg * S.blastMul, false); // 폭발 특화 boosts every explosion
+        dealDamage(br, (b.dmg + (b.hp ? b.hp * hpOf(br) : 0)) * S.blastMul, false); // 폭발 특화 boosts every explosion
       }
     }
   }
@@ -274,7 +277,7 @@ function zap(from) {
     for (let i = 1; i < pts.length - 1; i++) if (rnd() < 0.45) { const [x0, y0] = pts[i], a = Math.atan2(ty - py, tx - px) + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 10 + rnd() * 18; branches.push([x0, y0, x0 + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y0 + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]); }
     bolts.push({ pts, branches, zap: true, life: 0.22, max: 0.22 });
     zapHitFx(tx, ty);
-    dealDamage(b, S.dmg * 1.6 * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
+    dealDamage(b, (S.dmg * BAL.zapK + hpOf(b) * BAL.zapHp) * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -288,7 +291,7 @@ function meteors() {
   pool.sort((a, b) => b.r - a.r);
   for (let i = 0; i < S.lv.meteor + 2 && i < pool.length; i++) {
     const br = pool[i], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * 10 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
+    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * BAL.meteorK * S.mf.meteor, hp: BAL.meteorHp * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
     meteorFx(x - 90 + rnd() * 40, TOP - 30, x, y, 0.26 + i * 0.1); // long enough to see it fall
   }
 }
@@ -303,7 +306,7 @@ function voidBlast() {
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (7 + 5 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (BAL.voidK0 + BAL.voidK * S.lv.void) * S.mf.void, hp: (BAL.voidHp0 + BAL.voidHpK * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
@@ -313,7 +316,7 @@ function voidBlast() {
 // up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
 // v3.26: the whole sequence runs ACID_PACE times faster (gaps and the tail), so the wait is shorter.
 const ACID_PACE = 1.2;
-const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
+const acidDmg = br => br.acid * (S.dmg * BAL.acidK + hpOf(br) * BAL.acidHp) * S.mf.acid; // v3.11: 40% a stack (was 30%)
 function startAcid() {
   const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
   if (!list.length) return false;
@@ -462,8 +465,8 @@ function hitBrick(br, b) {
   if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron; // 철구: every hit lands hard (and shakes the bricks round it, below)
   if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
-    d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
-    b.rush = Math.min(20, b.rush + 1);
+    d *= 1 + b.rush * BAL.rushK * S.lv.rush * S.mf.rush;
+    b.rush = Math.min(BAL.rushCap, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
@@ -491,7 +494,7 @@ function hitBrick(br, b) {
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
   if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
-    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * fireRad(S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) { if (!(br.frostUntil >= S.turn)) freezeFx(br.X + br.Wd / 2, br.Y + br.Ht / 2); br.frostUntil = S.turn + 1; } // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);

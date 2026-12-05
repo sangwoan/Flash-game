@@ -9,7 +9,7 @@ function fire() {
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
-  S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.ironLeft = ironN();
   S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   if (S.trick) { trickSync(); S.trick.left--; } // (an encore volley is free)
 }
@@ -17,7 +17,7 @@ function fire() {
 function encore() {
   S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
-  S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.ironLeft = ironN();
   S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
   sfx.clear(); shake(5); buzz(40);

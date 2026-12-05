@@ -85,6 +85,19 @@ const BAL = {
   // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
   bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
+  // Skill numbers (v3.27, see DESIGN.md). Hp keys are a share of the hit brick's max HP (bosses take none of it).
+  fireHp0: 0.04, fireHpK: 0.03, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level
+  fireRad0: 1.2, fireRadK: 0.22, // 화염탄 blast radius in cells (it hits bricks within 0.55 of it)
+  frostK: 0.35, // 서리: frozen bricks take +frostK x level
+  meteorK: 10, meteorHp: 0, // 운석: x power, + share of each brick's HP
+  voidK0: 7, voidK: 5, voidHp0: 0, voidHpK: 0, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP
+  acidK: 0.4, acidHp: 0, // 부식: per stack, x power + share of HP
+  zapK: 1.6, zapHp: 0, // 연쇄 번개: per strike
+  ironPer: 0, // 철구: as many iron balls again for every ironPer balls in the volley (0: no)
+  rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
+  twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
+  pierceK: 0.06, // 관통: chance a level to pass through a brick
+  hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
   bossSpans: { boss: 2, main: 3, stage: 3 },
