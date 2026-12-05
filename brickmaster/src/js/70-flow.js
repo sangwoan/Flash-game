@@ -10,6 +10,7 @@ function fire() {
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   if (S.trick) { trickSync(); S.trick.left--; } // (an encore volley is free)
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
@@ -17,6 +18,7 @@ function encore() {
   S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
   sfx.clear(); shake(5); buzz(40);
 }
@@ -25,7 +27,7 @@ function recall() {
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; b.alive = false; }
   S.movers = [];
   if (S.nextLaunchX === null) S.nextLaunchX = S.launchX;
-  S.toFire = 0;
+  S.toFire = 0; S.twinLeft = 0;
 }
 
 function comboWord(c) { return c >= 40 ? 'INSANE' : c >= 25 ? 'AMAZING' : c >= 15 ? 'GREAT' : 'NICE'; }
@@ -712,7 +714,7 @@ function updateWorld(dt) {
     const base = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
     // two steps faster (x1 -> x3 ... x4 -> x6) while the balls only fall: no ball left to fire, no blast
     // pending, no slow motion, nothing hit for BAL.fallQuiet s. It eases in; a pad bounce drops it at once.
-    const idle = S.toFire === 0 && S.movers.length && !S.blasts.length && S.slowmo <= 0
+    const idle = S.toFire === 0 && !S.twinLeft && S.movers.length && !S.blasts.length && S.slowmo <= 0
       && S.turnTime - S.hitT >= BAL.fallQuiet && allFalling();
     S.fallK = idle ? Math.min(1, S.fallK + dt / BAL.fallEase) : 0;
     S.timeScale = base + 2 * S.fallK;
@@ -720,16 +722,20 @@ function updateWorld(dt) {
     if (S.turnTime > 45 && S.movers.length) recall(); // safety: no turn runs forever (e.g. endless bounce loops)
     const gdt = dt * S.timeScale;
     if (S.burstT > 0) { S.burstT -= gdt; if (S.burstT <= 0) S.burstN = 0; }
-    if (S.toFire > 0) {
+    if (S.toFire > 0 || S.twinLeft > 0) {
       S.fireTimer -= gdt;
       const sp = BAL.ballSpeed;
-      while (S.toFire > 0 && S.fireTimer <= 0) {
-        const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
-        if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
-        S.movers.push(b);
-        // 거울 공: the first twinN() balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < twinN(S.lv.twin)) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
-        S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
+      while ((S.toFire > 0 || S.twinLeft > 0) && S.fireTimer <= 0) {
+        if (S.toFire > 0) {
+          const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
+          if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
+          S.movers.push(b); S.toFire--;
+        }
+        // 거울 공: twinN() mirrored twins a volley (they don't come back), one beside each ball. v3.26: with fewer
+        // balls than that, the rest keep coming on the same beat after the last ball (they used to stop with the
+        // balls, so the card's number fell short).
+        if (S.twinLeft > 0) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); S.twinLeft--; }
+        S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
     for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i];
@@ -737,7 +743,7 @@ function updateWorld(dt) {
     prune(S.movers, ballAlive);
     processBlasts(gdt);
     if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it
-    if (S.toFire === 0 && S.movers.length === 0 && S.blasts.length === 0) {
+    if (S.toFire === 0 && !S.twinLeft && S.movers.length === 0 && S.blasts.length === 0) {
       // end of a volley: maybe encore, then acid bursts (brick by brick), then the turn ends
       if (!S.encoreChecked && (S.encoreChecked = true) && S.lv.encore && S.encoreCount >= 4 - S.lv.encore) { S.encoreCount = 0; encore(); }
       else if (S.lv.acid && !S.acidDone) { S.acidDone = true; startAcid(); }

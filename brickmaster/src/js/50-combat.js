@@ -311,11 +311,13 @@ function voidBlast() {
 // Acid: stacks left by hits burst at the end of the turn, then halve. v3.14: the corroded bricks burst one
 // after another, top to bottom, with bubbles and a sizzle that climbs in pitch, and one ACID total counts
 // up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
+// v3.26: the whole sequence runs ACID_PACE times faster (gaps and the tail), so the wait is shorter.
+const ACID_PACE = 1.2;
 const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
 function startAcid() {
   const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
   if (!list.length) return false;
-  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06), total: 0 };
+  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06) / ACID_PACE, total: 0 };
   S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 };
   return true;
 }
@@ -336,7 +338,7 @@ function acidStep(dt) {
     sfx.sizzle(q.i);
     dealDamage(br, d, false);
   }
-  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
+  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18 / ACID_PACE) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
 }
 
 // Laser items fire once per ball that passes through them.

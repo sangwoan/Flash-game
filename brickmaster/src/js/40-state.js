@@ -33,7 +33,7 @@ function newRun() {
     level: 0, xp: 0, xpNeed: BAL.xpNeed(0), pendingLevels: m.start,
     balls: Math.max(3, BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0) + ({ multi: 3, snipe: -2, blast: -1 }[SAVE.spec] || 0)), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
     aim: { x: 0, y: -1 }, aimOk: false, aiming: false,
-    bricks: [], movers: [], toFire: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
+    bricks: [], movers: [], toFire: 0, twinLeft: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
     blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
     xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),

@@ -554,7 +554,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.25'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.26'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -861,7 +861,7 @@ const UPG = {
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
-  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 공격력 ×10 피해`, `Each shot drops meteors on the ${n + 2} lowest bricks (×10 power)`), apply() {} },
+  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 그 벽돌과 주변 8칸에 공격력 ×10 피해`, `Each shot drops meteors on the ${n + 2} lowest bricks, hitting them and the 8 cells around (×10 power)`), apply() {} },
   frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, `Hit bricks freeze: +${35 * n}% damage taken this turn and next`), apply() {} },
   twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${twinN(n)}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${twinN(n)} mirrored balls fly with yours (they don't return)`), apply() {} },
   void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 아래쪽에서 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${7 + 5 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where the lowest bricks are thickest: ×${7 + 5 * n} power around it`), apply() {} },
@@ -2510,7 +2510,7 @@ function newRun() {
     level: 0, xp: 0, xpNeed: BAL.xpNeed(0), pendingLevels: m.start,
     balls: Math.max(3, BAL.startBalls + m.balls + (starPerk(0) ? 1 : 0) + ({ multi: 3, snipe: -2, blast: -1 }[SAVE.spec] || 0)), orbsGot: 0, launchX: W / 2, nextLaunchX: null,
     aim: { x: 0, y: -1 }, aimOk: false, aiming: false,
-    bricks: [], movers: [], toFire: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
+    bricks: [], movers: [], toFire: 0, twinLeft: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
     blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
     xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
@@ -2981,11 +2981,13 @@ function voidBlast() {
 // Acid: stacks left by hits burst at the end of the turn, then halve. v3.14: the corroded bricks burst one
 // after another, top to bottom, with bubbles and a sizzle that climbs in pitch, and one ACID total counts
 // up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
+// v3.26: the whole sequence runs ACID_PACE times faster (gaps and the tail), so the wait is shorter.
+const ACID_PACE = 1.2;
 const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
 function startAcid() {
   const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
   if (!list.length) return false;
-  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06), total: 0 };
+  S.acidSeq = { list, i: 0, t: 0, gap: clamp(0.9 / list.length, 0.022, 0.06) / ACID_PACE, total: 0 };
   S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 };
   return true;
 }
@@ -3006,7 +3008,7 @@ function acidStep(dt) {
     sfx.sizzle(q.i);
     dealDamage(br, d, false);
   }
-  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
+  if (q.i >= q.list.length && q.t >= q.list.length * q.gap + 0.18 / ACID_PACE) { S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }
 }
 
 // Laser items fire once per ball that passes through them.
@@ -3512,6 +3514,7 @@ function fire() {
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   if (S.trick) { trickSync(); S.trick.left--; } // (an encore volley is free)
 }
 // Encore: every ball fires again from where the first one landed, without spending a turn.
@@ -3519,6 +3522,7 @@ function encore() {
   S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
   S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
   sfx.clear(); shake(5); buzz(40);
 }
@@ -3527,7 +3531,7 @@ function recall() {
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; b.alive = false; }
   S.movers = [];
   if (S.nextLaunchX === null) S.nextLaunchX = S.launchX;
-  S.toFire = 0;
+  S.toFire = 0; S.twinLeft = 0;
 }
 
 function comboWord(c) { return c >= 40 ? 'INSANE' : c >= 25 ? 'AMAZING' : c >= 15 ? 'GREAT' : 'NICE'; }
@@ -4214,7 +4218,7 @@ function updateWorld(dt) {
     const base = S.turnTime > 14 ? 4 : S.turnTime > 8 ? 3 : S.turnTime > 4 ? 2 : 1;
     // two steps faster (x1 -> x3 ... x4 -> x6) while the balls only fall: no ball left to fire, no blast
     // pending, no slow motion, nothing hit for BAL.fallQuiet s. It eases in; a pad bounce drops it at once.
-    const idle = S.toFire === 0 && S.movers.length && !S.blasts.length && S.slowmo <= 0
+    const idle = S.toFire === 0 && !S.twinLeft && S.movers.length && !S.blasts.length && S.slowmo <= 0
       && S.turnTime - S.hitT >= BAL.fallQuiet && allFalling();
     S.fallK = idle ? Math.min(1, S.fallK + dt / BAL.fallEase) : 0;
     S.timeScale = base + 2 * S.fallK;
@@ -4222,16 +4226,20 @@ function updateWorld(dt) {
     if (S.turnTime > 45 && S.movers.length) recall(); // safety: no turn runs forever (e.g. endless bounce loops)
     const gdt = dt * S.timeScale;
     if (S.burstT > 0) { S.burstT -= gdt; if (S.burstT <= 0) S.burstN = 0; }
-    if (S.toFire > 0) {
+    if (S.toFire > 0 || S.twinLeft > 0) {
       S.fireTimer -= gdt;
       const sp = BAL.ballSpeed;
-      while (S.toFire > 0 && S.fireTimer <= 0) {
-        const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
-        if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
-        S.movers.push(b);
-        // 거울 공: the first twinN() balls of a volley each bring a mirrored twin (it doesn't come back)
-        if (S.lv.twin && S.balls - S.toFire < twinN(S.lv.twin)) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); }
-        S.toFire--; S.fireTimer += BAL.fireGap; sfx.shoot();
+      while ((S.toFire > 0 || S.twinLeft > 0) && S.fireTimer <= 0) {
+        if (S.toFire > 0) {
+          const b = mkBall(S.launchX, LY - 0.5, S.aim.x * sp, S.aim.y * sp, false);
+          if (S.ironLeft > 0) { S.ironLeft--; b.iron = true; b.r = IRON_R; }
+          S.movers.push(b); S.toFire--;
+        }
+        // 거울 공: twinN() mirrored twins a volley (they don't come back), one beside each ball. v3.26: with fewer
+        // balls than that, the rest keep coming on the same beat after the last ball (they used to stop with the
+        // balls, so the card's number fell short).
+        if (S.twinLeft > 0) { const t = mkBall(S.launchX, LY - 0.5, -S.aim.x * sp, S.aim.y * sp, true); t.twin = true; S.movers.push(t); S.twinLeft--; }
+        S.fireTimer += BAL.fireGap; sfx.shoot();
       }
     }
     for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i];
@@ -4239,7 +4247,7 @@ function updateWorld(dt) {
     prune(S.movers, ballAlive);
     processBlasts(gdt);
     if (S.acidSeq) acidStep(dt); // in real time: the turn's fast-forward would rush it
-    if (S.toFire === 0 && S.movers.length === 0 && S.blasts.length === 0) {
+    if (S.toFire === 0 && !S.twinLeft && S.movers.length === 0 && S.blasts.length === 0) {
       // end of a volley: maybe encore, then acid bursts (brick by brick), then the turn ends
       if (!S.encoreChecked && (S.encoreChecked = true) && S.lv.encore && S.encoreCount >= 4 - S.lv.encore) { S.encoreCount = 0; encore(); }
       else if (S.lv.acid && !S.acidDone) { S.acidDone = true; startAcid(); }
