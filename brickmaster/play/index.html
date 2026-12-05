@@ -554,7 +554,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.24'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.25'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -628,11 +628,13 @@ const BAL = {
   // less than an aimed one. Shield bricks carry a steel plate underneath: a ball from below deals
   // shieldBelow of its damage, from above or the side the usual (skills, lasers and blasts in full).
   // They come as shield lines, a whole row of them but for shieldGaps open cells, each row a shield
-  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too and
-  // weak on top: a ball deals bossTop from above, bossBelow from below, bossSide from the side, and a
-  // classic boss has bossHpK x the HP above (so a hit from above hurts it as much as it used to).
+  // line with chance shieldRow(g) (none before level shieldFrom). Bosses are plated underneath too: a ball
+  // deals bossTop from above, bossBelow from below, bossSide from the side, and a classic boss has bossHpK
+  // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3): the top takes x1 as on a
+  // shield brick, and bosses have 1.75x the HP (was 3x). The 헤드샷 card makes hits from above deal
+  // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
-  bossTop: 3, bossBelow: 0.5, bossSide: 1, bossHpK: 3,
+  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
   bossSpans: { boss: 2, main: 3, stage: 3 },
@@ -671,6 +673,8 @@ const BAL = {
   // 15% of first tries (1-1 x1 as before, 1-2 about 30%), aimed play about 85% (DESIGN.md v3.23).
   // v3.24 (narrower bosses, 기본 화력 ceiling): harder, random aim about 10% and aimed play about 75%. Each
   // block of five stages was scaled by one factor, pooled over three progression walks (DESIGN.md v3.24).
+  // v3.25 (boss top x1, boss HP x1.75): two per-stage passes from progression walks moved each stage toward
+  // random aim 10%; three walks moved onto this table give 8-13% for stages 7-40 (DESIGN.md v3.25).
   structHp: g => BAL.structM[Math.min(Math.max(0, g), BAL.structM.length - 1)],
   // v3.24: 기본 화력 (workshop) has a ceiling that rises with progress (u = levels cleared): one level above
   // what a player who never replays a level has bought on arrival (mean of four aiming progression walks,
@@ -684,25 +688,25 @@ const BAL = {
     let i = 0; while (P[i + 1][0] <= u) i++;
     const [a, x] = P[i], [b, y] = P[i + 1]; return Math.round(x + (y - x) * (u - a) / (b - a)); },
   structM: [
-    1, 1.33, 1.16, 1.2, 1.27, 1.47, 1.46, 1.51, 1.68, 1.75,  // 1-1 .. 2-5
-    1.73, 1.93, 2.03, 1.86, 1, 1.81, 1.76, 1.64, 1.81, 2.13,  // 3-1 .. 4-5
-    2.6, 2.68, 2.63, 2.46, 2.09, 2.35, 3.09, 3.54, 3.66, 3.76,  // 5-1 .. 6-5
-    2.59, 2.2, 2.05, 2.22, 1, 1.95, 1.81, 1.48, 1.23, 1.13,  // 7-1 .. 8-5
-    1.05, 1.09, 1.24, 1.49, 1.62, 2.42, 2.25, 2.18, 2.29, 1,  // 9-1 .. 10-5
-    1.34, 1.15, 1.01, 1.01, 1.01, 2.21, 1.94, 1.73, 1.83, 2.15,  // 11-1 .. 12-5
-    1.82, 1.65, 1.39, 1.18, 1.03, 1.02, 1.04, 1.09, 1.11, 1,  // 13-1 .. 14-5
-    1.62, 1.62, 1.44, 1.29, 1.25, 0.94, 0.97, 1.03, 1.06, 1.01,  // 15-1 .. 16-5
-    0.94, 0.89, 0.82, 0.81, 0.89, 0.95, 0.93, 0.97, 1.08, 1,  // 17-1 .. 18-5
-    1.12, 1.15, 1.12, 1.01, 0.95, 1.06, 1.34, 1.59, 1.69, 1.67,  // 19-1 .. 20-5
-    1.12, 0.96, 0.96, 1.09, 1, 0.82, 0.81, 0.94, 1.08, 1.13,  // 21-1 .. 22-5
-    0.99, 1.03, 0.98, 0.96, 1.04, 0.97, 0.9, 0.89, 0.88, 0.81,  // 23-1 .. 24-5
-    1.11, 1.38, 1.6, 1.58, 1, 1.14, 1.08, 1.14, 1.22, 1.15,  // 25-1 .. 26-5
-    1.62, 1.45, 1.34, 1.31, 1.23, 1.53, 1.51, 1.46, 1.28, 1,  // 27-1 .. 28-5
-    1.22, 1.24, 1.36, 1.53, 1.48, 1.28, 1.26, 1.32, 1.41, 1.39,  // 29-1 .. 30-5
-    2.01, 1.95, 1.98, 1.87, 1.64, 1.26, 1.36, 1.56, 1.65, 1,  // 31-1 .. 32-5
-    1.19, 1.28, 1.26, 1.22, 1.31, 1.68, 1.38, 1.21, 1.26, 1.36,  // 33-1 .. 34-5
-    1.96, 1.94, 1.74, 1.85, 1, 1.14, 1.13, 1.01, 0.97, 1.01,  // 35-1 .. 36-5
-    1.38, 1.33, 1.19, 1.09, 1.23, 0.89, 0.87, 0.76, 0.75, 0.84,  // 37-1 .. 38-5
+    1, 1.15, 1, 1.04, 1.1, 1.45, 1.44, 1.49, 1.67, 1.74,  // 1-1 .. 2-5
+    1.55, 1.73, 1.81, 1.66, 1, 1.65, 1.61, 1.5, 1.65, 1.95,  // 3-1 .. 4-5
+    2.58, 2.66, 2.61, 2.44, 2.07, 1.82, 2.4, 2.75, 2.85, 2.92,  // 5-1 .. 6-5
+    2.41, 2.05, 1.91, 2.07, 1, 1.82, 1.7, 1.39, 1.15, 1.06,  // 7-1 .. 8-5
+    1.11, 1.16, 1.32, 1.59, 1.72, 2.26, 2.11, 2.04, 2.14, 1,  // 9-1 .. 10-5
+    1.18, 1.01, 0.89, 0.89, 0.89, 2.21, 1.94, 1.73, 1.83, 2.15,  // 11-1 .. 12-5
+    1.66, 1.51, 1.26, 1.08, 0.94, 0.96, 0.98, 1.02, 1.04, 1,  // 13-1 .. 14-5
+    1.38, 1.38, 1.23, 1.09, 1.06, 0.98, 1.01, 1.08, 1.11, 1.06,  // 15-1 .. 16-5
+    0.89, 0.85, 0.78, 0.77, 0.85, 1.01, 0.99, 1.03, 1.15, 1,  // 17-1 .. 18-5
+    1.01, 1.04, 1.01, 0.92, 0.85, 0.97, 1.23, 1.46, 1.55, 1.54,  // 19-1 .. 20-5
+    1.12, 0.96, 0.96, 1.09, 1, 0.84, 0.83, 0.97, 1.11, 1.16,  // 21-1 .. 22-5
+    0.94, 0.97, 0.93, 0.91, 0.98, 0.93, 0.86, 0.85, 0.84, 0.77,  // 23-1 .. 24-5
+    1.13, 1.4, 1.62, 1.6, 1, 1.15, 1.09, 1.15, 1.23, 1.16,  // 25-1 .. 26-5
+    1.65, 1.48, 1.37, 1.34, 1.26, 1.58, 1.56, 1.51, 1.32, 1,  // 27-1 .. 28-5
+    1.23, 1.25, 1.36, 1.54, 1.49, 1.36, 1.35, 1.41, 1.51, 1.49,  // 29-1 .. 30-5
+    1.93, 1.87, 1.9, 1.79, 1.57, 1.16, 1.25, 1.44, 1.52, 1,  // 31-1 .. 32-5
+    1.15, 1.25, 1.23, 1.18, 1.28, 1.71, 1.4, 1.23, 1.28, 1.38,  // 33-1 .. 34-5
+    1.94, 1.92, 1.72, 1.83, 1, 1.17, 1.16, 1.03, 0.99, 1.03,  // 35-1 .. 36-5
+    1.45, 1.4, 1.25, 1.15, 1.3, 0.91, 0.89, 0.77, 0.76, 0.86,  // 37-1 .. 38-5
     0.75, 0.77, 0.76, 0.73, 1, 0.89, 1.02, 1.12, 1.18, 1.18,  // 39-1 .. 40-5
   ],
   classicHp: 2.2,
@@ -835,6 +839,11 @@ const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
 // It used to plough through every brick at x1 / x2.2 / x3.4. Tuned with the skill benches (easy, hard, boss) to
 // about the old card: a bouncing ball reaches far fewer bricks than one that ploughs through, so each hit is big.
 const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_SPLASH = 0.5;
+// 헤드샷 (v3.25): a ball coming down onto a brick (its top, or a side on the way down) deals topMul():
+// x2, x2.5, x3 by level, the bonus scaled by the card's mastery and boost like other cards, and a brick it
+// breaks passes the rest down (headDrop in 50-combat.js). Tops alone were too few and too high up to matter
+// (a v3.25 bench: x2.5 on tops was worth a quarter of 연쇄 번개 at the same level).
+const topMul = () => S.lv.headshot ? 1 + BAL.headK * (S.lv.headshot + 1) * S.mf.headshot : 1;
 const UPG = {
   multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
   power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
@@ -848,6 +857,7 @@ const UPG = {
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
   bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
   acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
+  headshot: { tag: 'HEADSHOT', get name() { return L('헤드샷', 'Headshot'); }, max: 3, col: '#ff4170', w: 1.8, desc: n => L(`공이 위에서 내려찍으면 피해 ×${fmtMul(1 + BAL.headK * (n + 1))} (벽돌 위쪽, 또는 내려오며 옆쪽), 그 벽돌을 부수면 남은 피해가 아래로`, `Balls striking down deal ×${fmtMul(1 + BAL.headK * (n + 1))} (a brick's top, or its side on the way down); breaking it sends the rest down`), apply() {} },
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
@@ -888,6 +898,7 @@ const ICONS = {
   bounce: '<path d="M2.5 19.5h19"/><path d="M5 19.5l2-4h10l2 4"/><circle cx="12" cy="6.5" r="3"/><path d="M12 10.5v2"/>',
   acid: '<path d="M12 2.8s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
   shield: '<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  headshot: '<rect x="4" y="15.5" width="16" height="5.5" rx="1.5"/><path d="M12 2.5v9.5M8 8.5l4 4 4-4"/><path d="M4.5 12.5L2.5 11M19.5 12.5l2-1.5"/>', // a blow coming down on a brick's top
   xp: '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>',
   meteor: '<circle cx="15.5" cy="15.5" r="5"/><path d="M11.5 11.5L3 3M14 9.5L8 3.5M9.5 14L3.5 8"/>',
   frost: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>',
@@ -1728,19 +1739,30 @@ function sunOf(R, Z, pal, hy) {
   const big = Z.key === 'inferno', rad = big ? 86 : 70;
   return { rad, x: (R.sun ? R.sun.x : 0.5) * W, y: sunY(R, hy, rad), top: big ? '#ffe36b' : mixC(pal[1], '#ffe066', 0.6), bot: big ? pal[0] : pal[1] };
 }
+// One strip of aurora light: a cached one-pixel column of its gradient (v3.25: a gradient fill set up for
+// each of the 180 strips cost more than their pixels did, 14 ms a compose on a software-drawn screen)
+const auroraCols = {};
+function auroraStrip(c, len) {
+  const key = c + '|' + len; if (auroraCols[key]) return auroraCols[key];
+  const s = document.createElement('canvas'); s.width = 1; s.height = Math.ceil(len * 2);
+  const g = s.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, s.height);
+  gr.addColorStop(0, rgba(c, 0)); gr.addColorStop(0.22, rgba(c, 0.55)); gr.addColorStop(1, rgba(c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 1, s.height);
+  return auroraCols[key] = s;
+}
 // Soft light: aurora curtains or light rays (lighter blend into whatever g is).
 function heroGlow(g, R, pal, Z, now, E = 0) {
   const hero = heroOf(R, Z);
   if (hero === 'aurora') {
+    g.imageSmoothingEnabled = false; // (a column of one gradient: nothing to smooth)
     [pal[0], pal[1], '#39ff88'].forEach((c, k) => {
-      const base = H * (0.08 + k * 0.07), len = 120 + k * 34, ag = g.createLinearGradient(0, 0, 0, len);
-      ag.addColorStop(0, rgba(c, 0)); ag.addColorStop(0.22, rgba(c, 0.55)); ag.addColorStop(1, rgba(c, 0)); g.fillStyle = ag;
+      const base = H * (0.08 + k * 0.07), len = 120 + k * 34, sp = auroraStrip(c, len), sw = bgLite ? 14.5 : 7.5;
       for (let x = 0; x < W; x += bgLite ? 14 : 7) {
         const y = base + Math.sin(x * 0.011 + now / 3400 + k * 1.9) * 26 + Math.sin(x * 0.027 - now / 2300 + k) * 9;
         const a = (0.13 + 0.12 * Math.sin(x * 0.034 + now / 1400 + k * 2.2)) * (1 + 0.8 * E); if (a <= 0.01) continue;
-        g.globalAlpha = Math.min(0.6, a); g.translate(x, y); g.fillRect(0, 0, bgLite ? 14.5 : 7.5, len); g.translate(-x, -y);
+        g.globalAlpha = Math.min(0.6, a); g.drawImage(sp, x, y, sw, len);
       }
     });
+    g.imageSmoothingEnabled = true;
   } else if (hero === 'rays' || (hero === 'moon' && Z.key === 'blue')) {
     const k = hero === 'rays' ? 1 : 0.45;
     for (let i = 0; i < 5; i++) {
@@ -1753,11 +1775,16 @@ function heroGlow(g, R, pal, Z, now, E = 0) {
   g.globalAlpha = 1;
 }
 // The sun: halo sprite and the slit disk.
-function heroSun(g, R, pal, Z, now, E = 0) {
-  if (heroOf(R, Z) !== 'sun') return;
+function heroSun(g, R, pal, Z, now, E = 0) { sunHalo(g, R, pal, Z, 0.42 + 0.2 * E); sunDisk(g, R, pal, Z, now); }
+// its halo, added light (the composed backdrop has the resting 0.42 baked into its sky layer, v3.25)
+function sunHalo(g, R, pal, Z, a) {
+  if (heroOf(R, Z) !== 'sun' || a <= 0.01) return;
   const sn = sunOf(R, Z, pal, horizonY(R)), hr = sn.rad * 2.7;
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.42 + 0.2 * E; g.drawImage(glow(sn.bot), sn.x - hr, sn.y - hr, hr * 2, hr * 2); g.restore();
-  const sp = sunSprite(sn.rad, sn.top, sn.bot, (now / 2800) % 1), sz = sp.width / 2;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(glow(sn.bot), sn.x - hr, sn.y - hr, hr * 2, hr * 2); g.restore();
+}
+function sunDisk(g, R, pal, Z, now) {
+  if (heroOf(R, Z) !== 'sun') return;
+  const sn = sunOf(R, Z, pal, horizonY(R)), sp = sunSprite(sn.rad, sn.top, sn.bot, (now / 2800) % 1), sz = sp.width / 2;
   g.save(); g.globalAlpha = 0.78; g.drawImage(sp, sn.x - sz / 2, sn.y - sz / 2, sz, sz); g.restore();
 }
 // A shooting star every few seconds across the upper sky (drawn every frame, it is fast).
@@ -1782,24 +1809,33 @@ let backCv = null, backNext = null, backAt = -1e9, backKey = '', backE = 0, back
 let bgLite = false;
 // One compose of the backdrop is five steps. A new stage gets all of them at once; a later compose (the
 // sky moving, the combo energy changing) is built one step per frame in a second canvas and swapped in
-// when done, so no frame pays for all of it (v3.19: one compose was a 20 ms frame, six times a second).
+// when done (v3.19: one compose was a 20 ms frame, six times a second). The browser records the steps
+// and only draws them when the canvas is used, so in fact the frame of the swap pays for all five: the
+// layers that stay put are cached at the compose canvas's own size (v3.25), each step a straight 1:1 copy
+// instead of a scaled one that filters every pixel, and the sun's resting halo is baked into the sky
+// layer (a moving sky's compose went from 20 to 8 ms on a software-drawn screen).
 function backStep(b, i, J, R, pal, Z, key) {
-  if (i === 0) {
-    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
-    b.drawImage(cachedLayer(key + ':sky', c => sceneSky(c, R, pal, Z), 1), 0, 0, W, H);
-  } else if (i === 1) {
+  const lay = (k, paint, opaque) => cachedLayer(k + '@' + J.cw + 'x' + J.ch, paint, J.cw, J.ch, opaque);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
+  if (i === 0) b.drawImage(lay(key + ':sky', c => { sceneSky(c, R, pal, Z); sunHalo(c, R, pal, Z, 0.42); }, true), 0, 0);
+  else if (i === 1) {
+    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0);
     b.save(); b.globalCompositeOperation = 'lighter'; heroGlow(b, R, pal, Z, J.now, J.E); b.restore();
-    heroSun(b, R, pal, Z, J.now, J.E);
-  } else if (i === 2) b.drawImage(cachedLayer(key + ':shape', c => sceneShapes(c, R, pal), 1), 0, 0, W, H);
-  else {
-    // the neon edges at their resting brightness, brighter with the combo energy, and the stage colour
-    // washing in with it (these were two more full-screen layers drawn every frame before v3.19)
-    b.save(); b.globalCompositeOperation = 'lighter';
-    if (i === 3) { b.globalAlpha = Math.min(1, BACK_EDGE + 0.36 * J.E); b.drawImage(cachedLayer(key, c => neonStatic(c, R, pal)), 0, 0, W, H); }
-    else { const ga = 0.04 + 0.2 * J.E; if (ga > 0.05) { b.globalAlpha = ga; b.drawImage(glow(TH.accent), -W * 0.4, H * 0.15, W * 1.8, H); } }
-    b.restore();
+    sunHalo(b, R, pal, Z, 0.2 * J.E); sunDisk(b, R, pal, Z, J.now);
+  } else if (i === 2) layerCopy(b, lay(key + ':shape', c => sceneShapes(c, R, pal)));
+  else if (i === 3) { // the neon edges at their resting brightness, brighter with the combo energy
+    b.globalCompositeOperation = 'lighter'; b.globalAlpha = Math.min(1, BACK_EDGE + 0.36 * J.E); layerCopy(b, lay(key, c => neonStatic(c, R, pal)));
+  } else { // and the stage colour washing in with it (these two were full-screen layers drawn every frame before
+    // v3.19), and COSMOS's nebula (drawn every frame before v3.25; the light show adds a break's pulse)
+    const ga = 0.04 + 0.2 * J.E;
+    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0); b.globalCompositeOperation = 'lighter';
+    if (ga > 0.05) { b.globalAlpha = ga; b.drawImage(glow(TH.accent), -W * 0.4, H * 0.15, W * 1.8, H); }
+    if (Z.style === 'warp') nebula(b, J.now, 0.06 + 0.22 * J.E, pal[0], pal[1], false);
   }
+  b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
 }
+// a cached layer copied 1:1 from its first row with anything on it down
+function layerCopy(b, c) { const y = c.y0 || 0; if (y < c.height) b.drawImage(c, 0, y, c.width, c.height - y, 0, y, c.width, c.height - y); }
 const BACK_STEPS = 5;
 function drawSceneBack(g, R, pal, Z, key, now, E) {
   // the composed canvas matches the screen's pixels, so drawing it is a straight copy
@@ -1813,8 +1849,14 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
     backAt = now; backKey = key; backE = E;
   } else {
     // composed again when the combo energy has moved (at most 7 times a second), and a moving sky 6 times a
-    // second (3 on lighter graphics); a still one (moon, planet) only then
-    if (!backJob && ((Math.abs(E - backE) > 0.15 && now - backAt > 150) || (moving && now - backAt > (bgLite ? 320 : 160)))) backJob = { now, E, cw, ch, i: 0 };
+    // second (3 on lighter graphics); a still one (moon, planet) only then. v3.25: when only the sun has
+    // moved, just the box round its disk is drawn again, in place (a twentieth of the screen), and light
+    // rays, which drift a few pixels a second, are composed half as often.
+    const every = (bgLite ? 320 : 160) * (hero === 'aurora' || hero === 'sun' ? 1 : 2);
+    if (!backJob && Math.abs(E - backE) > 0.15 && now - backAt > 150) backJob = { now, E, cw, ch, i: 0 };
+    else if (!backJob && moving && now - backAt > every) {
+      if (hero === 'sun') { sunPatch(R, pal, Z, key, now, cw, ch); backAt = now; } else backJob = { now, E, cw, ch, i: 0 };
+    }
     if (backJob) {
       if (!backNext) backNext = document.createElement('canvas');
       if (backNext.width !== cw || backNext.height !== ch) { backNext.width = cw; backNext.height = ch; }
@@ -1828,6 +1870,16 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
   if (res === scale * dpr && m.b === 0 && m.c === 0 && Math.abs(m.a - res) < 1e-5 && Math.abs(m.d - res) < 1e-5) {
     g.save(); g.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f)); g.drawImage(backCv, 0, 0); g.restore();
   } else g.drawImage(backCv, 0, 0, W, H);
+}
+// the sun's disk is all that moves on a sunny stage: the box round it is composed again in the shown canvas
+function sunPatch(R, pal, Z, key, now, cw, ch) {
+  const sn = sunOf(R, Z, pal, horizonY(R)), s = Math.ceil(sn.rad * 2 + 4) / 2 + 2, kx = cw / W, ky = ch / H;
+  const x0 = Math.max(0, Math.floor((sn.x - s) * kx)), y0 = Math.max(0, Math.floor((sn.y - s) * ky)), x1 = Math.min(cw, Math.ceil((sn.x + s) * kx)), y1 = Math.min(ch, Math.ceil((sn.y + s) * ky));
+  if (x1 <= x0 || y1 <= y0) return;
+  const b = backCtx(backCv), J = { now, E: backE, cw, ch };
+  b.save(); b.setTransform(1, 0, 0, 1, 0, 0); b.beginPath(); b.rect(x0, y0, x1 - x0, y1 - y0); b.clip();
+  for (let i = 0; i < BACK_STEPS; i++) backStep(b, i, J, R, pal, Z, key);
+  b.restore();
 }
 // the sky covers it all, so the composed canvases are opaque (cheaper to draw and to copy)
 function backCtx(c) { return c._g || (c._g = c.getContext('2d', { alpha: false })); }
@@ -2173,12 +2225,16 @@ const rampOf = stops => { // remembered per k (bricks ask for one of 40 steps ev
 
 // Static landscape layers are cached (2x resolution); only a few are kept at once.
 const fieldCache = new Map();
-function cachedLayer(key, paint, res = 2) {
+// a w x h canvas painted in game units (opaque: it covers it all; else c.y0 is its first row with anything
+// on it, read back once, so a copy can leave out the empty sky above a landscape: half the screen or more)
+function cachedLayer(key, paint, w, h, opaque) {
   if (fieldCache.has(key)) return fieldCache.get(key);
-  const c = document.createElement('canvas'); c.width = W * res; c.height = H * res;
-  const g = c.getContext('2d'); g.scale(res, res); paint(g);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', opaque ? { alpha: false } : undefined); g.scale(w / W, h / H); paint(g);
+  c.y0 = 0;
+  if (!opaque) { const d = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); let i = 0; while (i < d.length && !d[i]) i++; c.y0 = Math.floor(i / w); }
   fieldCache.set(key, c);
-  if (fieldCache.size > 9) fieldCache.delete(fieldCache.keys().next().value); // sky, shapes and edges of 3 stages
+  if (fieldCache.size > 3) fieldCache.delete(fieldCache.keys().next().value); // the sky, shapes and edges of one stage (at the screen's pixels)
   return c;
 }
 
@@ -3027,19 +3083,38 @@ function plateFx(br, b) {
   const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
   if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
     S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
-    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스는 위가 약점', 'Bosses are weak on top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
   }
 }
-// A ball on a boss's weak top: hot sparks, now and then the multiplier
-function weakFx(br, b) {
+// 헤드샷 (v3.25): a ball striking down with the card: sparks thrown up in the card's colour, the multiplier
+// the first time in a run (a tip for the first few runs) and a HEADSHOT now and then after that (1.5 s apart)
+function headFx(br, b, m) {
+  const col = UPG.headshot.col, y = b.face === 1 ? br.Y : b.y;
   if (parts.length < partCap() - 100) for (let i = 0; i < 2; i++) {
     const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, v = 200 + rnd() * 200;
-    parts.push(mkPart({ x: b.x, y: br.Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col: TH.css.hot, kind: 'spark', rot: 0, vr: 0, g: 0 }));
+    parts.push(mkPart({ x: b.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.24, max: 0.28, size: 2.6, col, kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
-  if (!S.tipped.weak && (SAVE.tips.weak || 0) < 4) {
-    S.tipped.weak = true; SAVE.tips.weak = (SAVE.tips.weak || 0) + 1;
-    texts.push(mkText(W / 2, br.Y - 16, L(`약점! 위에서 ×${BAL.bossTop}`, `Weak spot! ×${BAL.bossTop} from above`), TH.css.hot, 1.6, 12));
-  } else if ((S.weakN = (S.weakN || 0) + 1) % 25 === 0) texts.push(mkText(b.x, br.Y - 10, 'WEAK ×' + BAL.bossTop, TH.css.hot, 0.6, 10));
+  const t = S.turn * 1000 + S.turnTime;
+  if (!S.tipped.head) {
+    S.tipped.head = true; S.headT = t;
+    const tip = (SAVE.tips.head || 0) < 3; SAVE.tips.head = (SAVE.tips.head || 0) + 1;
+    texts.push(mkText(tip ? W / 2 : b.x, y - 16, tip ? L(`헤드샷! 위에서 내려찍으면 ×${fmtMul(m)}`, `Headshot! ×${fmtMul(m)} striking down`) : 'HEADSHOT ×' + fmtMul(m), col, tip ? 1.6 : 0.8, tip ? 12 : 10));
+  } else if (t - (S.headT || 0) > 1.5) { S.headT = t; texts.push(mkText(b.x, y - 10, 'HEADSHOT', col, 0.6, 10)); }
+}
+// 헤드샷 (v3.25): a brick broken by a blow from above passes what the blow had left down its column to the
+// next brick below, and on while some is left (6 bricks at most), so a big hit isn't wasted on a brick it
+// breaks anyway.
+function headDrop(br, x, left) {
+  let c = clamp(Math.floor(x / CW), br.c, br.c + br.span - 1), y0 = br.Y + br.Ht, n = 0;
+  for (let r = br.r + 1; r < ROWS && left > 1e-6 && n < 6; r++) {
+    const o = grid[r * COLS + c];
+    if (!o || o.dead || isItem(o)) continue;
+    if (o.type === 'wall' || o.vault) break;
+    if (pillars.length < (bgLite ? 8 : 16)) pillars.push({ x: c * CW + CW / 2, y: y0, y1: o.Y + 4, w: 9, col: UPG.headshot.col, life: 0.24, max: 0.24 });
+    o.kdx = 0; o.kdy = 1; dealDamage(o, left, false); n++;
+    if (!o.dead || !(o.hp < 0)) break;
+    left = -o.hp; y0 = o.Y + o.Ht; c = clamp(c, o.c, o.c + o.span - 1);
+  }
 }
 function hitBrick(br, b) {
   if (br.type === 'wall') { wallHit(br, b); return; }
@@ -3060,18 +3135,23 @@ function hitBrick(br, b) {
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
-  // v3.23 structures: a shield brick's plate shrugs off a ball from below, a boss is weak on top
-  // (b.face from collide; skills, lasers and blasts are not ball hits and land in full)
+  // v3.23 structures: a shield brick's plate shrugs off a ball from below, and so does a boss's (v3.25:
+  // its top takes x1 too, no longer x3; b.face from collide; skills, lasers and blasts land in full)
   let plated = false;
   if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
   else if (br.type === 'boss' && STG.faces) {
-    if (b.face === 1) { d *= BAL.bossTop; weakFx(br, b); }
+    if (b.face === 1) d *= BAL.bossTop;
     else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
     else d *= BAL.bossSide;
   }
+  // 헤드샷 (v3.25): a ball coming down onto the brick, on its top or a side on the way down (collide only
+  // turns vx round on a side hit, so vy still says which way the ball was going)
+  const head = S.lv.headshot > 0 && (b.face === 1 || (b.face === 0 && b.vy > 0));
+  if (head) { const m = topMul(); d *= m; headFx(br, b, m); }
   if (S.crit && rnd() < S.crit) { d *= 4; crit = true; critFx(b.x, b.y); } // v3.11: x4 (was x3)
   if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();
   dealDamage(br, d, crit);
+  if (head && br.dead && br.hp < 0) headDrop(br, b.x, -br.hp);
   if (b.iron) { // the blow carries into the bricks around the one it hit, and the ball glows hot
     for (const o of neighbours(br, S.lv.iron >= 2)) { o.kdx = Math.sign(o.X - br.X) * 0.8; o.kdy = Math.sign(o.Y - br.Y) * 0.8; o.flash = Math.max(o.flash || 0, 0.6); dealDamage(o, d * IRON_SPLASH, false); }
     ironImpactFx(b.x, b.y, br.kdx, br.kdy); b.heat = 1; sfx.clang();
@@ -4218,7 +4298,9 @@ function updateFx(dt) {
   for (let i = 0; i < bigWords.length; i++) { const w = bigWords[i]; w.life -= dt; } prune(bigWords, alive);
   for (let i = 0; i < flyers.length; i++) { const c = flyers[i]; c.t += dt; if (c.t >= c.dur) { c.done = true; S.goldBump = 1; sfx.tick(); } }
   prune(flyers, notDone);
-  for (let i = 0; i < texts.length; i++) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } prune(texts, alive, 60);
+  // floating numbers: the newest 60, 36 on lighter graphics (v3.25: 60 outlined numbers were 11-14 ms on a
+  // software-drawn screen in the heaviest volleys)
+  for (let i = 0; i < texts.length; i++) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= 0.94; } prune(texts, alive, bgLite ? 36 : 60);
   const tx = S.nextLaunchX ?? S.launchX;
   for (let i = 0; i < homers.length; i++) { const h = homers[i]; const d = tx - h.x; h.x += Math.sign(d) * Math.min(Math.abs(d), 900 * dt); if (Math.abs(d) < 1) h.done = true; }
   prune(homers, notDone);
@@ -4675,15 +4757,16 @@ function armorPlate(g, w, h) {
   }
   g.restore();
 }
-// A boss's weak top (v3.23): a hot pulsing seam with arrows bobbing above it (BAL.bossTop); bricks
-// drawn later cover the arrows, so they show where the top can be reached
+// A boss's top with 헤드샷 (v3.25; v3.23-v3.24 it was a x3 weak spot for everyone): a pulsing seam in the
+// card's colour with arrows bobbing above it; bricks drawn later cover the arrows, so they show where the
+// top can be reached
 function weakTop(w, now) {
-  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200);
-  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = TH.css.hot;
+  const a = 0.7 + 0.3 * Math.sin(now / 140), n = Math.max(2, Math.round(w / 58)), bob = 1.5 * Math.sin(now / 200), col = UPG.headshot.col;
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col;
   ctx.globalAlpha = a * 0.35; ctx.fillRect(0, -5, w, 11);
   ctx.globalAlpha = a * 0.6; ctx.fillRect(2, -2.5, w - 4, 6);
   ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -0.5, w - 10, 2);
-  ctx.fillStyle = TH.css.hot; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
+  ctx.fillStyle = col; ctx.globalAlpha = a; ctx.beginPath(); // arrows bobbing down at the seam: hit here
   for (let i = 0; i < n; i++) { const cx = w * (i + 0.5) / n, y = -15 + bob; ctx.moveTo(cx - 6, y); ctx.lineTo(cx + 6, y); ctx.lineTo(cx, y + 7); ctx.closePath(); }
   ctx.fill();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -4914,7 +4997,7 @@ function drawBrick(br, now) {
   if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
     drawSprite(brickSprite('armor', '', w, h), w, h);
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    if (br.type === 'boss') weakTop(w, now);
+    if (br.type === 'boss' && S.lv.headshot) weakTop(w, now);
   }
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too
@@ -5632,6 +5715,16 @@ function beamWedge(ox, oy, an, len, spread, col, alpha) {
 }
 // Each zone's light show, layered in as energy E (0..1) rises; P is the break pulse.
 const STREAK_A = 6, STREAK_MAX = 96, streakBuf = new Float32Array(STREAK_MAX * 5); let streakN = 0; // warp's batched streaks
+// COSMOS's nebula: three soft clouds of light, each nearly the screen's size, added to g (v3.19: smaller,
+// v3.25: composed into the backdrop, so a quiet frame no longer pays 6 ms for three faint clouds)
+function nebula(g, now, a, A, B, fever) {
+  if (a < 0.012) return;
+  g.globalAlpha = a;
+  [[A, -0.2, 0.3], [B, 0.25, 0.6], ['#9b4dff', 0, 0.85]].forEach(([c, dx, dy], k) => {
+    const r = 170 + 30 * Math.sin(now / 3000 + k);
+    g.drawImage(glow(fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
+  });
+}
 const ZONE_SHOWS = {
   // NEON DAWN: floor grid rushing in, spotlight beams from below, sparkles, equalizer
   grid(now, E, P, A, B) {
@@ -5737,10 +5830,9 @@ const ZONE_SHOWS = {
   // COSMOS: stars warping out from the centre, nebula glow, orbit rings, twinkles
   warp(now, E, P, A, B) {
     const cx = W / 2, cy = H * 0.42, maxR = Math.hypot(W, H) * 0.6;
-    [[A, -0.2, 0.3], [B, 0.25, 0.6], ['#9b4dff', 0, 0.85]].forEach(([c, dx, dy], k) => {
-      const r = 170 + 30 * Math.sin(now / 3000 + k); // (v3.19: smaller, these are drawn every frame)
-      ctx.globalAlpha = 0.06 + 0.22 * E + 0.12 * P; ctx.drawImage(glow(S.fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
-    });
+    // the nebula's resting light and the combo's share are in the composed backdrop (v3.25); a break's
+    // pulse (and FEVER's rainbow) on top
+    nebula(ctx, now, 0.12 * P + (S.fever ? 0.06 + 0.22 * E : 0), A, B, S.fever);
     // star streaks, stroked together by colour and by one of six alpha steps (v3.22: one stroke each was up
     // to 86 draws a frame, the biggest part of a busy frame here)
     const ns = Math.round(bgLite ? 30 + 30 * E : 36 + 50 * E), speed = 0.02 + 0.35 * E;
@@ -5772,6 +5864,11 @@ const ZONE_SHOWS = {
 function drawBreakLight() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < pillars.length; i++) { const p = pillars[i]; // a short shaft of light rising from a broken brick
+    if (p.y1 !== undefined) { // or 헤드샷's blow going down a column (v3.25), brightest where it lands
+      const k = p.life / p.max, w = p.w * (0.5 + 0.5 * k), gr = ctx.createLinearGradient(0, p.y, 0, p.y1);
+      gr.addColorStop(0, hexOf(p.col) + '00'); gr.addColorStop(1, hexOf(p.col) + 'dd');
+      ctx.globalAlpha = k; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, p.y, w, p.y1 - p.y); continue;
+    }
     const k = p.life / p.max, w = p.w * 0.35 * (0.4 + 0.6 * k), top = Math.max(TOP, p.y - 150 * (1.2 - 0.4 * k));
     const gr = ctx.createLinearGradient(0, p.y, 0, top); gr.addColorStop(0, hexOf(p.col) + '99'); gr.addColorStop(1, hexOf(p.col) + '00');
     ctx.globalAlpha = k * 0.7; ctx.fillStyle = gr; ctx.fillRect(p.x - w / 2, top, w, p.y - top);
@@ -6539,6 +6636,7 @@ window.__bm = {
   shoot(angle) { if (S.phase !== 'aim') return; S.aim = { x: Math.cos(angle), y: Math.sin(angle) }; fire(); },
   pick(i) { if (S.phase === 'levelup' && curChoices[i]) choose(curChoices[i]); },
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
+  topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },

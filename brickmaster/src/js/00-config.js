@@ -123,6 +123,8 @@ const BAL = {
   // 15% of first tries (1-1 x1 as before, 1-2 about 30%), aimed play about 85% (DESIGN.md v3.23).
   // v3.24 (narrower bosses, 기본 화력 ceiling): harder, random aim about 10% and aimed play about 75%. Each
   // block of five stages was scaled by one factor, pooled over three progression walks (DESIGN.md v3.24).
+  // v3.25 (boss top x1, boss HP x1.75): two per-stage passes from progression walks moved each stage toward
+  // random aim 10%; three walks moved onto this table give 8-13% for stages 7-40 (DESIGN.md v3.25).
   structHp: g => BAL.structM[Math.min(Math.max(0, g), BAL.structM.length - 1)],
   // v3.24: 기본 화력 (workshop) has a ceiling that rises with progress (u = levels cleared): one level above
   // what a player who never replays a level has bought on arrival (mean of four aiming progression walks,
