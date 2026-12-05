@@ -351,15 +351,48 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .spec:disabled{opacity:.45;cursor:default}
 .mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
 .mhow{margin:0 0 calc(var(--s)*4px);text-align:left;font-size:calc(var(--s)*11.5px);line-height:1.45;color:var(--dim)}
-.mrow{display:grid;grid-template-columns:1fr auto;row-gap:calc(var(--s)*4px);column-gap:calc(var(--s)*6px);align-items:center;padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
-.mrow b{font-size:calc(var(--s)*14px)}
-.mrow i{font-style:normal;color:#ffd23f;font-size:calc(var(--s)*11px);letter-spacing:.03em}
-.mrow .ep{display:flex;gap:calc(var(--s)*3px)}
-.mrow .ep u{width:calc(var(--s)*10px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
-.mrow .ep u.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
-.mrow small{font-size:calc(var(--s)*10.5px);color:var(--dim);text-align:right}
-.mrow em{grid-column:1/3;font-style:normal;font-size:calc(var(--s)*11.5px);color:var(--c)}
-.mrow .buy{grid-column:1/3;min-width:0;width:100%;padding:calc(var(--s)*6px)}
+details.mhow summary{cursor:pointer;color:var(--cool);font-size:calc(var(--s)*12.5px);list-style:none}
+details.mhow summary::-webkit-details-marker{display:none}
+details.mhow summary::before{content:"ⓘ ";}
+details.mhow p{margin:calc(var(--s)*6px) 0 0}
+/* v3.27 mastery tile: icon, name and effect on top, progress to the next mastery level, boost pips, a quiet buy */
+.mrow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"ic nm ef" "bar bar bar" "lv lv lv" "ep buy buy";align-items:center;column-gap:calc(var(--s)*7px);row-gap:calc(var(--s)*5px);
+  padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*12px);text-align:left;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 10%,rgba(10,12,22,.94)),rgba(10,12,22,.94) 70%);border:1px solid color-mix(in srgb,var(--c) 30%,rgba(255,255,255,.06))}
+.mrow .ic{grid-area:ic;display:grid;place-items:center;width:calc(var(--s)*26px);height:calc(var(--s)*26px);border-radius:calc(var(--s)*8px);color:var(--c);background:color-mix(in srgb,var(--c) 14%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.mrow .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mrow b{grid-area:nm;min-width:0;font-size:calc(var(--s)*14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow em{grid-area:ef;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8.5px*var(--dsz));color:var(--c);white-space:nowrap}
+.mrow.zero em{color:var(--dim);opacity:.7}
+.mrow .mbar{grid-area:bar;height:calc(var(--s)*4px);border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.mrow .mbar u{display:block;height:100%;border-radius:999px;background:var(--c);box-shadow:0 0 calc(var(--s)*6px) var(--c)}
+.mrow small{grid-area:lv;font-size:calc(var(--s)*10.5px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .ep{grid-area:ep;display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep u{width:calc(var(--s)*8px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
+.mrow .ep u.on{background:var(--gold);box-shadow:0 0 calc(var(--s)*5px) var(--gold)}
+.mrow .buy{grid-area:buy;min-width:0;width:100%;padding:calc(var(--s)*6px)}
+.buy.ghost{background:transparent;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);font-family:var(--ko);font-size:calc(var(--s)*12px);font-weight:700}
+.buy.ghost:disabled{background:transparent;color:var(--dim);border-color:rgba(255,255,255,.12)}
+/* v3.27 workshop tabs, lines opening later, purchase flash */
+#shopTabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*4px);width:100%;padding:calc(var(--s)*4px);box-sizing:border-box;border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.88);border:1px solid rgba(255,255,255,.1)}
+.stab{position:relative;padding:calc(var(--s)*9px) calc(var(--s)*2px);border:0;border-radius:calc(var(--s)*9px);background:transparent;color:var(--dim);font-family:var(--ko);font-size:calc(var(--s)*13.5px);font-weight:700;cursor:pointer;white-space:nowrap}
+.stab.on{color:#fff;background:color-mix(in srgb,var(--gold) 14%,rgba(22,24,40,.95));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
+.stab i.dot{min-width:0;width:calc(var(--s)*9px);height:calc(var(--s)*9px);padding:0;top:calc(var(--s)*-2px);right:calc(var(--s)*2px)}
+.stab i{position:absolute;top:calc(var(--s)*-5px);right:calc(var(--s)*-2px);min-width:calc(var(--s)*16px);height:calc(var(--s)*16px);padding:0 calc(var(--s)*4px);box-sizing:border-box;border-radius:999px;
+  background:var(--gold);color:var(--btnInk);font:700 calc(var(--s)*10.5px)/calc(var(--s)*16px) var(--ko);font-style:normal;box-shadow:0 0 calc(var(--s)*8px) color-mix(in srgb,var(--gold) 60%,transparent)}
+.soon{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(var(--s)*9px);padding:calc(var(--s)*7px) calc(var(--s)*10px);border-radius:calc(var(--s)*10px);text-align:left;
+  background:rgba(8,10,20,.55);border:1px dashed rgba(255,255,255,.16);opacity:.8}
+.soon .ic{display:grid;place-items:center;width:calc(var(--s)*26px);height:calc(var(--s)*26px);border-radius:calc(var(--s)*8px);color:var(--c,var(--dim));border:1px solid color-mix(in srgb,var(--c,#8c93c9) 40%,transparent)}
+.soon .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.soon div{min-width:0}
+.soon b{display:block;font-size:calc(var(--s)*13.5px);color:var(--ink)}
+.soon span{display:block;font-size:calc(var(--s)*11px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soon em{font-style:normal;font-size:calc(var(--s)*11px);color:var(--gold);white-space:nowrap}
+.meta.cardRow.owned{opacity:.75}
+.meta.just,.mrow.just{animation:justBought .9s ease-out}
+@keyframes justBought{0%{box-shadow:0 0 0 calc(var(--s)*2px) var(--gold),0 0 calc(var(--s)*26px) color-mix(in srgb,var(--gold) 60%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+#shopGold.spent{animation:goldTick .45s ease-out}
+@keyframes goldTick{0%{transform:scale(1.14);color:#fff}100%{transform:none}}
 #skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
 .skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
 .skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
@@ -575,6 +608,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="shop" class="ov" hidden>
     <h2>WORKSHOP</h2>
     <p class="gold" id="shopGold"></p>
+    <div id="shopTabs"></div>
     <div id="metaList"></div>
     <button id="shopClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>

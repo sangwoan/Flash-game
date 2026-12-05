@@ -367,36 +367,69 @@ function againOrNext() {
 }
 
 // ---------- workshop ----------
-let shopReturn = null;
+// v3.27: four tabs instead of one long list (upgrades, new cards, mastery and boosts, playstyle), each with a
+// badge for how many things the gold buys right now; lines that are not open yet sit compactly at the
+// bottom; a purchase flashes its row and the gold.
+let shopReturn = null, shopTab = 'meta', shopJust = null;
 function openShop(from) {
   shopReturn = from; from.hidden = true;
-  renderShop(); shopEl.hidden = false;
+  renderShop(); shopEl.hidden = false; $('metaList').scrollTop = 0;
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
+const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
+const metaOpen = k => !META[k].need || SAVE.unlocked >= META[k].need;
+// how many things the gold buys now, per tab (the tab badges)
+function shopCanBuy(tab) {
+  if (tab === 'meta') return Object.keys(META).filter(k => metaOpen(k) && SAVE.meta[k] < metaMax(k) && SAVE.gold >= metaCost(k, SAVE.meta[k])).length;
+  if (tab === 'cards') return Object.keys(UPG).filter(k => UPG[k].need && !cardOpen(k) && SAVE.unlocked >= UPG[k].need && SAVE.gold >= UPG[k].price).length;
+  if (tab === 'mastery') return SAVE.unlocked < ENH_NEED ? 0 : Object.keys(UPG).filter(k => cardOpen(k) && enhLv(k) < ENH_MAX && SAVE.gold >= enhCost(k, enhLv(k))).length;
+  return 0;
+}
 function renderShop() {
-  $('shopGold').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  const gl = $('shopGold');
+  gl.textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  if (shopJust) { gl.classList.remove('spent'); void gl.offsetWidth; gl.classList.add('spent'); }
+  const tabs = $('shopTabs'); tabs.innerHTML = '';
+  for (const [k, name] of [['meta', L('영구 강화', 'Upgrades')], ['cards', L('새 카드', 'Cards')], ['mastery', L('숙련·강화', 'Mastery')], ['spec', L('특화', 'Style')]]) {
+    const n = shopCanBuy(k), b = document.createElement('button');
+    b.type = 'button'; b.className = 'stab' + (shopTab === k ? ' on' : ''); b.setAttribute('aria-pressed', String(shopTab === k));
+    b.innerHTML = name + (n ? (k === 'mastery' ? '<i class="dot"></i>' : `<i>${n}</i>`) : ''); // boosts are nearly always affordable: a dot, not a count
+    b.onclick = () => { if (shopTab === k) return; shopTab = k; sfx.pick(); renderShop(); $('metaList').scrollTop = 0; };
+    tabs.appendChild(b);
+  }
   const list = $('metaList'); list.innerHTML = '';
-  // specialisation: one playstyle, switched for free between runs
-  list.appendChild(shopHead(L('특화', 'Specialisation')));
+  ({ meta: renderMetaTab, cards: renderCardsTab, mastery: renderShopExtras, spec: renderSpecTab })[shopTab](list);
+  shopJust = null;
+}
+// a line that opens later: small, at the bottom of its tab
+function soonRow(name, desc, need, k) {
+  const el = document.createElement('div'); el.className = 'soon';
+  if (k) el.style.setProperty('--c', UPG[k].col);
+  el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${k ? ICONS[k] : '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}</svg></span>`
+    + `<div><b>${name}</b><span>${desc}</span></div><em>${needText(need)}</em>`;
+  return el;
+}
+// specialisation: one playstyle, switched for free between runs
+function renderSpecTab(list) {
   const specs = document.createElement('div'); specs.className = 'specs';
   for (const [k, sp] of Object.entries(SPECS)) {
     const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
     b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : L(levelInfo(sp.need - 1).id + ' 클리어 시 열림', 'Opens after ' + levelInfo(sp.need - 1).id)}</span>`;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : needText(sp.need)}</span>`;
     b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
     specs.appendChild(b);
   }
   list.appendChild(specs);
-  list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
-  const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
+  const note = document.createElement('p'); note.className = 'mhow';
+  note.textContent = L('한 번에 하나만 고를 수 있고, 판과 판 사이에 언제든 무료로 바꿀 수 있어요.', 'One at a time, switched for free between runs.');
+  list.appendChild(note);
+}
+function renderMetaTab(list) {
+  const soon = [];
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
-    const row = document.createElement('div'); row.className = 'meta';
-    if (m.need && SAVE.unlocked < m.need) { // milestone line not open yet: show what it will be
-      row.classList.add('lockedRow');
-      row.innerHTML = `<div><div class="mn">${m.name}</div><div class="md">${m.desc(0)}</div></div><button class="buy" type="button" disabled>${needText(m.need)}</button>`;
-      list.appendChild(row); continue;
-    }
+    if (!metaOpen(k)) { soon.push(k); continue; } // milestone line not open yet: listed at the bottom
+    const row = document.createElement('div'); row.className = 'meta' + (shopJust === k ? ' just' : '');
     // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
     const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
     // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
@@ -412,45 +445,50 @@ function renderShop() {
     btn.onclick = () => buyMeta(k);
     row.appendChild(btn); list.appendChild(row);
   }
-  // new cards: open at a stage milestone, then bought once to join the level-up pool
-  list.appendChild(shopHead(L('새 능력 카드', 'New ability cards')));
+  if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(META[k].name, META[k].desc(0), META[k].need)); }
+}
+// new cards: open at a stage milestone, then bought once to join the level-up pool
+function renderCardsTab(list) {
+  const how = document.createElement('p'); how.className = 'mhow';
+  how.textContent = L('산 카드는 다음 판부터 레벨업 카드에 섞여 나와요.', 'A card you buy joins the level-up cards from the next run.');
+  list.appendChild(how);
+  const soon = [];
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
-    const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
-    const row = document.createElement('div'); row.className = 'meta cardRow' + (open ? '' : ' lockedRow'); row.style.setProperty('--c', u.col);
+    if (SAVE.unlocked < u.need) { soon.push(k); continue; }
+    const owned = cardOpen(k);
+    const row = document.createElement('div'); row.className = 'meta cardRow' + (owned ? ' owned' : '') + (shopJust === k ? ' just' : ''); row.style.setProperty('--c', u.col);
     row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = owned ? L('보유', 'Owned') : open ? fmtGold(u.price) : needText(u.need);
-    btn.disabled = owned || !open || SAVE.gold < u.price;
+    btn.textContent = owned ? L('보유', 'Owned') : fmtGold(u.price);
+    btn.disabled = owned || SAVE.gold < u.price;
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
   }
-  renderShopExtras(list);
+  if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(UPG[k].name, UPG[k].desc(1), UPG[k].need, k)); }
 }
-// Card enhancement and mastery, one tile per card the player can draw.
+// Card enhancement and mastery, one tile per card the player can draw, the most played first.
 function renderShopExtras(list) {
-  list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
-  const how = document.createElement('p'); how.className = 'mhow';
-  how.textContent = L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
-    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.');
-  list.appendChild(how);
   const open = SAVE.unlocked >= ENH_NEED;
-  if (!open) {
-    const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">${L('카드 강화', 'Card boosts')}</div><div class="md">${L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold')}</div></div><button class="buy" type="button" disabled>${L(`${levelInfo(ENH_NEED - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(ENH_NEED - 1).id}`)}</button>`;
-    list.appendChild(row);
-  }
+  const how = document.createElement('details'); how.className = 'mhow';
+  how.innerHTML = `<summary>${L('숙련도와 카드 강화란?', 'What are mastery and boosts?')}</summary><p>${L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
+    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.')}</p>`
+    + `<p>${L('카드 강화: 골드로 카드마다 효과 +10%씩, 5단계까지. 숙련도 보너스에 더해져요.', 'Boosts: +10% card effect per level with gold, up to 5 levels, on top of mastery.')}</p>`;
+  list.appendChild(how);
+  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold'), ENH_NEED));
   const ms = document.createElement('div'); ms.className = 'mastery';
-  for (const k of Object.keys(UPG)) {
-    if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
-    const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
-      + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `${L('다음', 'Next')} ${Math.floor(p)}/${next} (+${masteryStep(ml + 1)}%)` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+  const ks = Object.keys(UPG).filter(cardOpen).sort((a, b) => (SAVE.mastery[b] || 0) - (SAVE.mastery[a] || 0));
+  for (const k of ks) {
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, prev = masteryNeed(ml);
+    const l = enhLv(k), cost = enhCost(k, l), eff = Math.round((cardMul(k) - 1) * 100), frac = next ? clamp((p - prev) / (next - prev), 0, 1) : 1;
+    const el = document.createElement('div'); el.className = 'mrow' + (eff ? '' : ' zero') + (shopJust === k ? ' just' : ''); el.style.setProperty('--c', UPG[k].col);
+    el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${UPG[k].name}</b><em>+${eff}%</em>`
+      + `<span class="mbar"><u style="width:${(frac * 100).toFixed(1)}%"></u></span>`
+      + `<small>${L('숙련', 'Mastery')} Lv${ml}${next ? ` · ${Math.floor(p)}/${next}` : ' · MAX'}</small>`
+      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`;
     if (open) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-      btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy ghost';
+      btn.textContent = l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`; btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
       btn.onclick = () => buyEnh(k); el.appendChild(btn);
     }
     ms.appendChild(el);
@@ -460,17 +498,17 @@ function renderShopExtras(list) {
 function buyEnh(k) {
   const l = enhLv(k), cost = enhCost(k, l);
   if (SAVE.unlocked < ENH_NEED || !cardOpen(k) || l >= ENH_MAX || SAVE.gold < cost) return;
-  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); renderShop();
+  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); shopJust = k; renderShop();
 }
 function buyCard(k) {
   const u = UPG[k];
   if (cardOpen(k) || SAVE.unlocked < u.need || SAVE.gold < u.price) return;
-  SAVE.gold -= u.price; SAVE.cards[k] = true; writeSave(); sfx.clear(); buzz(40); renderShop();
+  SAVE.gold -= u.price; SAVE.cards[k] = true; writeSave(); sfx.clear(); buzz(40); shopJust = k; renderShop();
 }
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
   if (l >= metaMax(k) || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
-  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); renderShop();
+  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); shopJust = k; renderShop();
 }
 function closeShop() {
   shopEl.hidden = true;
