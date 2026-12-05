@@ -1,7 +1,7 @@
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
 // v3.22 balance (see DESIGN.md): power steps, and cards that grow with the volley so they keep up late
-const POWER_STEP = 0.4; // 공격력 per card, in units of the run's base damage (was 0.6)
+const POWER_STEP = () => BAL.powerStep; // 공격력 per card, in units of the run's base damage (BAL.powerStep)
 const multiN = () => Math.round((6 + 0.1 * S.balls) * S.mf.multi); // 공 추가: 6 and 10% of the balls (was a flat 6)
 const twinN = n => n * (BAL.twinK0 + Math.round(BAL.twinBall * S.balls)); // 거울 공: per level 5 and 10% of the balls (was 4)
 const FIRE_K = n => 2.5 + 1.5 * n, FIRE_HP = n => BAL.fireHp0 + BAL.fireHpK * n, fireRad = n => BAL.fireRad0 + BAL.fireRadK * n; // 화염탄 blast: x power, plus this share of the broken brick's starting HP (v3.22)
@@ -21,7 +21,7 @@ const ironN = () => S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) * (1 + (BAL.ironPer ? M
 const topMul = () => S.lv.headshot ? 1 + BAL.headK * (S.lv.headshot + 1) * S.mf.headshot : 1;
 const UPG = {
   multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
-  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
+  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP() * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP() * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP() * S.mf.power; } },
   crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${17 * n}% 확률로 4배 피해`, `${17 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.17 * S.lv.crit * S.mf.crit; } },
   fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${FIRE_K(n)} + 부서진 벽돌 원래 체력의 ${Math.round(FIRE_HP(n) * 100)}%, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd boss hit, sets off a blast: ×${FIRE_K(n)} power + ${Math.round(FIRE_HP(n) * 100)}% of the brick's starting HP, wider each level`), apply() {} },
   chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개 (공격력 ×${BAL.zapK} + 최대 체력의 ${pct(BAL.zapHp)}%, 보스는 체력 몫 없음)`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks (×${BAL.zapK} power + ${pct(BAL.zapHp)}% of max HP, none of it on bosses)`), apply() {} },
@@ -45,7 +45,7 @@ const UPG = {
 // It pays far more than a card or nothing at all, and on average about as much as a card: 공 도박 is 40% of
 // 15 balls + 25% of the balls, about the 6 + 10% of 공 추가; 화력 도박 30% of 1.33 units, the 0.4 of 공격력 (v3.22). They have no levels, and
 // mastery of the matching card (공 추가, 공격력) makes them pay more, as it does the card.
-const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * 1.33 * S.mf.power;
+const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * POWER_STEP() / 0.3 * S.mf.power; // 30% of it pays, as much as a card on average
 const jackpotCards = () => Object.keys(UPG).filter(k => S.lv[k] > 0 && S.lv[k] < UPG[k].max);
 const GAMBLES = {
   balls:   { p: 0.4, w: 3, get name() { return L('공 도박', 'Ball Gamble'); }, get prize() { return L(`공 +${gBalls()}개`, `+${gBalls()} balls`); }, tag: () => `+${gBalls()} BALLS`, apply() { S.balls += gBalls(); } },

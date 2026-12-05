@@ -97,6 +97,7 @@ const BAL = {
   rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
   twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
   pierceK: 0.06, // 관통: chance a level to pass through a brick
+  powerStep: 0.4, // 공격력 card: + this many units of the run's base damage (v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
