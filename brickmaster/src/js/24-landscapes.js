@@ -342,19 +342,30 @@ function sunOf(R, Z, pal, hy) {
   const big = Z.key === 'inferno', rad = big ? 86 : 70;
   return { rad, x: (R.sun ? R.sun.x : 0.5) * W, y: sunY(R, hy, rad), top: big ? '#ffe36b' : mixC(pal[1], '#ffe066', 0.6), bot: big ? pal[0] : pal[1] };
 }
+// One strip of aurora light: a cached one-pixel column of its gradient (v3.25: a gradient fill set up for
+// each of the 180 strips cost more than their pixels did, 14 ms a compose on a software-drawn screen)
+const auroraCols = {};
+function auroraStrip(c, len) {
+  const key = c + '|' + len; if (auroraCols[key]) return auroraCols[key];
+  const s = document.createElement('canvas'); s.width = 1; s.height = Math.ceil(len * 2);
+  const g = s.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, s.height);
+  gr.addColorStop(0, rgba(c, 0)); gr.addColorStop(0.22, rgba(c, 0.55)); gr.addColorStop(1, rgba(c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 1, s.height);
+  return auroraCols[key] = s;
+}
 // Soft light: aurora curtains or light rays (lighter blend into whatever g is).
 function heroGlow(g, R, pal, Z, now, E = 0) {
   const hero = heroOf(R, Z);
   if (hero === 'aurora') {
+    g.imageSmoothingEnabled = false; // (a column of one gradient: nothing to smooth)
     [pal[0], pal[1], '#39ff88'].forEach((c, k) => {
-      const base = H * (0.08 + k * 0.07), len = 120 + k * 34, ag = g.createLinearGradient(0, 0, 0, len);
-      ag.addColorStop(0, rgba(c, 0)); ag.addColorStop(0.22, rgba(c, 0.55)); ag.addColorStop(1, rgba(c, 0)); g.fillStyle = ag;
+      const base = H * (0.08 + k * 0.07), len = 120 + k * 34, sp = auroraStrip(c, len), sw = bgLite ? 14.5 : 7.5;
       for (let x = 0; x < W; x += bgLite ? 14 : 7) {
         const y = base + Math.sin(x * 0.011 + now / 3400 + k * 1.9) * 26 + Math.sin(x * 0.027 - now / 2300 + k) * 9;
         const a = (0.13 + 0.12 * Math.sin(x * 0.034 + now / 1400 + k * 2.2)) * (1 + 0.8 * E); if (a <= 0.01) continue;
-        g.globalAlpha = Math.min(0.6, a); g.translate(x, y); g.fillRect(0, 0, bgLite ? 14.5 : 7.5, len); g.translate(-x, -y);
+        g.globalAlpha = Math.min(0.6, a); g.drawImage(sp, x, y, sw, len);
       }
     });
+    g.imageSmoothingEnabled = true;
   } else if (hero === 'rays' || (hero === 'moon' && Z.key === 'blue')) {
     const k = hero === 'rays' ? 1 : 0.45;
     for (let i = 0; i < 5; i++) {
@@ -367,11 +378,16 @@ function heroGlow(g, R, pal, Z, now, E = 0) {
   g.globalAlpha = 1;
 }
 // The sun: halo sprite and the slit disk.
-function heroSun(g, R, pal, Z, now, E = 0) {
-  if (heroOf(R, Z) !== 'sun') return;
+function heroSun(g, R, pal, Z, now, E = 0) { sunHalo(g, R, pal, Z, 0.42 + 0.2 * E); sunDisk(g, R, pal, Z, now); }
+// its halo, added light (the composed backdrop has the resting 0.42 baked into its sky layer, v3.25)
+function sunHalo(g, R, pal, Z, a) {
+  if (heroOf(R, Z) !== 'sun' || a <= 0.01) return;
   const sn = sunOf(R, Z, pal, horizonY(R)), hr = sn.rad * 2.7;
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.42 + 0.2 * E; g.drawImage(glow(sn.bot), sn.x - hr, sn.y - hr, hr * 2, hr * 2); g.restore();
-  const sp = sunSprite(sn.rad, sn.top, sn.bot, (now / 2800) % 1), sz = sp.width / 2;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(glow(sn.bot), sn.x - hr, sn.y - hr, hr * 2, hr * 2); g.restore();
+}
+function sunDisk(g, R, pal, Z, now) {
+  if (heroOf(R, Z) !== 'sun') return;
+  const sn = sunOf(R, Z, pal, horizonY(R)), sp = sunSprite(sn.rad, sn.top, sn.bot, (now / 2800) % 1), sz = sp.width / 2;
   g.save(); g.globalAlpha = 0.78; g.drawImage(sp, sn.x - sz / 2, sn.y - sz / 2, sz, sz); g.restore();
 }
 // A shooting star every few seconds across the upper sky (drawn every frame, it is fast).
@@ -396,24 +412,33 @@ let backCv = null, backNext = null, backAt = -1e9, backKey = '', backE = 0, back
 let bgLite = false;
 // One compose of the backdrop is five steps. A new stage gets all of them at once; a later compose (the
 // sky moving, the combo energy changing) is built one step per frame in a second canvas and swapped in
-// when done, so no frame pays for all of it (v3.19: one compose was a 20 ms frame, six times a second).
+// when done (v3.19: one compose was a 20 ms frame, six times a second). The browser records the steps
+// and only draws them when the canvas is used, so in fact the frame of the swap pays for all five: the
+// layers that stay put are cached at the compose canvas's own size (v3.25), each step a straight 1:1 copy
+// instead of a scaled one that filters every pixel, and the sun's resting halo is baked into the sky
+// layer (a moving sky's compose went from 20 to 8 ms on a software-drawn screen).
 function backStep(b, i, J, R, pal, Z, key) {
-  if (i === 0) {
-    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
-    b.drawImage(cachedLayer(key + ':sky', c => sceneSky(c, R, pal, Z), 1), 0, 0, W, H);
-  } else if (i === 1) {
+  const lay = (k, paint, opaque) => cachedLayer(k + '@' + J.cw + 'x' + J.ch, paint, J.cw, J.ch, opaque);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
+  if (i === 0) b.drawImage(lay(key + ':sky', c => { sceneSky(c, R, pal, Z); sunHalo(c, R, pal, Z, 0.42); }, true), 0, 0);
+  else if (i === 1) {
+    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0);
     b.save(); b.globalCompositeOperation = 'lighter'; heroGlow(b, R, pal, Z, J.now, J.E); b.restore();
-    heroSun(b, R, pal, Z, J.now, J.E);
-  } else if (i === 2) b.drawImage(cachedLayer(key + ':shape', c => sceneShapes(c, R, pal), 1), 0, 0, W, H);
-  else {
-    // the neon edges at their resting brightness, brighter with the combo energy, and the stage colour
-    // washing in with it (these were two more full-screen layers drawn every frame before v3.19)
-    b.save(); b.globalCompositeOperation = 'lighter';
-    if (i === 3) { b.globalAlpha = Math.min(1, BACK_EDGE + 0.36 * J.E); b.drawImage(cachedLayer(key, c => neonStatic(c, R, pal)), 0, 0, W, H); }
-    else { const ga = 0.04 + 0.2 * J.E; if (ga > 0.05) { b.globalAlpha = ga; b.drawImage(glow(TH.accent), -W * 0.4, H * 0.15, W * 1.8, H); } }
-    b.restore();
+    sunHalo(b, R, pal, Z, 0.2 * J.E); sunDisk(b, R, pal, Z, J.now);
+  } else if (i === 2) layerCopy(b, lay(key + ':shape', c => sceneShapes(c, R, pal)));
+  else if (i === 3) { // the neon edges at their resting brightness, brighter with the combo energy
+    b.globalCompositeOperation = 'lighter'; b.globalAlpha = Math.min(1, BACK_EDGE + 0.36 * J.E); layerCopy(b, lay(key, c => neonStatic(c, R, pal)));
+  } else { // and the stage colour washing in with it (these two were full-screen layers drawn every frame before
+    // v3.19), and COSMOS's nebula (drawn every frame before v3.25; the light show adds a break's pulse)
+    const ga = 0.04 + 0.2 * J.E;
+    b.setTransform(J.cw / W, 0, 0, J.ch / H, 0, 0); b.globalCompositeOperation = 'lighter';
+    if (ga > 0.05) { b.globalAlpha = ga; b.drawImage(glow(TH.accent), -W * 0.4, H * 0.15, W * 1.8, H); }
+    if (Z.style === 'warp') nebula(b, J.now, 0.06 + 0.22 * J.E, pal[0], pal[1], false);
   }
+  b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
 }
+// a cached layer copied 1:1 from its first row with anything on it down
+function layerCopy(b, c) { const y = c.y0 || 0; if (y < c.height) b.drawImage(c, 0, y, c.width, c.height - y, 0, y, c.width, c.height - y); }
 const BACK_STEPS = 5;
 function drawSceneBack(g, R, pal, Z, key, now, E) {
   // the composed canvas matches the screen's pixels, so drawing it is a straight copy
@@ -427,8 +452,14 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
     backAt = now; backKey = key; backE = E;
   } else {
     // composed again when the combo energy has moved (at most 7 times a second), and a moving sky 6 times a
-    // second (3 on lighter graphics); a still one (moon, planet) only then
-    if (!backJob && ((Math.abs(E - backE) > 0.15 && now - backAt > 150) || (moving && now - backAt > (bgLite ? 320 : 160)))) backJob = { now, E, cw, ch, i: 0 };
+    // second (3 on lighter graphics); a still one (moon, planet) only then. v3.25: when only the sun has
+    // moved, just the box round its disk is drawn again, in place (a twentieth of the screen), and light
+    // rays, which drift a few pixels a second, are composed half as often.
+    const every = (bgLite ? 320 : 160) * (hero === 'aurora' || hero === 'sun' ? 1 : 2);
+    if (!backJob && Math.abs(E - backE) > 0.15 && now - backAt > 150) backJob = { now, E, cw, ch, i: 0 };
+    else if (!backJob && moving && now - backAt > every) {
+      if (hero === 'sun') { sunPatch(R, pal, Z, key, now, cw, ch); backAt = now; } else backJob = { now, E, cw, ch, i: 0 };
+    }
     if (backJob) {
       if (!backNext) backNext = document.createElement('canvas');
       if (backNext.width !== cw || backNext.height !== ch) { backNext.width = cw; backNext.height = ch; }
@@ -442,6 +473,16 @@ function drawSceneBack(g, R, pal, Z, key, now, E) {
   if (res === scale * dpr && m.b === 0 && m.c === 0 && Math.abs(m.a - res) < 1e-5 && Math.abs(m.d - res) < 1e-5) {
     g.save(); g.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f)); g.drawImage(backCv, 0, 0); g.restore();
   } else g.drawImage(backCv, 0, 0, W, H);
+}
+// the sun's disk is all that moves on a sunny stage: the box round it is composed again in the shown canvas
+function sunPatch(R, pal, Z, key, now, cw, ch) {
+  const sn = sunOf(R, Z, pal, horizonY(R)), s = Math.ceil(sn.rad * 2 + 4) / 2 + 2, kx = cw / W, ky = ch / H;
+  const x0 = Math.max(0, Math.floor((sn.x - s) * kx)), y0 = Math.max(0, Math.floor((sn.y - s) * ky)), x1 = Math.min(cw, Math.ceil((sn.x + s) * kx)), y1 = Math.min(ch, Math.ceil((sn.y + s) * ky));
+  if (x1 <= x0 || y1 <= y0) return;
+  const b = backCtx(backCv), J = { now, E: backE, cw, ch };
+  b.save(); b.setTransform(1, 0, 0, 1, 0, 0); b.beginPath(); b.rect(x0, y0, x1 - x0, y1 - y0); b.clip();
+  for (let i = 0; i < BACK_STEPS; i++) backStep(b, i, J, R, pal, Z, key);
+  b.restore();
 }
 // the sky covers it all, so the composed canvases are opaque (cheaper to draw and to copy)
 function backCtx(c) { return c._g || (c._g = c.getContext('2d', { alpha: false })); }

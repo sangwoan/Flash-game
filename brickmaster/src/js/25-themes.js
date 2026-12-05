@@ -21,12 +21,16 @@ const rampOf = stops => { // remembered per k (bricks ask for one of 40 steps ev
 
 // Static landscape layers are cached (2x resolution); only a few are kept at once.
 const fieldCache = new Map();
-function cachedLayer(key, paint, res = 2) {
+// a w x h canvas painted in game units (opaque: it covers it all; else c.y0 is its first row with anything
+// on it, read back once, so a copy can leave out the empty sky above a landscape: half the screen or more)
+function cachedLayer(key, paint, w, h, opaque) {
   if (fieldCache.has(key)) return fieldCache.get(key);
-  const c = document.createElement('canvas'); c.width = W * res; c.height = H * res;
-  const g = c.getContext('2d'); g.scale(res, res); paint(g);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', opaque ? { alpha: false } : undefined); g.scale(w / W, h / H); paint(g);
+  c.y0 = 0;
+  if (!opaque) { const d = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); let i = 0; while (i < d.length && !d[i]) i++; c.y0 = Math.floor(i / w); }
   fieldCache.set(key, c);
-  if (fieldCache.size > 9) fieldCache.delete(fieldCache.keys().next().value); // sky, shapes and edges of 3 stages
+  if (fieldCache.size > 3) fieldCache.delete(fieldCache.keys().next().value); // the sky, shapes and edges of one stage (at the screen's pixels)
   return c;
 }
 

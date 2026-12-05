@@ -1101,6 +1101,16 @@ function beamWedge(ox, oy, an, len, spread, col, alpha) {
 }
 // Each zone's light show, layered in as energy E (0..1) rises; P is the break pulse.
 const STREAK_A = 6, STREAK_MAX = 96, streakBuf = new Float32Array(STREAK_MAX * 5); let streakN = 0; // warp's batched streaks
+// COSMOS's nebula: three soft clouds of light, each nearly the screen's size, added to g (v3.19: smaller,
+// v3.25: composed into the backdrop, so a quiet frame no longer pays 6 ms for three faint clouds)
+function nebula(g, now, a, A, B, fever) {
+  if (a < 0.012) return;
+  g.globalAlpha = a;
+  [[A, -0.2, 0.3], [B, 0.25, 0.6], ['#9b4dff', 0, 0.85]].forEach(([c, dx, dy], k) => {
+    const r = 170 + 30 * Math.sin(now / 3000 + k);
+    g.drawImage(glow(fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
+  });
+}
 const ZONE_SHOWS = {
   // NEON DAWN: floor grid rushing in, spotlight beams from below, sparkles, equalizer
   grid(now, E, P, A, B) {
@@ -1206,10 +1216,9 @@ const ZONE_SHOWS = {
   // COSMOS: stars warping out from the centre, nebula glow, orbit rings, twinkles
   warp(now, E, P, A, B) {
     const cx = W / 2, cy = H * 0.42, maxR = Math.hypot(W, H) * 0.6;
-    [[A, -0.2, 0.3], [B, 0.25, 0.6], ['#9b4dff', 0, 0.85]].forEach(([c, dx, dy], k) => {
-      const r = 170 + 30 * Math.sin(now / 3000 + k); // (v3.19: smaller, these are drawn every frame)
-      ctx.globalAlpha = 0.06 + 0.22 * E + 0.12 * P; ctx.drawImage(glow(S.fever ? RAINBOW[(k * 3 + Math.floor(now / 300)) % 8] : c), W * (0.5 + dx) - r, H * dy - r, r * 2, r * 2);
-    });
+    // the nebula's resting light and the combo's share are in the composed backdrop (v3.25); a break's
+    // pulse (and FEVER's rainbow) on top
+    nebula(ctx, now, 0.12 * P + (S.fever ? 0.06 + 0.22 * E : 0), A, B, S.fever);
     // star streaks, stroked together by colour and by one of six alpha steps (v3.22: one stroke each was up
     // to 86 draws a frame, the biggest part of a busy frame here)
     const ns = Math.round(bgLite ? 30 + 30 * E : 36 + 50 * E), speed = 0.02 + 0.35 * E;
