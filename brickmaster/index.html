@@ -351,15 +351,48 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .spec:disabled{opacity:.45;cursor:default}
 .mastery{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
 .mhow{margin:0 0 calc(var(--s)*4px);text-align:left;font-size:calc(var(--s)*11.5px);line-height:1.45;color:var(--dim)}
-.mrow{display:grid;grid-template-columns:1fr auto;row-gap:calc(var(--s)*4px);column-gap:calc(var(--s)*6px);align-items:center;padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*10px);background:rgba(8,10,20,.9);border-left:calc(var(--s)*3px) solid var(--c);text-align:left}
-.mrow b{font-size:calc(var(--s)*14px)}
-.mrow i{font-style:normal;color:#ffd23f;font-size:calc(var(--s)*11px);letter-spacing:.03em}
-.mrow .ep{display:flex;gap:calc(var(--s)*3px)}
-.mrow .ep u{width:calc(var(--s)*10px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
-.mrow .ep u.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
-.mrow small{font-size:calc(var(--s)*10.5px);color:var(--dim);text-align:right}
-.mrow em{grid-column:1/3;font-style:normal;font-size:calc(var(--s)*11.5px);color:var(--c)}
-.mrow .buy{grid-column:1/3;min-width:0;width:100%;padding:calc(var(--s)*6px)}
+details.mhow summary{cursor:pointer;color:var(--cool);font-size:calc(var(--s)*12.5px);list-style:none}
+details.mhow summary::-webkit-details-marker{display:none}
+details.mhow summary::before{content:"ⓘ ";}
+details.mhow p{margin:calc(var(--s)*6px) 0 0}
+/* v3.27 mastery tile: icon, name and effect on top, progress to the next mastery level, boost pips, a quiet buy */
+.mrow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"ic nm ef" "bar bar bar" "lv lv lv" "ep buy buy";align-items:center;column-gap:calc(var(--s)*7px);row-gap:calc(var(--s)*5px);
+  padding:calc(var(--s)*8px) calc(var(--s)*9px);border-radius:calc(var(--s)*12px);text-align:left;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 10%,rgba(10,12,22,.94)),rgba(10,12,22,.94) 70%);border:1px solid color-mix(in srgb,var(--c) 30%,rgba(255,255,255,.06))}
+.mrow .ic{grid-area:ic;display:grid;place-items:center;width:calc(var(--s)*26px);height:calc(var(--s)*26px);border-radius:calc(var(--s)*8px);color:var(--c);background:color-mix(in srgb,var(--c) 14%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.mrow .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mrow b{grid-area:nm;min-width:0;font-size:calc(var(--s)*14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow em{grid-area:ef;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8.5px*var(--dsz));color:var(--c);white-space:nowrap}
+.mrow.zero em{color:var(--dim);opacity:.7}
+.mrow .mbar{grid-area:bar;height:calc(var(--s)*4px);border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.mrow .mbar u{display:block;height:100%;border-radius:999px;background:var(--c);box-shadow:0 0 calc(var(--s)*6px) var(--c)}
+.mrow small{grid-area:lv;font-size:calc(var(--s)*10.5px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .ep{grid-area:ep;display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep u{width:calc(var(--s)*8px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
+.mrow .ep u.on{background:var(--gold);box-shadow:0 0 calc(var(--s)*5px) var(--gold)}
+.mrow .buy{grid-area:buy;min-width:0;width:100%;padding:calc(var(--s)*6px)}
+.buy.ghost{background:transparent;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);font-family:var(--ko);font-size:calc(var(--s)*12px);font-weight:700}
+.buy.ghost:disabled{background:transparent;color:var(--dim);border-color:rgba(255,255,255,.12)}
+/* v3.27 workshop tabs, lines opening later, purchase flash */
+#shopTabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*4px);width:100%;padding:calc(var(--s)*4px);box-sizing:border-box;border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.88);border:1px solid rgba(255,255,255,.1)}
+.stab{position:relative;padding:calc(var(--s)*9px) calc(var(--s)*2px);border:0;border-radius:calc(var(--s)*9px);background:transparent;color:var(--dim);font-family:var(--ko);font-size:calc(var(--s)*13.5px);font-weight:700;cursor:pointer;white-space:nowrap}
+.stab.on{color:#fff;background:color-mix(in srgb,var(--gold) 14%,rgba(22,24,40,.95));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
+.stab i.dot{min-width:0;width:calc(var(--s)*9px);height:calc(var(--s)*9px);padding:0;top:calc(var(--s)*-2px);right:calc(var(--s)*2px)}
+.stab i{position:absolute;top:calc(var(--s)*-5px);right:calc(var(--s)*-2px);min-width:calc(var(--s)*16px);height:calc(var(--s)*16px);padding:0 calc(var(--s)*4px);box-sizing:border-box;border-radius:999px;
+  background:var(--gold);color:var(--btnInk);font:700 calc(var(--s)*10.5px)/calc(var(--s)*16px) var(--ko);font-style:normal;box-shadow:0 0 calc(var(--s)*8px) color-mix(in srgb,var(--gold) 60%,transparent)}
+.soon{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(var(--s)*9px);padding:calc(var(--s)*7px) calc(var(--s)*10px);border-radius:calc(var(--s)*10px);text-align:left;
+  background:rgba(8,10,20,.55);border:1px dashed rgba(255,255,255,.16);opacity:.8}
+.soon .ic{display:grid;place-items:center;width:calc(var(--s)*26px);height:calc(var(--s)*26px);border-radius:calc(var(--s)*8px);color:var(--c,var(--dim));border:1px solid color-mix(in srgb,var(--c,#8c93c9) 40%,transparent)}
+.soon .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.soon div{min-width:0}
+.soon b{display:block;font-size:calc(var(--s)*13.5px);color:var(--ink)}
+.soon span{display:block;font-size:calc(var(--s)*11px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soon em{font-style:normal;font-size:calc(var(--s)*11px);color:var(--gold);white-space:nowrap}
+.meta.cardRow.owned{opacity:.75}
+.meta.just,.mrow.just{animation:justBought .9s ease-out}
+@keyframes justBought{0%{box-shadow:0 0 0 calc(var(--s)*2px) var(--gold),0 0 calc(var(--s)*26px) color-mix(in srgb,var(--gold) 60%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+#shopGold.spent{animation:goldTick .45s ease-out}
+@keyframes goldTick{0%{transform:scale(1.14);color:#fff}100%{transform:none}}
 #skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
 .skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
 .skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
@@ -371,6 +404,39 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 #verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
+/* v3.27 pause: the run's abilities. Content centres while it fits and scrolls from the top once it doesn't. */
+#pause{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;gap:calc(var(--s)*13px)}
+#pause > :first-child{margin-top:auto}
+#pause > :last-child{margin-bottom:auto}
+#pauseSkills{width:100%;max-width:calc(var(--s)*360px);display:grid;gap:calc(var(--s)*7px)}
+.pskHead{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.16em;color:var(--cool)}
+.pskGrid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
+.psk{position:relative;display:grid;grid-template-columns:auto 1fr auto;column-gap:calc(var(--s)*8px);row-gap:calc(var(--s)*4px);align-items:center;min-width:0;
+  padding:calc(var(--s)*6px) calc(var(--s)*9px) calc(var(--s)*6px) calc(var(--s)*6px);border-radius:calc(var(--s)*10px);text-align:left;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 13%,rgba(10,12,22,.94)),rgba(10,12,22,.94) 70%);border:1px solid color-mix(in srgb,var(--c) 32%,rgba(255,255,255,.06))}
+.psk .ic{grid-row:1/3;display:grid;place-items:center;width:calc(var(--s)*30px);height:calc(var(--s)*30px);border-radius:calc(var(--s)*9px);color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--c) 22%,transparent)}
+.psk .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.psk b{min-width:0;font-family:var(--ko);font-size:calc(var(--s)*13.5px);font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psk em{font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*7.5px*var(--dsz));letter-spacing:.06em;color:var(--c);white-space:nowrap}
+.psk.max em{color:var(--gold)}
+.psk .lv{grid-column:2/4;display:flex;gap:calc(var(--s)*3px);min-height:calc(var(--s)*4px)}
+.psk .lv i{flex:1;max-width:calc(var(--s)*16px);height:calc(var(--s)*4px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.12)}
+.psk .lv i.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
+.psk .star{position:absolute;top:calc(var(--s)*-7px);right:calc(var(--s)*-3px);font-style:normal;font-size:calc(var(--s)*14px);line-height:1;color:var(--gold);text-shadow:0 0 calc(var(--s)*6px) var(--gold)}
+.pskNone,.pskNote,.pskStats{margin:0;font-size:calc(var(--s)*12px);color:var(--dim)}
+.pskNote{color:var(--gold);font-size:calc(var(--s)*11.5px)}
+.pskStats{font-size:calc(var(--s)*12.5px);color:var(--ink);opacity:.85}
+/* v3.27: the star reward's free card, said when a run starts */
+#runNote{position:absolute;left:50%;top:calc(var(--safeT,0px) + var(--s)*58px);z-index:6;transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--s)*9px);
+  padding:calc(var(--s)*7px) calc(var(--s)*14px) calc(var(--s)*7px) calc(var(--s)*7px);border-radius:calc(var(--s)*14px);pointer-events:none;white-space:nowrap;text-align:left;
+  background:rgba(10,12,22,.94);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 calc(var(--s)*22px) color-mix(in srgb,var(--c) 30%,transparent);
+  animation:noteInOut 4.2s ease both}
+#runNote .ic{display:grid;place-items:center;width:calc(var(--s)*34px);height:calc(var(--s)*34px);border-radius:calc(var(--s)*10px);color:var(--c);background:color-mix(in srgb,var(--c) 15%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+#runNote .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#runNote small{display:block;font-family:var(--ko);font-size:calc(var(--s)*11px);color:var(--gold)}
+#runNote b{display:block;font-family:var(--ko);font-size:calc(var(--s)*15px);color:var(--ink)}
+@keyframes noteInOut{0%{opacity:0;transform:translate(-50%,calc(var(--s)*-10px))}8%{opacity:1;transform:translate(-50%,0)}86%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,calc(var(--s)*-6px))}}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
 .dialog{width:86%;display:grid;gap:calc(var(--s)*12px);padding:calc(var(--s)*20px) calc(var(--s)*16px);border-radius:calc(var(--s)*18px);background:rgba(10,12,24,.97);
   border:1px solid color-mix(in srgb,var(--hot) 60%,transparent);box-shadow:0 0 calc(var(--s)*30px) color-mix(in srgb,var(--hot) 30%,transparent);animation:pop .22s ease-out both}
@@ -399,6 +465,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 <div id="safeProbe" aria-hidden="true"></div>
 <div id="wrap"><div id="stage">
   <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
+  <div id="runNote" hidden aria-live="polite"></div>
   <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
   <button id="recall" class="btn" type="button" hidden data-en="Recall ▼">회수 ▼</button>
 
@@ -483,6 +550,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="pause" class="ov" hidden>
     <h2>PAUSED</h2>
     <p class="note" id="pauseInfo"></p>
+    <div id="pauseSkills"></div>
     <button id="resume" class="btn big" type="button" data-en="Resume">계속하기</button>
     <div class="row">
       <button id="restart" class="btn ko" type="button" data-en="Restart">다시 시작</button>
@@ -540,6 +608,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="shop" class="ov" hidden>
     <h2>WORKSHOP</h2>
     <p class="gold" id="shopGold"></p>
+    <div id="shopTabs"></div>
     <div id="metaList"></div>
     <button id="shopClose" class="btn ko" type="button" data-en="Close">닫기</button>
   </div>
@@ -554,7 +623,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.26'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.27'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -588,6 +657,7 @@ const BAL = {
   startBalls: 5,
   gambleChance: 0.3, // share of level-up screens where one card is a gamble (v3.21, see GAMBLES)
   trickNeed: 0.6, // trick levels: share of one volley's balls that must get into the vault (see vaultHit)
+  trickGuide: 200, // v3.27: trick levels after the first show only this much of the aim guide (px), no bounce (0: the full guide)
   // 분열 (v3.9): the split-off balls deal half damage (they used to deal full damage, so one level
   // felt like doubling the damage) and are drawn as see-through copies of the ball.
   splitDmg: 0.5,
@@ -635,6 +705,20 @@ const BAL = {
   // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
   bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
+  // Skill numbers (v3.27, see DESIGN.md). Hp keys are a share of the hit brick's max HP (bosses take none of it).
+  fireHp0: 0.04, fireHpK: 0.03, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level
+  fireRad0: 1.2, fireRadK: 0.22, // 화염탄 blast radius in cells (it hits bricks within 0.55 of it)
+  frostK: 0.35, // 서리: frozen bricks take +frostK x level
+  meteorK: 10, meteorHp: 0, // 운석: x power, + share of each brick's HP
+  voidK0: 7, voidK: 5, voidHp0: 0, voidHpK: 0, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP
+  acidK: 0.4, acidHp: 0, // 부식: per stack, x power + share of HP
+  zapK: 1.6, zapHp: 0, // 연쇄 번개: per strike
+  ironPer: 0, // 철구: as many iron balls again for every ironPer balls in the volley (0: no)
+  rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
+  twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
+  pierceK: 0.06, // 관통: chance a level to pass through a brick
+  powerStep: 0.4, // 공격력 card: + this many units of the run's base damage (v3.22: 0.4, was 0.6)
+  hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
   bossSpans: { boss: 2, main: 3, stage: 3 },
@@ -829,16 +913,22 @@ function buzz(ms) {
 // In-run upgrade cards. desc(n) describes the card at its next level n.
 const zapEvery = l => Math.max(4, 10 - l * 2);
 // v3.22 balance (see DESIGN.md): power steps, and cards that grow with the volley so they keep up late
-const POWER_STEP = 0.4; // 공격력 per card, in units of the run's base damage (was 0.6)
+const POWER_STEP = () => BAL.powerStep; // 공격력 per card, in units of the run's base damage (BAL.powerStep)
 const multiN = () => Math.round((6 + 0.1 * S.balls) * S.mf.multi); // 공 추가: 6 and 10% of the balls (was a flat 6)
-const twinN = n => n * (5 + Math.round(0.1 * S.balls)); // 거울 공: per level 5 and 10% of the balls (was 4)
-const FIRE_K = n => 2.5 + 1.5 * n, FIRE_HP = n => 0.04 + 0.03 * n; // 화염탄 blast: x power, plus this share of the broken brick's starting HP (v3.22)
+const twinN = n => n * (BAL.twinK0 + Math.round(BAL.twinBall * S.balls)); // 거울 공: per level 5 and 10% of the balls (was 4)
+const FIRE_K = n => 2.5 + 1.5 * n, FIRE_HP = n => BAL.fireHp0 + BAL.fireHpK * n, fireRad = n => BAL.fireRad0 + BAL.fireRadK * n; // 화염탄 blast: x power, plus this share of the broken brick's starting HP (v3.22)
 const fmtDmg = d => d >= 100 ? fmtBig(d) : String(Math.round(d * 10) / 10);
+const pct = x => String(+(x * 100).toFixed(2)); // 0.0005 -> '0.05', 0.12 -> '12'
+// v3.27: a card's share-of-HP clause, left out while that share is 0. Bosses take none of it unless BAL.hpBossRef.
+const hpPlus = x => !x ? '' : L(` + 최대 체력의 ${pct(x)}%`, ` + ${pct(x)}% of max HP`);
+const hpBoss = x => !x || BAL.hpBossRef ? '' : L(' (보스는 체력 몫 없음)', ' (none of it on bosses)');
 // 철구 (v3.17): no longer pierces. The iron ball bounces like the others but every hit lands hard: x ironMul on
 // the brick it hits, and IRON_SPLASH of that shakes the bricks round it (the 4 sides; from level 2 the corners too).
 // It used to plough through every brick at x1 / x2.2 / x3.4. Tuned with the skill benches (easy, hard, boss) to
 // about the old card: a bouncing ball reaches far fewer bricks than one that ploughs through, so each hit is big.
 const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_SPLASH = 0.5;
+// v3.27: as many again for every BAL.ironPer balls in the volley, so it keeps up when the volley grows late.
+const ironN = () => S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) * (1 + (BAL.ironPer ? Math.floor(S.balls / BAL.ironPer) : 0)) : 0; // iron balls a volley
 // 헤드샷 (v3.25): a ball coming down onto a brick (its top, or a side on the way down) deals topMul():
 // x2, x2.5, x3 by level, the bonus scaled by the card's mastery and boost like other cards, and a brick it
 // breaks passes the rest down (headDrop in 50-combat.js). Tops alone were too few and too high up to matter
@@ -846,31 +936,31 @@ const IRON_MUL = [0, 8, 13, 16], ironMul = n => IRON_MUL[Math.min(3, n)], IRON_S
 const topMul = () => S.lv.headshot ? 1 + BAL.headK * (S.lv.headshot + 1) * S.mf.headshot : 1;
 const UPG = {
   multi:  { tag: 'BALL+', get name() { return L('공 추가', 'Multi Ball'); },   max: 99, col: '#3ee6ff', w: 3,   desc: () => L(`발사하는 공 +${multiN()}개`, `+${multiN()} balls per shot`), apply() { S.balls += multiN(); } },
-  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP * S.mf.power; } },
+  power:  { tag: 'DMG+',   get name() { return L('공격력', 'Power'); },    max: 99, col: '#ff6b6b', w: 3,   desc: () => L(`모든 공격 피해 +${fmtDmg(S.unit * POWER_STEP() * S.mf.power)} (현재 ${fmtDmg(S.dmg)})`, `All damage +${fmtDmg(S.unit * POWER_STEP() * S.mf.power)} (now ${fmtDmg(S.dmg)})`), apply() { S.dmg += S.unit * POWER_STEP() * S.mf.power; } },
   crit:   { tag: 'CRIT',   get name() { return L('치명타', 'Critical'); },    max: 4,  col: '#ffd23f', w: 2,   desc: n => L(`${17 * n}% 확률로 4배 피해`, `${17 * n}% chance of 4× damage`), apply() { S.crit = S.critBase + 0.17 * S.lv.crit * S.mf.crit; } },
   fire:   { tag: 'FIRE',   get name() { return L('화염탄', 'Fireball'); },    max: 5,  col: '#ff8a3d', w: 2,   desc: n => L(`벽돌을 부수거나 보스를 3번 맞힐 때마다 불꽃 폭발 (공격력 ×${FIRE_K(n)} + 부서진 벽돌 원래 체력의 ${Math.round(FIRE_HP(n) * 100)}%, 레벨마다 범위도 커짐)`, `Breaking a brick, or every 3rd boss hit, sets off a blast: ×${FIRE_K(n)} power + ${Math.round(FIRE_HP(n) * 100)}% of the brick's starting HP, wider each level`), apply() {} },
-  chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개가 떨어짐`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks`), apply() {} },
-  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${6 * n}% 확률로 벽돌을 뚫고 지나감`, `${6 * n}% chance to pass through a brick`), apply() { S.pierce = 0.06 * S.lv.pierce * S.mf.pierce; } },
+  chain:  { tag: 'ZAP',    get name() { return L('연쇄 번개', 'Chain Zap'); }, max: 5,  col: '#a5e9ff', w: 2,   desc: n => L(`${zapEvery(n)}번 맞힐 때마다 가까운 벽돌 ${n + 1}개에 번개, 공격력 ×${BAL.zapK}${hpPlus(BAL.zapHp)} 피해${hpBoss(BAL.zapHp)}`, `Every ${zapEvery(n)} hits, lightning strikes ${n + 1} nearby bricks for ×${BAL.zapK} power${hpPlus(BAL.zapHp)}${hpBoss(BAL.zapHp)}`), apply() {} },
+  pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${pct(BAL.pierceK * n)}% 확률로 벽돌을 뚫고 지나감`, `${pct(BAL.pierceK * n)}% chance to pass through a brick`), apply() { S.pierce = BAL.pierceK * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
-  rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${30 * n}%, 속도도 빨라짐`, `Each hit gives that ball +${30 * n}% damage and more speed`), apply() {} },
-  iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron: ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
+  rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${Math.round(BAL.rushK * 100 * n)}%, 속도도 빨라짐`, `Each hit gives that ball +${Math.round(BAL.rushK * 100 * n)}% damage and more speed`), apply() {} },
+  iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어 (공 ${BAL.ironPer}개마다 ${n >= 3 ? '둘' : '하나'} 더) 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron (${n >= 3 ? 'two' : 'one'} more per ${BAL.ironPer} balls): ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
   bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
-  acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 40% 피해`, `Each hit adds ${n} acid; at turn end each acid deals 40% of power`), apply() {} },
+  acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 ${pct(BAL.acidK)}%${hpPlus(BAL.acidHp)} 피해${hpBoss(BAL.acidHp)}`, `Each hit adds ${n} acid; at turn end each acid deals ${pct(BAL.acidK)}% of power${hpPlus(BAL.acidHp)}${hpBoss(BAL.acidHp)}`), apply() {} },
   headshot: { tag: 'HEADSHOT', get name() { return L('헤드샷', 'Headshot'); }, max: 3, col: '#ff4170', w: 1.8, desc: n => L(`공이 위에서 내려찍으면 피해 ×${fmtMul(1 + BAL.headK * (n + 1))} (벽돌 위쪽, 또는 내려오며 옆쪽), 그 벽돌을 부수면 남은 피해가 아래로`, `Balls striking down deal ×${fmtMul(1 + BAL.headK * (n + 1))} (a brick's top, or its side on the way down); breaking it sends the rest down`), apply() {} },
   xp:     { tag: 'XP',     get name() { return L('학습', 'Study'); },      max: 3,  col: '#c6ff5e', w: 0.9, desc: n => L(`경험치 획득 +${40 * n}% (레벨업이 빨라짐)`, `+${40 * n}% XP (level up sooner)`), apply() {} },
   // Unlockable cards: they open when the stage milestone is cleared (need = levels cleared) and join
   // the level-up pool once bought in the workshop (price in gold, sized to that point of the game).
-  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 그 벽돌과 주변 8칸에 공격력 ×10 피해`, `Each shot drops meteors on the ${n + 2} lowest bricks, hitting them and the 8 cells around (×10 power)`), apply() {} },
-  frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${35 * n}%`, `Hit bricks freeze: +${35 * n}% damage taken this turn and next`), apply() {} },
+  meteor: { tag: 'METEOR', get name() { return L('운석', 'Meteor'); },      max: 4,  col: '#ffb13b', w: 2,   need: 25,  price: 25000, desc: n => L(`발사할 때마다 가장 아래쪽 벽돌 ${n + 2}개에 운석이 떨어져 그 벽돌과 주변 8칸에 공격력 ×${BAL.meteorK}${hpPlus(BAL.meteorHp)} 피해${hpBoss(BAL.meteorHp)}`, `Each shot drops meteors on the ${n + 2} lowest bricks, hitting them and the 8 cells around for ×${BAL.meteorK} power${hpPlus(BAL.meteorHp)}${hpBoss(BAL.meteorHp)}`), apply() {} },
+  frost:  { tag: 'FROST',  get name() { return L('서리', 'Frost'); },      max: 4,  col: '#8fe3ff', w: 1.8, need: 50,  price: 500000, desc: n => L(`맞은 벽돌이 얼어붙어 이번 턴과 다음 턴 동안 받는 피해 +${Math.round(BAL.frostK * 100 * n)}%`, `Hit bricks freeze: +${Math.round(BAL.frostK * 100 * n)}% damage taken this turn and next`), apply() {} },
   twin:   { tag: 'TWIN',   get name() { return L('거울 공', 'Mirror Ball'); },   max: 3,  col: '#ff7ae0', w: 1.8, need: 75,  price: 12e6, desc: n => L(`매 턴 거울 방향으로 공 ${twinN(n)}개가 함께 발사됨 (돌아오지 않음)`, `Each turn ${twinN(n)} mirrored balls fly with yours (they don't return)`), apply() {} },
-  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 아래쪽에서 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${7 + 5 * n} 피해`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where the lowest bricks are thickest: ×${7 + 5 * n} power around it`), apply() {} },
+  void:   { tag: 'VOID',   get name() { return L('블랙홀', 'Black Hole'); },    max: 3,  col: '#a98bff', w: 1.6, need: 100, price: 250e6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 턴 끝에 아래쪽에서 벽돌이 가장 몰린 곳에 블랙홀, 주변 벽돌에 공격력 ×${BAL.voidK0 + BAL.voidK * n}${hpPlus(BAL.voidHp0 + BAL.voidHpK * n)} 피해${hpBoss(BAL.voidHp0 + BAL.voidHpK * n)}`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, a black hole opens where the lowest bricks are thickest: ×${BAL.voidK0 + BAL.voidK * n} power${hpPlus(BAL.voidHp0 + BAL.voidHpK * n)} around it${hpBoss(BAL.voidHp0 + BAL.voidHpK * n)}`), apply() {} },
 };
 // Gamble cards (v3.21): now and then (BAL.gambleChance of level-up screens) one of the cards is a gamble.
 // It pays far more than a card or nothing at all, and on average about as much as a card: 공 도박 is 40% of
 // 15 balls + 25% of the balls, about the 6 + 10% of 공 추가; 화력 도박 30% of 1.33 units, the 0.4 of 공격력 (v3.22). They have no levels, and
 // mastery of the matching card (공 추가, 공격력) makes them pay more, as it does the card.
-const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * 1.33 * S.mf.power;
+const gBalls = () => Math.round((15 + 0.25 * S.balls) * S.mf.multi), gPower = () => S.unit * POWER_STEP() / 0.3 * S.mf.power; // 30% of it pays, as much as a card on average
 const jackpotCards = () => Object.keys(UPG).filter(k => S.lv[k] > 0 && S.lv[k] < UPG[k].max);
 const GAMBLES = {
   balls:   { p: 0.4, w: 3, get name() { return L('공 도박', 'Ball Gamble'); }, get prize() { return L(`공 +${gBalls()}개`, `+${gBalls()} balls`); }, tag: () => `+${gBalls()} BALLS`, apply() { S.balls += gBalls(); } },
@@ -2695,9 +2785,12 @@ function flyCoin(x, y) {
 }
 const COMBO_MILES = [8, 15, 25, 40, 60];
 
+// v3.27: the HP that skills take a share of (meteor, black hole, acid, zap): a brick's own max HP; a boss's
+// counts as an ordinary brick spawned this turn (BAL.hpBossRef), so the shares never melt a boss.
+const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : br.maxHp;
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br) || br.type === 'wall' || br.vault) return; // trick-level walls take nothing; the vault core counts balls (vaultHit)
-  if (br.frostUntil >= S.turn) d *= 1 + 0.35 * S.lv.frost * S.mf.frost;            // frozen by 서리
+  if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
   br.col = brickColor(br); // colour while still alive, for shards
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
@@ -2891,7 +2984,7 @@ function kill(br) {
   }
   if (br.type === 'bomb') S.blasts.push({ x: cx, y: cy, rad: CW * 1.6, dmg: Math.ceil(effTurn(S.turn) * 1.5 * STG.hpMul) + S.dmg * 2, kind: 'bomb', t: 0.06 });
   if (br.type === 'chest') { S.level++; S.pendingLevels++; texts.push(mkText(cx, cy, '+LV', TH.css.gold, 1, 14)); sfx.lvl(); } // counts toward the boss gates
-  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
+  if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * fireRad(S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
 // A slime splits into up to two small bricks in free neighbouring cells.
@@ -2924,7 +3017,7 @@ function processBlasts(dt) {
       if (dx * dx + dy * dy <= (b.rad * 0.55) ** 2) {
         const ux = br.X + br.Wd / 2 - b.x, uy = br.Y + br.Ht / 2 - b.y, ul = Math.hypot(ux, uy) || 1;
         br.kdx = ux / ul; br.kdy = uy / ul;
-        dealDamage(br, b.dmg * S.blastMul, false); // 폭발 특화 boosts every explosion
+        dealDamage(br, (b.dmg + (b.hp ? b.hp * hpOf(br) : 0)) * S.blastMul, false); // 폭발 특화 boosts every explosion
       }
     }
   }
@@ -2944,7 +3037,7 @@ function zap(from) {
     for (let i = 1; i < pts.length - 1; i++) if (rnd() < 0.45) { const [x0, y0] = pts[i], a = Math.atan2(ty - py, tx - px) + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.7), l = 10 + rnd() * 18; branches.push([x0, y0, x0 + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y0 + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]); }
     bolts.push({ pts, branches, zap: true, life: 0.22, max: 0.22 });
     zapHitFx(tx, ty);
-    dealDamage(b, S.dmg * 1.6 * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
+    dealDamage(b, (S.dmg * BAL.zapK + hpOf(b) * BAL.zapHp) * S.mf.chain, false); // v3.22: x1.6 (v3.11 x2, before x1.5): with the balls up on the wall it outdid acid and fire
     px = tx; py = ty;
   }
   if (cand.length) sfx.zap();
@@ -2958,7 +3051,7 @@ function meteors() {
   pool.sort((a, b) => b.r - a.r);
   for (let i = 0; i < S.lv.meteor + 2 && i < pool.length; i++) {
     const br = pool[i], x = br.X + br.Wd / 2, y = br.Y + br.Ht / 2;
-    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * 10 * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
+    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * BAL.meteorK * S.mf.meteor, hp: BAL.meteorHp * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 }); // v3.22: x10 and a little splash (was x4)
     meteorFx(x - 90 + rnd() * 40, TOP - 30, x, y, 0.26 + i * 0.1); // long enough to see it fall
   }
 }
@@ -2973,7 +3066,7 @@ function voidBlast() {
   }
   if (!best) return;
   const x = best.X + best.Wd / 2, y = best.Y + best.Ht / 2;
-  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (7 + 5 * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
+  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (BAL.voidK0 + BAL.voidK * S.lv.void) * S.mf.void, hp: (BAL.voidHp0 + BAL.voidHpK * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });
   vortexFx(x, y, CW * 3.2 * 0.55, 0.3);
   for (let i = 0; i < 3; i++) rings.push({ x, y, r: 150 - i * 40, life: 0.45, max: 0.45, col: UPG.void.col });
   pushWord({ s: 'VOID', life: 0.9, max: 0.9, y: H * 0.36, size: 18 });
@@ -2983,7 +3076,7 @@ function voidBlast() {
 // up (S.acidLabel) instead of a number over every brick. The turn waits for the last one (S.acidSeq).
 // v3.26: the whole sequence runs ACID_PACE times faster (gaps and the tail), so the wait is shorter.
 const ACID_PACE = 1.2;
-const acidDmg = br => br.acid * S.dmg * 0.4 * S.mf.acid; // v3.11: 40% a stack (was 30%)
+const acidDmg = br => br.acid * (S.dmg * BAL.acidK + hpOf(br) * BAL.acidHp) * S.mf.acid; // v3.11: 40% a stack (was 30%)
 function startAcid() {
   const list = S.bricks.filter(br => !br.dead && !isItem(br) && br.acid).sort((a, b) => a.r - b.r || a.c - b.c);
   if (!list.length) return false;
@@ -3132,8 +3225,8 @@ function hitBrick(br, b) {
   if (b.iron) d *= ironMul(S.lv.iron) * S.mf.iron; // 철구: every hit lands hard (and shakes the bricks round it, below)
   if (b.splitKid) d *= BAL.splitDmg * S.mf.split; if (b.twin) d *= S.mf.twin; if (S.encoreVolley) d *= S.mf.encore;
   if (S.lv.rush) {
-    d *= 1 + b.rush * 0.3 * S.lv.rush * S.mf.rush;
-    b.rush = Math.min(20, b.rush + 1);
+    d *= 1 + b.rush * BAL.rushK * S.lv.rush * S.mf.rush;
+    b.rush = Math.min(BAL.rushCap, b.rush + 1);
     if (Math.hypot(b.vx, b.vy) < BAL.ballSpeed * 1.6) { b.vx *= 1.03; b.vy *= 1.03; }
   }
   if (S.lv.acid && !isItem(br)) { br.acid = (br.acid || 0) + S.lv.acid; if (parts.length < partCap() - 140 && rnd() < 0.6) acidSplashFx(b.x, b.y); }
@@ -3161,7 +3254,7 @@ function hitBrick(br, b) {
   }
   // 화염탄 on bosses (v3.11): fire only went off on breaks, so it did nothing in boss fights
   if (S.lv.fire > 0 && br.type === 'boss' && !br.dead && (S.fireBoss = (S.fireBoss || 0) + 1) % 3 === 0)
-    S.blasts.push({ x: b.x, y: b.y, rad: CW * (1.2 + 0.22 * S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
+    S.blasts.push({ x: b.x, y: b.y, rad: CW * fireRad(S.lv.fire), dmg: S.dmg * FIRE_K(S.lv.fire) * S.mf.fire, kind: 'fire', t: 0.05 });
   if (S.lv.frost && !br.dead) { if (!(br.frostUntil >= S.turn)) freezeFx(br.X + br.Wd / 2, br.Y + br.Ht / 2); br.frostUntil = S.turn + 1; } // 서리: frozen this turn and the next
   S.hits++;
   if (S.lv.chain > 0 && S.hits % zapEvery(S.lv.chain) === 0) zap(br);
@@ -3482,16 +3575,21 @@ function hitTest(x, y, r) {
   }
   return false;
 }
+// v3.27: trick levels after the first (3-5 keeps the full guide) show only the opening BAL.trickGuide px of the
+// shot, with no bounce and no landing ring: the bank shot has to be read, not traced.
+const shortGuide = () => !!S.trick && BAL.trickGuide > 0 && STG.s % MAIN_STAGES + 1 !== TRICK_STAGES[0];
 function aimPath() {
-  const r = ballR(), st = 4;
+  const r = ballR(), st = 4, lim = shortGuide() ? BAL.trickGuide / st : Infinity;
   let x = S.launchX, y = LY, dx = S.aim.x * st, dy = S.aim.y * st;
   const pre = [], post = []; let hit = null, after = 0;
   for (let i = 0; i < 600; i++) {
     let bounced = false;
+    if (i >= lim) break;
     x += dx;
     if (x < r || x > W - r || hitTest(x, y, r)) { x -= dx; dx = -dx; bounced = true; }
     y += dy;
     if (y < TOP + r || hitTest(x, y, r)) { y -= dy; dy = -dy; bounced = true; }
+    if (bounced && lim < Infinity) break;
     if (bounced && hit) break;
     if (bounced) hit = { x, y };
     if (!hit) { if (i % 4 === 3) pre.push(x, y); }
@@ -3513,7 +3611,7 @@ function fire() {
   S.encoreCount = (S.encoreCount || 0) + 1; // encore fires for sure every (4 - level) turns
   S.voidCount = (S.voidCount || 0) + 1; S.voidDone = false; // 블랙홀 opens every (4 - level) turns
   if (S.lv.meteor) meteors();
-  S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.ironLeft = ironN();
   S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   if (S.trick) { trickSync(); S.trick.left--; } // (an encore volley is free)
 }
@@ -3521,7 +3619,7 @@ function fire() {
 function encore() {
   S.toFire = S.balls; S.fireTimer = 0; S.encoreVolley = true; // mastery boosts encore volleys
   S.launchX = S.nextLaunchX ?? S.launchX; S.nextLaunchX = null;
-  S.ironLeft = S.lv.iron ? (S.lv.iron >= 3 ? 2 : 1) : 0;
+  S.ironLeft = ironN();
   S.twinLeft = S.lv.twin ? twinN(S.lv.twin) : 0;
   pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });
   sfx.clear(); shake(5); buzz(40);
@@ -3669,6 +3767,11 @@ function rerollCards() {
   if (S.phase !== 'levelup' || S.rerolls <= 0 || lvlEl.classList.contains('locked')) return;
   S.rerolls--; curChoices = rollChoices(curChoices.length); sfx.pick(); renderCards();
 }
+// v3.27: a card counts only when the press starts on it after the cards have settled (CARD_LOCK ms). A tap
+// meant for the field (the next shot), already on its way when the cards came up, no longer picks one.
+const CARD_LOCK = 450;
+let cardsAt = 0, cardsTimer = 0;
+const pressOk = (el, e) => !e || e.detail === 0 || el.downAt >= cardsAt + CARD_LOCK - 30; // keyboard and scripted clicks have detail 0
 function renderCards() {
   cardsEl.innerHTML = '';
   cardsEl.classList.toggle('four', curChoices.length > 3);
@@ -3686,13 +3789,14 @@ function renderCards() {
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
       + (tags.length ? `<span class="mst">${tags.join(' · ')} · ${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
-    b.onclick = () => pickCard(k, b);
+    b.onclick = e => pickCard(k, b, e);
     cardsEl.appendChild(b);
   }
+  for (const b of cardsEl.children) b.onpointerdown = () => { b.downAt = performance.now(); };
   // restart the entrance animations when the overlay is reused for a second pick
   lvlEl.hidden = true; void lvlEl.offsetWidth; lvlEl.hidden = false;
-  lvlEl.classList.add('locked');
-  setTimeout(() => lvlEl.classList.remove('locked'), 200);
+  lvlEl.classList.add('locked'); cardsAt = performance.now();
+  clearTimeout(cardsTimer); cardsTimer = setTimeout(() => lvlEl.classList.remove('locked'), CARD_LOCK);
 }
 // A card's centre in field units (for bursts under it).
 function cardAt(el) {
@@ -3707,13 +3811,13 @@ function gambleCard(k) {
     + `<span class="cn">${g.name}</span>`
     + `<span class="odds"><i class="w" style="width:${pc}%">${pc}%</i><i class="l">${L('꽝', 'MISS')} ${100 - pc}%</i><b class="ndl"></b></span>`
     + `<span class="cd">${L(`${pc}% 확률로 ${g.prize}`, `${pc}% chance: ${g.prize}`)}<span class="miss">${L('실패하면 아무 일도 없음', 'Miss: nothing happens')}</span></span>`;
-  b.onclick = () => pickGamble(k, b);
+  b.onclick = e => pickGamble(k, b, e);
   return b;
 }
 // The gamble plays out on the card: the needle sweeps the bar and stops in the gold (win) or the grey
 // (miss), the card shows what happened, then it applies.
-function pickGamble(k, el) {
-  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
+function pickGamble(k, el, e) {
+  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup' || !pressOk(el, e)) return;
   lvlEl.classList.add('locked');
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
   const g = gambleOf(k), win = rnd() < g.p, run = S, spin = 1150;
@@ -3733,8 +3837,8 @@ function pickGamble(k, el) {
   }, spin + 80);
 }
 // Tap feedback: the chosen card pops, the others fade, then the choice applies.
-function pickCard(k, el) {
-  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
+function pickCard(k, el, e) {
+  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup' || !pressOk(el, e)) return;
   lvlEl.classList.add('locked');
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
   const { x, y } = cardAt(el);
@@ -3843,7 +3947,7 @@ function showResults(cleared = false) {
   }
   if (S.gambles.won + S.gambles.lost) rows.push([L('도박', 'Gambles'), L(`${S.gambles.won}승 ${S.gambles.lost}패`, `${S.gambles.won} won · ${S.gambles.lost} lost`)]);
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
-  $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${UPG[k].tag} ${S.lv[k]}</span>`).join('');
+  $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${k === S.starCard ? '★ ' : ''}${UPG[k].tag} ${S.lv[k]}</span>`).join('');
   $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
   $('overNote').textContent = note; $('overNote').hidden = !note;
   $('again').textContent = cleared && !STG.endless ? `NEXT ${levelInfo(STG.g + 1).id}` : 'RETRY';
@@ -3865,36 +3969,69 @@ function againOrNext() {
 }
 
 // ---------- workshop ----------
-let shopReturn = null;
+// v3.27: four tabs instead of one long list (upgrades, new cards, mastery and boosts, playstyle), each with a
+// badge for how many things the gold buys right now; lines that are not open yet sit compactly at the
+// bottom; a purchase flashes its row and the gold.
+let shopReturn = null, shopTab = 'meta', shopJust = null;
 function openShop(from) {
   shopReturn = from; from.hidden = true;
-  renderShop(); shopEl.hidden = false;
+  renderShop(); shopEl.hidden = false; $('metaList').scrollTop = 0;
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
+const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
+const metaOpen = k => !META[k].need || SAVE.unlocked >= META[k].need;
+// how many things the gold buys now, per tab (the tab badges)
+function shopCanBuy(tab) {
+  if (tab === 'meta') return Object.keys(META).filter(k => metaOpen(k) && SAVE.meta[k] < metaMax(k) && SAVE.gold >= metaCost(k, SAVE.meta[k])).length;
+  if (tab === 'cards') return Object.keys(UPG).filter(k => UPG[k].need && !cardOpen(k) && SAVE.unlocked >= UPG[k].need && SAVE.gold >= UPG[k].price).length;
+  if (tab === 'mastery') return SAVE.unlocked < ENH_NEED ? 0 : Object.keys(UPG).filter(k => cardOpen(k) && enhLv(k) < ENH_MAX && SAVE.gold >= enhCost(k, enhLv(k))).length;
+  return 0;
+}
 function renderShop() {
-  $('shopGold').textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  const gl = $('shopGold');
+  gl.textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  if (shopJust) { gl.classList.remove('spent'); void gl.offsetWidth; gl.classList.add('spent'); }
+  const tabs = $('shopTabs'); tabs.innerHTML = '';
+  for (const [k, name] of [['meta', L('영구 강화', 'Upgrades')], ['cards', L('새 카드', 'Cards')], ['mastery', L('숙련·강화', 'Mastery')], ['spec', L('특화', 'Style')]]) {
+    const n = shopCanBuy(k), b = document.createElement('button');
+    b.type = 'button'; b.className = 'stab' + (shopTab === k ? ' on' : ''); b.setAttribute('aria-pressed', String(shopTab === k));
+    b.innerHTML = name + (n ? (k === 'mastery' ? '<i class="dot"></i>' : `<i>${n}</i>`) : ''); // boosts are nearly always affordable: a dot, not a count
+    b.onclick = () => { if (shopTab === k) return; shopTab = k; sfx.pick(); renderShop(); $('metaList').scrollTop = 0; };
+    tabs.appendChild(b);
+  }
   const list = $('metaList'); list.innerHTML = '';
-  // specialisation: one playstyle, switched for free between runs
-  list.appendChild(shopHead(L('특화', 'Specialisation')));
+  ({ meta: renderMetaTab, cards: renderCardsTab, mastery: renderShopExtras, spec: renderSpecTab })[shopTab](list);
+  shopJust = null;
+}
+// a line that opens later: small, at the bottom of its tab
+function soonRow(name, desc, need, k) {
+  const el = document.createElement('div'); el.className = 'soon';
+  if (k) el.style.setProperty('--c', UPG[k].col);
+  el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${k ? ICONS[k] : '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}</svg></span>`
+    + `<div><b>${name}</b><span>${desc}</span></div><em>${needText(need)}</em>`;
+  return el;
+}
+// specialisation: one playstyle, switched for free between runs
+function renderSpecTab(list) {
   const specs = document.createElement('div'); specs.className = 'specs';
   for (const [k, sp] of Object.entries(SPECS)) {
     const open = SAVE.unlocked >= sp.need, b = document.createElement('button');
     b.type = 'button'; b.className = 'spec' + (SAVE.spec === k ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : L(levelInfo(sp.need - 1).id + ' 클리어 시 열림', 'Opens after ' + levelInfo(sp.need - 1).id)}</span>`;
+    b.innerHTML = `<b>${sp.name}</b><span>${open ? sp.desc : needText(sp.need)}</span>`;
     b.onclick = () => { SAVE.spec = k; writeSave(); sfx.pick(); renderShop(); };
     specs.appendChild(b);
   }
   list.appendChild(specs);
-  list.appendChild(shopHead(L('영구 강화', 'Permanent upgrades')));
-  const needText = need => L(`${levelInfo(need - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(need - 1).id}`);
+  const note = document.createElement('p'); note.className = 'mhow';
+  note.textContent = L('한 번에 하나만 고를 수 있고, 판과 판 사이에 언제든 무료로 바꿀 수 있어요.', 'One at a time, switched for free between runs.');
+  list.appendChild(note);
+}
+function renderMetaTab(list) {
+  const soon = [];
   for (const k of Object.keys(META)) {
     const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
-    const row = document.createElement('div'); row.className = 'meta';
-    if (m.need && SAVE.unlocked < m.need) { // milestone line not open yet: show what it will be
-      row.classList.add('lockedRow');
-      row.innerHTML = `<div><div class="mn">${m.name}</div><div class="md">${m.desc(0)}</div></div><button class="buy" type="button" disabled>${needText(m.need)}</button>`;
-      list.appendChild(row); continue;
-    }
+    if (!metaOpen(k)) { soon.push(k); continue; } // milestone line not open yet: listed at the bottom
+    const row = document.createElement('div'); row.className = 'meta' + (shopJust === k ? ' just' : '');
     // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
     const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
     // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
@@ -3910,45 +4047,50 @@ function renderShop() {
     btn.onclick = () => buyMeta(k);
     row.appendChild(btn); list.appendChild(row);
   }
-  // new cards: open at a stage milestone, then bought once to join the level-up pool
-  list.appendChild(shopHead(L('새 능력 카드', 'New ability cards')));
+  if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(META[k].name, META[k].desc(0), META[k].need)); }
+}
+// new cards: open at a stage milestone, then bought once to join the level-up pool
+function renderCardsTab(list) {
+  const how = document.createElement('p'); how.className = 'mhow';
+  how.textContent = L('산 카드는 다음 판부터 레벨업 카드에 섞여 나와요.', 'A card you buy joins the level-up cards from the next run.');
+  list.appendChild(how);
+  const soon = [];
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
-    const owned = cardOpen(k), open = SAVE.unlocked >= u.need;
-    const row = document.createElement('div'); row.className = 'meta cardRow' + (open ? '' : ' lockedRow'); row.style.setProperty('--c', u.col);
+    if (SAVE.unlocked < u.need) { soon.push(k); continue; }
+    const owned = cardOpen(k);
+    const row = document.createElement('div'); row.className = 'meta cardRow' + (owned ? ' owned' : '') + (shopJust === k ? ' just' : ''); row.style.setProperty('--c', u.col);
     row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = owned ? L('보유', 'Owned') : open ? fmtGold(u.price) : needText(u.need);
-    btn.disabled = owned || !open || SAVE.gold < u.price;
+    btn.textContent = owned ? L('보유', 'Owned') : fmtGold(u.price);
+    btn.disabled = owned || SAVE.gold < u.price;
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
   }
-  renderShopExtras(list);
+  if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(UPG[k].name, UPG[k].desc(1), UPG[k].need, k)); }
 }
-// Card enhancement and mastery, one tile per card the player can draw.
+// Card enhancement and mastery, one tile per card the player can draw, the most played first.
 function renderShopExtras(list) {
-  list.appendChild(shopHead(L('카드 강화 · 숙련도', 'Card boosts · Mastery')));
-  const how = document.createElement('p'); how.className = 'mhow';
-  how.textContent = L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
-    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.');
-  list.appendChild(how);
   const open = SAVE.unlocked >= ENH_NEED;
-  if (!open) {
-    const row = document.createElement('div'); row.className = 'meta lockedRow';
-    row.innerHTML = `<div><div class="mn">${L('카드 강화', 'Card boosts')}</div><div class="md">${L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold')}</div></div><button class="buy" type="button" disabled>${L(`${levelInfo(ENH_NEED - 1).id} 클리어 시 열림`, `Opens after ${levelInfo(ENH_NEED - 1).id}`)}</button>`;
-    list.appendChild(row);
-  }
+  const how = document.createElement('details'); how.className = 'mhow';
+  how.innerHTML = `<summary>${L('숙련도와 카드 강화란?', 'What are mastery and boosts?')}</summary><p>${L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
+    'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.')}</p>`
+    + `<p>${L('카드 강화: 골드로 카드마다 효과 +10%씩, 5단계까지. 숙련도 보너스에 더해져요.', 'Boosts: +10% card effect per level with gold, up to 5 levels, on top of mastery.')}</p>`;
+  list.appendChild(how);
+  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold'), ENH_NEED));
   const ms = document.createElement('div'); ms.className = 'mastery';
-  for (const k of Object.keys(UPG)) {
-    if (!cardOpen(k)) continue;
-    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, l = enhLv(k), cost = enhCost(k, l);
-    const el = document.createElement('div'); el.className = 'mrow'; el.style.setProperty('--c', UPG[k].col);
-    el.innerHTML = `<b>${UPG[k].name}</b><i>${L('숙련', 'Mastery')} Lv${ml}</i>`
-      + `<span class="ep">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`
-      + `<small>${next ? `${L('다음', 'Next')} ${Math.floor(p)}/${next} (+${masteryStep(ml + 1)}%)` : L('숙련 MAX', 'Mastery MAX')}</small><em>${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</em>`;
+  const ks = Object.keys(UPG).filter(cardOpen).sort((a, b) => (SAVE.mastery[b] || 0) - (SAVE.mastery[a] || 0));
+  for (const k of ks) {
+    const p = SAVE.mastery[k] || 0, ml = masteryLv(k), next = ml < MASTERY_MAX ? masteryNeed(ml + 1) : 0, prev = masteryNeed(ml);
+    const l = enhLv(k), cost = enhCost(k, l), eff = Math.round((cardMul(k) - 1) * 100), frac = next ? clamp((p - prev) / (next - prev), 0, 1) : 1;
+    const el = document.createElement('div'); el.className = 'mrow' + (eff ? '' : ' zero') + (shopJust === k ? ' just' : ''); el.style.setProperty('--c', UPG[k].col);
+    el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${UPG[k].name}</b><em>+${eff}%</em>`
+      + `<span class="mbar"><u style="width:${(frac * 100).toFixed(1)}%"></u></span>`
+      + `<small>${L('숙련', 'Mastery')} Lv${ml}${next ? ` · ${Math.floor(p)}/${next}` : ' · MAX'}</small>`
+      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`;
     if (open) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-      btn.textContent = l >= ENH_MAX ? 'MAX' : fmtGold(cost); btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy ghost';
+      btn.textContent = l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`; btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
       btn.onclick = () => buyEnh(k); el.appendChild(btn);
     }
     ms.appendChild(el);
@@ -3958,17 +4100,17 @@ function renderShopExtras(list) {
 function buyEnh(k) {
   const l = enhLv(k), cost = enhCost(k, l);
   if (SAVE.unlocked < ENH_NEED || !cardOpen(k) || l >= ENH_MAX || SAVE.gold < cost) return;
-  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); renderShop();
+  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); shopJust = k; renderShop();
 }
 function buyCard(k) {
   const u = UPG[k];
   if (cardOpen(k) || SAVE.unlocked < u.need || SAVE.gold < u.price) return;
-  SAVE.gold -= u.price; SAVE.cards[k] = true; writeSave(); sfx.clear(); buzz(40); renderShop();
+  SAVE.gold -= u.price; SAVE.cards[k] = true; writeSave(); sfx.clear(); buzz(40); shopJust = k; renderShop();
 }
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
   if (l >= metaMax(k) || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
-  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); renderShop();
+  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); shopJust = k; renderShop();
 }
 function closeShop() {
   shopEl.hidden = true;
@@ -4021,7 +4163,7 @@ function closeMap() {
   if (mapReturn) mapReturn.hidden = false;
   refreshTitle();
 }
-function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
+function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv'), $('runNote')]) el.hidden = true; hideShieldOffer(); }
 
 // ---------- home, pause, settings, confirm ----------
 // Back to the home screen: a fresh, empty board behind the title (no stray bricks).
@@ -4037,7 +4179,35 @@ function pauseGame() {
   S.pausedFrom = S.phase; S.phase = 'paused'; S.aiming = false;
   $('pauseInfo').textContent = STG.endless ? L(`무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`, `Endless · level ${S.world + 1} · turn ${S.turn} · score ${S.score.toLocaleString()}`)
     : L(`LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`, `LEVEL ${STG.id} · turn ${S.turn} · POWER LV ${S.level}`);
-  renderOptions(); $('pause').hidden = false; pauseBtn.hidden = true; sfx.pick();
+  renderPauseSkills(); renderOptions(); $('pause').hidden = false; $('pause').scrollTop = 0; pauseBtn.hidden = true; sfx.pick();
+}
+// v3.27: the abilities this run holds, at a glance: icon, name and level (pips up to the card's max), the
+// star reward's free card marked with a star, then balls and power.
+function renderPauseSkills() {
+  const ks = Object.keys(UPG).filter(k => S.lv[k] > 0), el = $('pauseSkills');
+  const chip = k => {
+    const u = UPG[k], l = S.lv[k], full = l >= u.max, pips = u.max <= 6;
+    return `<div class="psk${full ? ' max' : ''}" style="--c:${u.col}"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${u.name}</b>`
+      + `<em>${full ? 'MAX' : pips ? `${l}/${u.max}` : 'LV ' + l}</em>`
+      + (pips ? `<span class="lv">${Array.from({ length: u.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lv lvn"></span>')
+      + (k === S.starCard ? `<i class="star" aria-label="${L('별 보상', 'star reward')}">★</i>` : '') + '</div>';
+  };
+  const stats = [L(`공 ${S.balls}개`, `${S.balls} balls`), L(`공격력 ×${fmtMul(S.dmg / S.unit)}`, `Power ×${fmtMul(S.dmg / S.unit)}`)];
+  if (S.gambles.won + S.gambles.lost) stats.push(L(`도박 ${S.gambles.won}승 ${S.gambles.lost}패`, `Gambles ${S.gambles.won}-${S.gambles.lost}`));
+  el.innerHTML = `<p class="pskHead"><span>${L('이번 판 능력', 'This run')}</span><span>${ks.length ? L(`${ks.length}개`, `${ks.length}`) : ''}</span></p>`
+    + (ks.length ? `<div class="pskGrid">${ks.map(chip).join('')}</div>` : `<p class="pskNone">${L('아직 고른 능력이 없어요', 'No abilities yet')}</p>`)
+    + (S.starCard && S.lv[S.starCard] ? `<p class="pskNote">★ ${L('별 보상으로 시작할 때 받은 능력', 'Given at the start by a star reward')}</p>` : '')
+    + `<p class="pskStats">${stats.join(' · ')}</p>`;
+}
+// v3.27: the star reward's free card is announced when a run starts. It used to arrive silently, so a
+// skill nobody picked seemed to fire on its own.
+let runNoteTimer = 0;
+function starCardNote() {
+  const k = S.starCard, el = $('runNote'); if (!k) return;
+  el.style.setProperty('--c', UPG[k].col);
+  el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><span><small>${L('★ 별 보상 · 시작 능력', '★ Star reward · starting ability')}</small><b>${UPG[k].name} Lv1</b></span>`;
+  el.hidden = true; void el.offsetWidth; el.hidden = false; // restart the animation
+  clearTimeout(runNoteTimer); runNoteTimer = setTimeout(() => { el.hidden = true; }, 4200);
 }
 function resumeGame() {
   if (S.phase !== 'paused') return;
@@ -4152,19 +4322,21 @@ function startLevel(g) {
   applyTheme(STG.land);
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
-  else if (STG.trick) { showBanner('TRICK SHOT', L(`한 발에 공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번`, `Get ${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
+  else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
     SAVE.tips.line = (SAVE.tips.line || 0) + 1;
     showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');
     S.banner.life = S.banner.max = 3.4;
   }
   else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
+  starCardNote();
 }
 function startEndless() {
   STG = endlessInfo();
   applyTheme(0);
   beginRun();
   showBanner('ENDLESS', L('보스를 잡을 때마다 레벨과 풍경이 바뀝니다', 'Every boss you beat moves you to a new level and scene'), TH.accent);
+  starCardNote();
 }
 // Entering a new zone (every 5 stages): a longer banner and a light sweep.
 function zoneBanner(Z) {
@@ -6645,6 +6817,7 @@ window.__bm = {
   pick(i) { if (S.phase === 'levelup' && curChoices[i]) choose(curChoices[i]); },
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
   topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
+  aimPath: () => aimPath(), // the aim guide's dots for the current aim (trick-level checks)
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
