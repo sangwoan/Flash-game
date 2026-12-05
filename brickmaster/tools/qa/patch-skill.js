@@ -1,0 +1,35 @@
+// Instrumentation for the skill checks (test pages only): damage events with their source, ball hits with
+// face / headshot / pierce, flow events (shots, twins, encore, meteors, void, bounces, acid timing).
+const L = (s) => `if (window.__ev) window.__ev.push(${s});`;
+module.exports = [
+  ['50-combat.js', '  br.hp -= d; br.flash = 1; S.hitT = S.turnTime;',
+   "  if (window.__log) window.__log.push({ id: br.id, d, src: window.__src || 'ball', crit: !!crit, type: br.type });\n  br.hp -= d; br.flash = 1; S.hitT = S.turnTime;"],
+  ['50-combat.js', "dealDamage(b, (S.dmg * BAL.zapK + hpOf(b) * BAL.zapHp) * S.mf.chain, false);", "window.__src = 'zap'; dealDamage(b, (S.dmg * BAL.zapK + hpOf(b) * BAL.zapHp) * S.mf.chain, false); window.__src = null;"],
+  ['50-combat.js', '  if (cand.length) sfx.zap();', "  " + L("{ k: 'zap', from: from.id, ids: cand.map(o => o.b.id) }") + "\n  if (cand.length) sfx.zap();"],
+  ['50-combat.js', "dealDamage(br, (b.dmg + (b.hp ? b.hp * hpOf(br) : 0)) * S.blastMul, false);", "window.__src = b.kind; dealDamage(br, (b.dmg + (b.hp ? b.hp * hpOf(br) : 0)) * S.blastMul, false); window.__src = null;"],
+  ['50-combat.js', 'for (let i = 0; i < due.length; i++) { const b = due[i];', "for (let i = 0; i < due.length; i++) { const b = due[i]; " + L("{ k: 'blast', kind: b.kind, x: b.x, y: b.y, rad: b.rad, dmg: b.dmg }")],
+  ['50-combat.js', '    sfx.sizzle(q.i);\n    dealDamage(br, d, false);', "    sfx.sizzle(q.i);\n    window.__src = 'acid'; dealDamage(br, d, false); window.__src = null;"],
+  ['50-combat.js', 'o.kdx = 0; o.kdy = 1; dealDamage(o, left, false); n++;', "o.kdx = 0; o.kdy = 1; window.__src = 'drop'; dealDamage(o, left, false); window.__src = null; n++;"],
+  ['50-combat.js', 'dealDamage(o, d * IRON_SPLASH, false); }', "window.__src = 'ironSplash'; dealDamage(o, d * IRON_SPLASH, false); window.__src = null; }"],
+  ['50-combat.js', "  if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();",
+   "  if (window.__hits) window.__hits.push({ id: br.id, face: b.face, vy: b.vy, vx: b.vx, head, d, crit, iron: !!b.iron, kid: !!b.splitKid, twin: !!b.twin, rush: b.rush, plated, enc: !!S.encoreVolley, pierce: !!b.__p, temp: !!b.temp });\n  if (br.type === 'steel' || plated) sfx.steel(); else if (!b.iron) sfx.hit();"],
+  ['50-combat.js', "  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (BAL.voidK0 + BAL.voidK * S.lv.void) * S.mf.void, hp: (BAL.voidHp0 + BAL.voidHpK * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });",
+   "  " + L("{ k: 'void', id: best.id, r: best.r, c: best.c, n: bestN }") + "\n  S.blasts.push({ x, y, rad: CW * 3.2, dmg: S.dmg * (BAL.voidK0 + BAL.voidK * S.lv.void) * S.mf.void, hp: (BAL.voidHp0 + BAL.voidHpK * S.lv.void) * S.mf.void, kind: 'void', t: 0.3 });"],
+  ['50-combat.js', "    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * BAL.meteorK * S.mf.meteor, hp: BAL.meteorHp * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });",
+   "    " + L("{ k: 'meteor', id: br.id, r: br.r }") + "\n    S.blasts.push({ x, y, rad: CW * 1.2, dmg: S.dmg * BAL.meteorK * S.mf.meteor, hp: BAL.meteorHp * S.mf.meteor, kind: 'meteor', t: 0.26 + i * 0.1 });"],
+  ['50-combat.js', '  S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 };', '  S.acidLabel = { total: 0, n: 0, life: 1.4, max: 1.4, pop: 0 }; ' + L("{ k: 'acidStart', n: list.length }")],
+  ['50-combat.js', '{ S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }', '{ ' + L("{ k: 'acidEnd', t: q.t, n: q.list.length }") + ' S.acidSeq = null; shake(2 + Math.min(4, q.list.length / 8)); }'],
+  ['60-physics.js', '      b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); hitBrick(br, b); continue;', '      b.ghost.add(br); pierceFx(b.x, b.y, b.vx, b.vy); b.__p = true; hitBrick(br, b); b.__p = false; continue;'],
+  ['60-physics.js', '      b.fb++; b.y = LY - 0.5; b.vy = -Math.abs(b.vy);', '      ' + L("{ k: 'bounce', fb: b.fb + 1 }") + ' b.fb++; b.y = LY - 0.5; b.vy = -Math.abs(b.vy);'],
+  ['60-physics.js', '      b.alive = false;\n      if (!b.temp) {', '      b.alive = false; ' + L("{ k: 'floor', fb: b.fb, temp: !!b.temp, x: b.x }") + '\n      if (!b.temp) {'],
+  ['70-flow.js', "  pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });",
+   "  " + L("{ k: 'encore', turn: S.turn, launchX: S.launchX, ax: S.aim.x, ay: S.aim.y, toFire: S.toFire }") + "\n  pushWord({ s: 'ENCORE', life: 1, max: 1, y: H * 0.36, size: 20, col: UPG.encore.col });"],
+  ['70-flow.js', 't.twin = true; S.movers.push(t); S.twinLeft--; }', 't.twin = true; S.movers.push(t); S.twinLeft--; ' + L("{ k: 'twin', vx: t.vx, vy: t.vy, ax: S.aim.x * sp, ay: S.aim.y * sp, enc: S.encoreVolley }") + ' }'],
+  ['70-flow.js', '          S.movers.push(b); S.toFire--;', '          ' + L("{ k: 'shot', iron: b.iron, enc: S.encoreVolley, x: b.x }") + ' S.movers.push(b); S.toFire--;'],
+  ['+99z-skilltest.js', '', `window.__t = {
+  get S() { return S; }, get STG() { return STG; },
+  addBrick, rebuildGrid, mkBall, moveBall, hitBrick, dealDamage, kill, zap, meteors, voidBlast, startAcid, acidStep, processBlasts, encore, fire, endTurn, update, gainXp, choose, cardMul,
+  topMul, ironMul, ironN, fireRad, hpOf, brickHp, zapEvery, twinN, multiN, FIRE_K, FIRE_HP, IRON_SPLASH, IRON_R, POWER_STEP, GAMBLES, gBalls, gPower, UPG, BAL,
+  geo: { W, H, TOP, GY, RH, CW, COLS, ROWS, FB, LY }, grid,
+};`],
+];

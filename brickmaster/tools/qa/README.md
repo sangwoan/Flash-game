@@ -1,0 +1,60 @@
+# Brickmaster QA tools
+
+Skill checks and difficulty benches that run the real game code in headless Chromium (Playwright). Nothing here is part of the game build.
+
+## Setup
+
+```
+brickmaster/tools/qa/build-pages.sh
+```
+
+This builds two instrumented test pages from `brickmaster/src`:
+- `out/dmg.html` is for the balance bench.
+- `out/skill.html` is for the skill checks.
+
+Rebuild them after every source change. `out/` is not committed.
+
+## Skill checks (every card does what its text says)
+
+```
+node brickmaster/tools/qa/skilltest.js brickmaster/tools/qa/out/skill.html [--bal '<BAL json>'] [--json out.json]
+```
+
+The last line reads `N checks, 0 failed, page errors 0`. `--bal` applies BAL overrides before the checks, so you can test a variant before its numbers go into `00-config.js`.
+
+## Difficulty and balance bench
+
+```
+brickmaster/tools/qa/evalvar.sh <label> '<BAL json>'      # '{}' = the source as it is
+python3 brickmaster/tools/qa/clr.py base <label> ...      # clear rates per point
+python3 brickmaster/tools/qa/lift.py 20,30,40 base=brickmaster/tools/qa/ref/base-E.json X=brickmaster/tools/qa/out/ev-<label>-E.json
+python3 brickmaster/tools/qa/lift.py 130,170 base=brickmaster/tools/qa/ref/base-L1.json+brickmaster/tools/qa/ref/base-L2.json X=brickmaster/tools/qa/out/ev-<label>-L.json
+```
+
+How a run works:
+- Each run is a first try of a classic level from a saved progress point (`ref/snaps.json`).
+- The aiming bot shoots, and level-up cards are picked at random.
+- Early points are G20, G30 and G40, with 288 runs each. Late points are G130 and G170, with 576 runs each.
+- On 4 cores this takes about 7 minutes.
+
+For the very start of the game, run G10 on its own:
+
+```
+BALJ='<json>' NW=4 N=72 node brickmaster/tools/qa/dmgbench.js brickmaster/tools/qa/out/dmg.html 10 brickmaster/tools/qa/out/g10-<label>.json
+```
+
+What the outputs mean:
+- `lift.py` gives each card's outcome lift: logit(clear | held at the end) − logit(clear | not held). It is stratified by point and shown relative to the mean skill card, with its standard error (≈0.2).
+- `cmp.py` gives damage shares while a card is owned. Merge E and L first: `python3 merge.py out/m-X.json out/ev-X-E.json out/ev-X-L.json`.
+
+Runs are not bit-reproducible, because effects draw random numbers. Compare statistically.
+
+## Targets (v3.27)
+
+Base (v3.26, in `ref/`): early clear 84.0%, late 77.5%.
+
+| What | Target |
+|---|---|
+| Early clear (G20–40) | 84–88%, never below 83%. The start must not get harder. |
+| Late clear (G130–170) | 75–80% |
+| Skill card lifts (relative to the mean) | Roughly −0.45 to +0.7 at both stages. No card strong early and dead late, or the reverse. |

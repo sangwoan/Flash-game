@@ -371,6 +371,39 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 #verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
+/* v3.27 pause: the run's abilities. Content centres while it fits and scrolls from the top once it doesn't. */
+#pause{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;gap:calc(var(--s)*13px)}
+#pause > :first-child{margin-top:auto}
+#pause > :last-child{margin-bottom:auto}
+#pauseSkills{width:100%;max-width:calc(var(--s)*360px);display:grid;gap:calc(var(--s)*7px)}
+.pskHead{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.16em;color:var(--cool)}
+.pskGrid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*6px)}
+.psk{position:relative;display:grid;grid-template-columns:auto 1fr auto;column-gap:calc(var(--s)*8px);row-gap:calc(var(--s)*4px);align-items:center;min-width:0;
+  padding:calc(var(--s)*6px) calc(var(--s)*9px) calc(var(--s)*6px) calc(var(--s)*6px);border-radius:calc(var(--s)*10px);text-align:left;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 13%,rgba(10,12,22,.94)),rgba(10,12,22,.94) 70%);border:1px solid color-mix(in srgb,var(--c) 32%,rgba(255,255,255,.06))}
+.psk .ic{grid-row:1/3;display:grid;place-items:center;width:calc(var(--s)*30px);height:calc(var(--s)*30px);border-radius:calc(var(--s)*9px);color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--c) 22%,transparent)}
+.psk .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.psk b{min-width:0;font-family:var(--ko);font-size:calc(var(--s)*13.5px);font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psk em{font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*7.5px*var(--dsz));letter-spacing:.06em;color:var(--c);white-space:nowrap}
+.psk.max em{color:var(--gold)}
+.psk .lv{grid-column:2/4;display:flex;gap:calc(var(--s)*3px);min-height:calc(var(--s)*4px)}
+.psk .lv i{flex:1;max-width:calc(var(--s)*16px);height:calc(var(--s)*4px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.12)}
+.psk .lv i.on{background:var(--c);box-shadow:0 0 calc(var(--s)*5px) var(--c)}
+.psk .star{position:absolute;top:calc(var(--s)*-7px);right:calc(var(--s)*-3px);font-style:normal;font-size:calc(var(--s)*14px);line-height:1;color:var(--gold);text-shadow:0 0 calc(var(--s)*6px) var(--gold)}
+.pskNone,.pskNote,.pskStats{margin:0;font-size:calc(var(--s)*12px);color:var(--dim)}
+.pskNote{color:var(--gold);font-size:calc(var(--s)*11.5px)}
+.pskStats{font-size:calc(var(--s)*12.5px);color:var(--ink);opacity:.85}
+/* v3.27: the star reward's free card, said when a run starts */
+#runNote{position:absolute;left:50%;top:calc(var(--safeT,0px) + var(--s)*58px);z-index:6;transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--s)*9px);
+  padding:calc(var(--s)*7px) calc(var(--s)*14px) calc(var(--s)*7px) calc(var(--s)*7px);border-radius:calc(var(--s)*14px);pointer-events:none;white-space:nowrap;text-align:left;
+  background:rgba(10,12,22,.94);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 calc(var(--s)*22px) color-mix(in srgb,var(--c) 30%,transparent);
+  animation:noteInOut 4.2s ease both}
+#runNote .ic{display:grid;place-items:center;width:calc(var(--s)*34px);height:calc(var(--s)*34px);border-radius:calc(var(--s)*10px);color:var(--c);background:color-mix(in srgb,var(--c) 15%,rgba(8,10,18,.92));border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+#runNote .ic svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#runNote small{display:block;font-family:var(--ko);font-size:calc(var(--s)*11px);color:var(--gold)}
+#runNote b{display:block;font-family:var(--ko);font-size:calc(var(--s)*15px);color:var(--ink)}
+@keyframes noteInOut{0%{opacity:0;transform:translate(-50%,calc(var(--s)*-10px))}8%{opacity:1;transform:translate(-50%,0)}86%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,calc(var(--s)*-6px))}}
 #confirm{z-index:9;background:rgba(2,3,8,.7)}
 .dialog{width:86%;display:grid;gap:calc(var(--s)*12px);padding:calc(var(--s)*20px) calc(var(--s)*16px);border-radius:calc(var(--s)*18px);background:rgba(10,12,24,.97);
   border:1px solid color-mix(in srgb,var(--hot) 60%,transparent);box-shadow:0 0 calc(var(--s)*30px) color-mix(in srgb,var(--hot) 30%,transparent);animation:pop .22s ease-out both}
@@ -399,6 +432,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 <div id="safeProbe" aria-hidden="true"></div>
 <div id="wrap"><div id="stage">
   <canvas id="cv" aria-label="게임 화면" data-en-aria="Game screen"></canvas>
+  <div id="runNote" hidden aria-live="polite"></div>
   <button id="pauseBtn" class="iconBtn" type="button" aria-label="일시정지" data-en-aria="Pause" hidden><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg></button>
   <button id="recall" class="btn" type="button" hidden data-en="Recall ▼">회수 ▼</button>
 
@@ -483,6 +517,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
   <div id="pause" class="ov" hidden>
     <h2>PAUSED</h2>
     <p class="note" id="pauseInfo"></p>
+    <div id="pauseSkills"></div>
     <button id="resume" class="btn big" type="button" data-en="Resume">계속하기</button>
     <div class="row">
       <button id="restart" class="btn ko" type="button" data-en="Restart">다시 시작</button>

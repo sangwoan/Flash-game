@@ -165,6 +165,11 @@ function rerollCards() {
   if (S.phase !== 'levelup' || S.rerolls <= 0 || lvlEl.classList.contains('locked')) return;
   S.rerolls--; curChoices = rollChoices(curChoices.length); sfx.pick(); renderCards();
 }
+// v3.27: a card counts only when the press starts on it after the cards have settled (CARD_LOCK ms). A tap
+// meant for the field (the next shot), already on its way when the cards came up, no longer picks one.
+const CARD_LOCK = 450;
+let cardsAt = 0, cardsTimer = 0;
+const pressOk = (el, e) => !e || e.detail === 0 || el.downAt >= cardsAt + CARD_LOCK - 30; // keyboard and scripted clicks have detail 0
 function renderCards() {
   cardsEl.innerHTML = '';
   cardsEl.classList.toggle('four', curChoices.length > 3);
@@ -182,13 +187,14 @@ function renderCards() {
     b.innerHTML = `${l === 0 ? '<span class="new">NEW</span>' : ''}<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`
       + `<span class="cn">${u.name}</span>${lvl}<span class="cd">${u.desc(l + 1)}</span>`
       + (tags.length ? `<span class="mst">${tags.join(' · ')} · ${L('효과', 'Effect')} +${Math.round((cardMul(k) - 1) * 100)}%</span>` : '');
-    b.onclick = () => pickCard(k, b);
+    b.onclick = e => pickCard(k, b, e);
     cardsEl.appendChild(b);
   }
+  for (const b of cardsEl.children) b.onpointerdown = () => { b.downAt = performance.now(); };
   // restart the entrance animations when the overlay is reused for a second pick
   lvlEl.hidden = true; void lvlEl.offsetWidth; lvlEl.hidden = false;
-  lvlEl.classList.add('locked');
-  setTimeout(() => lvlEl.classList.remove('locked'), 200);
+  lvlEl.classList.add('locked'); cardsAt = performance.now();
+  clearTimeout(cardsTimer); cardsTimer = setTimeout(() => lvlEl.classList.remove('locked'), CARD_LOCK);
 }
 // A card's centre in field units (for bursts under it).
 function cardAt(el) {
@@ -203,13 +209,13 @@ function gambleCard(k) {
     + `<span class="cn">${g.name}</span>`
     + `<span class="odds"><i class="w" style="width:${pc}%">${pc}%</i><i class="l">${L('꽝', 'MISS')} ${100 - pc}%</i><b class="ndl"></b></span>`
     + `<span class="cd">${L(`${pc}% 확률로 ${g.prize}`, `${pc}% chance: ${g.prize}`)}<span class="miss">${L('실패하면 아무 일도 없음', 'Miss: nothing happens')}</span></span>`;
-  b.onclick = () => pickGamble(k, b);
+  b.onclick = e => pickGamble(k, b, e);
   return b;
 }
 // The gamble plays out on the card: the needle sweeps the bar and stops in the gold (win) or the grey
 // (miss), the card shows what happened, then it applies.
-function pickGamble(k, el) {
-  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
+function pickGamble(k, el, e) {
+  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup' || !pressOk(el, e)) return;
   lvlEl.classList.add('locked');
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
   const g = gambleOf(k), win = rnd() < g.p, run = S, spin = 1150;
@@ -229,8 +235,8 @@ function pickGamble(k, el) {
   }, spin + 80);
 }
 // Tap feedback: the chosen card pops, the others fade, then the choice applies.
-function pickCard(k, el) {
-  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup') return;
+function pickCard(k, el, e) {
+  if (lvlEl.classList.contains('locked') || S.phase !== 'levelup' || !pressOk(el, e)) return;
   lvlEl.classList.add('locked');
   for (const c of cardsEl.children) c.classList.add(c === el ? 'chosen' : 'dim');
   const { x, y } = cardAt(el);
@@ -339,7 +345,7 @@ function showResults(cleared = false) {
   }
   if (S.gambles.won + S.gambles.lost) rows.push([L('도박', 'Gambles'), L(`${S.gambles.won}승 ${S.gambles.lost}패`, `${S.gambles.won} won · ${S.gambles.lost} lost`)]);
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
-  $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${UPG[k].tag} ${S.lv[k]}</span>`).join('');
+  $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${k === S.starCard ? '★ ' : ''}${UPG[k].tag} ${S.lv[k]}</span>`).join('');
   $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
   $('overNote').textContent = note; $('overNote').hidden = !note;
   $('again').textContent = cleared && !STG.endless ? `NEXT ${levelInfo(STG.g + 1).id}` : 'RETRY';
@@ -517,7 +523,7 @@ function closeMap() {
   if (mapReturn) mapReturn.hidden = false;
   refreshTitle();
 }
-function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv')]) el.hidden = true; hideShieldOffer(); }
+function hideMenus() { for (const el of [titleEl, overEl, shopEl, $('map'), $('stageList'), $('rank'), $('pause'), $('settings'), $('confirm'), $('starsOv'), $('runNote')]) el.hidden = true; hideShieldOffer(); }
 
 // ---------- home, pause, settings, confirm ----------
 // Back to the home screen: a fresh, empty board behind the title (no stray bricks).
@@ -533,7 +539,35 @@ function pauseGame() {
   S.pausedFrom = S.phase; S.phase = 'paused'; S.aiming = false;
   $('pauseInfo').textContent = STG.endless ? L(`무한 모드 · 레벨 ${S.world + 1} · ${S.turn}턴 · 점수 ${S.score.toLocaleString()}`, `Endless · level ${S.world + 1} · turn ${S.turn} · score ${S.score.toLocaleString()}`)
     : L(`LEVEL ${STG.id} · ${S.turn}턴 · POWER LV ${S.level}`, `LEVEL ${STG.id} · turn ${S.turn} · POWER LV ${S.level}`);
-  renderOptions(); $('pause').hidden = false; pauseBtn.hidden = true; sfx.pick();
+  renderPauseSkills(); renderOptions(); $('pause').hidden = false; $('pause').scrollTop = 0; pauseBtn.hidden = true; sfx.pick();
+}
+// v3.27: the abilities this run holds, at a glance: icon, name and level (pips up to the card's max), the
+// star reward's free card marked with a star, then balls and power.
+function renderPauseSkills() {
+  const ks = Object.keys(UPG).filter(k => S.lv[k] > 0), el = $('pauseSkills');
+  const chip = k => {
+    const u = UPG[k], l = S.lv[k], full = l >= u.max, pips = u.max <= 6;
+    return `<div class="psk${full ? ' max' : ''}" style="--c:${u.col}"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${u.name}</b>`
+      + `<em>${full ? 'MAX' : pips ? `${l}/${u.max}` : 'LV ' + l}</em>`
+      + (pips ? `<span class="lv">${Array.from({ length: u.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lv lvn"></span>')
+      + (k === S.starCard ? `<i class="star" aria-label="${L('별 보상', 'star reward')}">★</i>` : '') + '</div>';
+  };
+  const stats = [L(`공 ${S.balls}개`, `${S.balls} balls`), L(`공격력 ×${fmtMul(S.dmg / S.unit)}`, `Power ×${fmtMul(S.dmg / S.unit)}`)];
+  if (S.gambles.won + S.gambles.lost) stats.push(L(`도박 ${S.gambles.won}승 ${S.gambles.lost}패`, `Gambles ${S.gambles.won}-${S.gambles.lost}`));
+  el.innerHTML = `<p class="pskHead"><span>${L('이번 판 능력', 'This run')}</span><span>${ks.length ? L(`${ks.length}개`, `${ks.length}`) : ''}</span></p>`
+    + (ks.length ? `<div class="pskGrid">${ks.map(chip).join('')}</div>` : `<p class="pskNone">${L('아직 고른 능력이 없어요', 'No abilities yet')}</p>`)
+    + (S.starCard && S.lv[S.starCard] ? `<p class="pskNote">★ ${L('별 보상으로 시작할 때 받은 능력', 'Given at the start by a star reward')}</p>` : '')
+    + `<p class="pskStats">${stats.join(' · ')}</p>`;
+}
+// v3.27: the star reward's free card is announced when a run starts. It used to arrive silently, so a
+// skill nobody picked seemed to fire on its own.
+let runNoteTimer = 0;
+function starCardNote() {
+  const k = S.starCard, el = $('runNote'); if (!k) return;
+  el.style.setProperty('--c', UPG[k].col);
+  el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><span><small>${L('★ 별 보상 · 시작 능력', '★ Star reward · starting ability')}</small><b>${UPG[k].name} Lv1</b></span>`;
+  el.hidden = true; void el.offsetWidth; el.hidden = false; // restart the animation
+  clearTimeout(runNoteTimer); runNoteTimer = setTimeout(() => { el.hidden = true; }, 4200);
 }
 function resumeGame() {
   if (S.phase !== 'paused') return;
@@ -655,12 +689,14 @@ function startLevel(g) {
     S.banner.life = S.banner.max = 3.4;
   }
   else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
+  starCardNote();
 }
 function startEndless() {
   STG = endlessInfo();
   applyTheme(0);
   beginRun();
   showBanner('ENDLESS', L('보스를 잡을 때마다 레벨과 풍경이 바뀝니다', 'Every boss you beat moves you to a new level and scene'), TH.accent);
+  starCardNote();
 }
 // Entering a new zone (every 5 stages): a longer banner and a light sweep.
 function zoneBanner(Z) {
