@@ -22,6 +22,19 @@ node brickmaster/tools/qa/skilltest.js brickmaster/tools/qa/out/skill.html [--ba
 
 The last line reads `N checks, 0 failed, page errors 0`. `--bal` applies BAL overrides before the checks, so you can test a variant before its numbers go into `00-config.js`.
 
+## Trick-shot levels
+
+```
+node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
+node brickmaster/tools/qa/tricktest.js brickmaster/tools/qa/out/game.html
+```
+
+It checks two things for each of the 11 trick levels:
+- Its known solution angle still opens the vault.
+- The aim guide is short (no bounce) on every trick level except the first one (3-5).
+
+The last line reads `11 trick levels, 0 failed, page errors 0`.
+
 ## Difficulty and balance bench
 
 ```

@@ -682,7 +682,7 @@ function startLevel(g) {
   applyTheme(STG.land);
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
-  else if (STG.trick) { showBanner('TRICK SHOT', L(`한 발에 공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번`, `Get ${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
+  else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
     SAVE.tips.line = (SAVE.tips.line || 0) + 1;
     showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');

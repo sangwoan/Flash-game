@@ -104,16 +104,21 @@ function hitTest(x, y, r) {
   }
   return false;
 }
+// v3.27: trick levels after the first (3-5 keeps the full guide) show only the opening BAL.trickGuide px of the
+// shot, with no bounce and no landing ring: the bank shot has to be read, not traced.
+const shortGuide = () => !!S.trick && BAL.trickGuide > 0 && STG.s % MAIN_STAGES + 1 !== TRICK_STAGES[0];
 function aimPath() {
-  const r = ballR(), st = 4;
+  const r = ballR(), st = 4, lim = shortGuide() ? BAL.trickGuide / st : Infinity;
   let x = S.launchX, y = LY, dx = S.aim.x * st, dy = S.aim.y * st;
   const pre = [], post = []; let hit = null, after = 0;
   for (let i = 0; i < 600; i++) {
     let bounced = false;
+    if (i >= lim) break;
     x += dx;
     if (x < r || x > W - r || hitTest(x, y, r)) { x -= dx; dx = -dx; bounced = true; }
     y += dy;
     if (y < TOP + r || hitTest(x, y, r)) { y -= dy; dy = -dy; bounced = true; }
+    if (bounced && lim < Infinity) break;
     if (bounced && hit) break;
     if (bounced) hit = { x, y };
     if (!hit) { if (i % 4 === 3) pre.push(x, y); }

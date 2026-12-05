@@ -38,6 +38,7 @@ const BAL = {
   startBalls: 5,
   gambleChance: 0.3, // share of level-up screens where one card is a gamble (v3.21, see GAMBLES)
   trickNeed: 0.6, // trick levels: share of one volley's balls that must get into the vault (see vaultHit)
+  trickGuide: 200, // v3.27: trick levels after the first show only this much of the aim guide (px), no bounce (0: the full guide)
   // 분열 (v3.9): the split-off balls deal half damage (they used to deal full damage, so one level
   // felt like doubling the damage) and are drawn as see-through copies of the ball.
   splitDmg: 0.5,
