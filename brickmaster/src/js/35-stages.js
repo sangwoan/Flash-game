@@ -79,17 +79,24 @@ function stageThemes(s) {
 // "Theme · what it does" (two themes: just their names), and the stage card's "Name · theme · what it does".
 function themeText(keys) { return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : ''); }
 const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s)); };
-// The brick mix, the extra chances, shield lines and the HP factor of a set of themes. Two themes each come at
-// mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
-function themeMix(keys) {
-  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = BAL.themeHp.plain || 1;
+// A theme's HP factor at stage s (0-based). BAL.themeHp[k] is a number or [early, late]: stage 7 and stage 31,
+// log-interpolated between them and held flat outside.
+function themeHpAt(k, s) {
+  const v = BAL.themeHp[k] || 1;
+  if (typeof v === 'number') return v;
+  return v[0] * Math.pow(v[1] / v[0], clamp((s - 6) / 24, 0, 1));
+}
+// The brick mix, the extra chances, shield lines and the HP factor of a set of themes at stage s. Two themes each
+// come at mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
+function themeMix(keys, s) {
+  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = themeHpAt('plain', s);
   let shield = false, hp = Tp;
   for (const k of keys) {
     const T = THEMES[k];
     for (const a in T.mix) mix[a] = (mix[a] || 0) + T.mix[a] * w;
     for (const a in T.mod || {}) mod[a] = (mod[a] || 0) + T.mod[a] * w;
     if (T.shield) shield = true;
-    hp *= Math.pow((BAL.themeHp[k] || 1) / Tp, w);
+    hp *= Math.pow(themeHpAt(k, s) / Tp, w);
   }
   return { mix, mod, shield, hp };
 }
@@ -117,7 +124,7 @@ const TRICKS = [
 ];
 const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
-  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys);
+  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys, s);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],

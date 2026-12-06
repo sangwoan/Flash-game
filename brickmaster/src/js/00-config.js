@@ -99,9 +99,11 @@ const BAL = {
   twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
   pierceK: 0.05, // 관통: chance a level to pass through a brick (v3.28: 5%p a level, was 6)
   // v3.28 stage themes (35-stages.js). themeHp: each theme's brick HP against the old mixed levels (BAL.structM was
-  // tuned on those); a two-theme stage takes each at mixW of its strength. theme: benches only, every classic level
-  // uses this theme (a key of THEMES, or two joined by '+').
-  themeHp: { plain: 1.3, bomb: 1.45, slime: 1.15, steel: 1.2, laser: 1.45, shield: 1, chest: 1.35, drift: 1.3, regen: 1, phase: 1.1, nest: 1 },
+  // tuned on those), [early, late] = stage 7 and stage 31 (benched at G20-40 and G130-170, DESIGN.md v3.28); a
+  // two-theme stage takes each at mixW of its strength. theme: benches only, every classic level uses this theme
+  // (a key of THEMES, or two joined by '+').
+  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [1.08, 0.99], laser: [0.93, 0.75], shield: [0.65, 0.63],
+    chest: [2.03, 1.56], drift: [0.78, 0.75], regen: [0.77, 0.70], phase: [0.85, 0.71], nest: [0.70, 0.71] },
   mixW: 0.7, theme: '',
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
