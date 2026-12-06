@@ -24,7 +24,7 @@ function overlapsOther(b, skip) {
   const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const o = grid[r * COLS + c];
-    if (o && o !== skip && !o.dead && !isItem(o) && !b.ghost.has(o) && overlaps(b, o)) return true;
+    if (o && o !== skip && !o.dead && !isItem(o) && !o.faded && !b.ghost.has(o) && overlaps(b, o)) return true;
   }
   return false;
 }
@@ -35,7 +35,7 @@ function collide(b, axis, prev) {
     const br = grid[r * COLS + c];
     if (!br || br.dead) continue;
     if (isItem(br)) { touchItem(b, br, r, c); continue; }
-    if (b.ghost.has(br) || !overlaps(b, br)) continue;
+    if (br.faded || b.ghost.has(br) || !overlaps(b, br)) continue; // v3.28: a faded phantom brick lets balls through
     // v3.17: the iron ball no longer ploughs through; it bounces and hits hard (see hitBrick)
     if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) {
       b.face = b.y > br.Y + br.Ht ? 2 : b.y < br.Y ? 1 : 0;
@@ -100,7 +100,7 @@ function hitTest(x, y, r) {
   const r0 = Math.max(0, Math.floor((y - r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - GY) / RH));
   for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) {
     const br = grid[rr * COLS + c];
-    if (br && !br.dead && !isItem(br) && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;
+    if (br && !br.dead && !isItem(br) && !br.faded && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;
   }
   return false;
 }

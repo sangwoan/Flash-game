@@ -348,6 +348,44 @@ function brickDone() {
   ctx.setTransform(bA, bB, bC, bD, bE, bF); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.lineJoin = bJoin; ctx.textAlign = bAlign; ctx.textBaseline = bBase;
 }
+// v3.28 theme bricks. A faded phantom brick: a dashed outline and a dim number, nothing to hit.
+function drawFaded(br) {
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0;
+  ctx.setTransform(bA, bB, bC, bD, bA * x + bC * y + bE, bB * x + bD * y + bF);
+  ctx.globalAlpha = 0.14 + 0.5 * t; ctx.fillStyle = THEME_COL.phase; brickPath(0, 0, w, h); ctx.fill();
+  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
+  ctx.fillStyle = THEME_COL.phase; ctx.fillText(fmt(br.hp), w / 2, h / 2 + 1);
+  brickDone();
+}
+// The marks on the other theme bricks: an arrow for the next move (drift), a plus that glows when it heals
+// (regen), a dashed rim on a solid phantom brick (it fades next turn), an egg (nest), a ring round a chick.
+function themeMarks(br, w, h, now) {
+  const rim = (col, a) => { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2.2; brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.globalAlpha = 1; };
+  if (br.drift) {
+    rim(THEME_COL.drift, 0.85);
+    const d = br.dir, bob = Math.sin(now / 200 + br.id) * 1.5, a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d], ux = Math.cos(a), uy = Math.sin(a);
+    const cx = d === 1 ? w - 9 : d === 3 ? 9 : w / 2 + 16, cy = d === 0 ? 9 : d === 2 ? h - 9 : h / 2; // up/down: right of the number
+    ctx.fillStyle = THEME_COL.drift; ctx.beginPath();
+    ctx.moveTo(cx + ux * (6 + bob), cy + uy * (6 + bob)); ctx.lineTo(cx - ux * 3 - uy * 6, cy - uy * 3 + ux * 6); ctx.lineTo(cx - ux * 3 + uy * 6, cy - uy * 3 - ux * 6);
+    ctx.closePath(); ctx.fill();
+  }
+  if (br.regen) {
+    if (br.heal > 0) { ctx.globalAlpha = br.heal * 0.5; ctx.fillStyle = THEME_COL.regen; brickPath(0, 0, w, h); ctx.fill(); ctx.globalAlpha = 1; }
+    rim(THEME_COL.regen, 0.6 + 0.3 * Math.sin(now / 300 + br.id));
+    ctx.fillStyle = THEME_COL.regen; ctx.fillRect(4, 8, 11, 3); ctx.fillRect(8, 4, 3, 11);
+  }
+  if (br.phase) { // solid this turn: a dashed rim that pulses, it fades next turn
+    ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 260 + br.id); ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 2.4; ctx.setLineDash([5, 3]);
+    brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (br.nest) {
+    rim(THEME_COL.nest, 0.85);
+    ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.ellipse(w - 11, 11, 4.2, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = THEME_COL.nest; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(w - 11, 10, 7.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  }
+  if (br.chick) rim(THEME_COL.nest, 0.9);
+}
 function drawBrick(br, now) {
   if (isItem(br)) { drawItem(br, now); return; }
   if (br.type === 'wall') { // trick-level walls never squash or get shoved; a hit flashes them a little
@@ -357,8 +395,10 @@ function drawBrick(br, now) {
     if (br.flash > 0) { ctx.globalAlpha = br.flash * 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, br.Wd, br.Ht); ctx.globalAlpha = 1; }
     ctx.setTransform(bA, bB, bC, bD, bE, bF); return;
   }
-  const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
-  const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : 1; // a shrunk slime is drawn smaller (squashing down when it shrinks)
+  if (br.faded) { drawFaded(br); return; }
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
+  // a shrunk slime is drawn smaller (squashing down when it shrinks); a nest's chick (v3.28) smaller still, growing as it hatches
+  const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : br.chick ? 0.74 * (1 - 0.45 * (br.pop || 0)) : 1;
   { // translate to the centre, squash (a hit), translate back: one matrix on top of the field's
     const kx = (1 + f * 0.1) * sk, ky = (1 - f * 0.06) * sk, tx = x + w / 2 - kx * w / 2, ty = y + h / 2 - ky * h / 2;
     ctx.setTransform(bA * kx, bB * kx, bC * ky, bD * ky, bA * tx + bC * ty + bE, bB * tx + bD * ty + bF);
@@ -380,6 +420,7 @@ function drawBrick(br, now) {
   } else if (br.type === 'chest') {
     if ((now / 400 + br.id) % 3 < 1) { ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 3, 3); ctx.fillRect(5, 7, 5, 1); ctx.fillRect(7, 5, 1, 5); }
   }
+  if (br.drift || br.regen || br.phase || br.nest || br.chick) themeMarks(br, w, h, now);
   if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
     drawSprite(brickSprite('armor', '', w, h), w, h);
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }

@@ -95,6 +95,7 @@ function endTurn() {
       pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
     }
   }
+  if (S.hp > 0) themeTurn();
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) low = Math.max(low, br.r); }
@@ -104,6 +105,41 @@ function endTurn() {
   maybeOfferShield();
   if (S.pendingLevels > 0) { showLevel(); sfx.lvl(); shake(4); }
   else S.phase = 'aim';
+}
+
+// v3.28 theme bricks at the end of a turn, once the new rows are in: regrowing bricks no ball touched this turn heal, nests lay a small
+// brick in a free cell beside them, drifting bricks slide one cell, phantom bricks fade in or out. Nothing is laid
+// or moved into the lowest rows (ROWS - 3 and below; drifting down stops ROWS - 4 rows down).
+function themeTurn() {
+  const live = S.bricks.filter(b => !b.dead && (b.regen || b.nest || b.drift || b.phase));
+  if (!live.length) return;
+  const free = (r, c) => r >= 0 && r < ROWS - 3 && c >= 0 && c < COLS && !grid[r * COLS + c];
+  let heals = 0;
+  for (const br of live) if (br.regen && br.hp < br.maxHp && br.hitTurn !== S.turn - 1) { // left alone this turn (S.turn has moved on)
+    const h = Math.min(br.maxHp - br.hp, br.maxHp * BAL.regenK);
+    br.hp += h; br.heal = 1;
+    if (heals++ < 8) texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, '+' + fmt(h), THEME_COL.regen, 0.8, 9));
+  }
+  const hp = Math.max(1, Math.round(brickHp(S.turn) * BAL.nestHp));
+  for (const br of live) if (br.nest) {
+    const opts = DIRS.map(([dr, dc]) => [br.r + dr, br.c + dc]).filter(([r, c]) => free(r, c));
+    if (!opts.length) continue;
+    const [r, c] = opts[Math.floor(rnd() * opts.length)];
+    const ch = addBrick({ c, r, span: 1, type: 'n', hp, chick: true }, false);
+    ch.ox = br.X - ch.X; ch.oy = br.Y + br.oy - ch.Y; ch.pop = 1; // it hops out of the nest
+  }
+  for (const br of live) if (br.drift) {
+    const can = d => { const r = br.r + DIRS[d][0], c = br.c + DIRS[d][1]; return free(r, c) && (DIRS[d][0] <= 0 || r < ROWS - 4); };
+    const ways = () => [0, 1, 2, 3].filter(can);
+    let d = br.dir;
+    if (!can(d)) { const w = ways(); if (!w.length) continue; d = w[Math.floor(rnd() * w.length)]; }
+    const x0 = br.X + (br.ox || 0), y0 = br.Y + br.oy;
+    clearCells(br); br.r += DIRS[d][0]; br.c += DIRS[d][1]; setRect(br); grid[br.r * COLS + br.c] = br;
+    br.ox = x0 - br.X; br.oy = y0 - br.Y; // glides from where it was drawn
+    const w = ways(); br.dir = can(d) || !w.length ? d : w[Math.floor(rnd() * w.length)]; // the arrow shows the next move
+  }
+  for (const br of live) if (br.phase) { br.faded = !br.faded; br.fadeT = 1; }
+  rebuildGrid();
 }
 
 // A trick level's turn end: nothing moves; a shot that left the boss standing used one of TRICK_SHOTS.
@@ -721,13 +757,18 @@ function startLevel(g) {
   beginRun();
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
   else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
-  else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
-    SAVE.tips.line = (SAVE.tips.line || 0) + 1;
-    showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');
-    S.banner.life = S.banner.max = 3.4;
-  }
-  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
+  else if (themeTip()) { /* v3.28: the first two levels of each theme say what its bricks do (v3.23: shield lines only) */ }
+  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${STG.themes.map(k => THEMES[k].name).join(' + ')}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, TH.accent);
   starCardNote();
+}
+// The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner.
+function themeTip() {
+  const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
+  if (!k) return false;
+  SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
+  showBanner(THEMES[k].tag, THEMES[k].tip, THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent);
+  S.banner.life = S.banner.max = 3.4;
+  return true;
 }
 function startEndless() {
   STG = endlessInfo();
@@ -887,6 +928,9 @@ function updateFx(dt) {
     if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
+    if (br.ox) { br.ox += (0 - br.ox) * Math.min(1, dt * 9); if (Math.abs(br.ox) < 0.3) br.ox = 0; } // v3.28: a drifting brick or a chick gliding in
+    if (br.heal > 0) br.heal = Math.max(0, br.heal - dt * 2.5);
+    if (br.fadeT > 0) br.fadeT = Math.max(0, br.fadeT - dt * 3);
   }
   if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) S.banner = null; }
   S.wipe = Math.max(0, S.wipe - dt * 1.4);

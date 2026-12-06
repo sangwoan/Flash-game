@@ -11,7 +11,7 @@ const TRIALS = ([snap, G, n, aimMode, seed, balj, pref]) => {
     if (aimMode !== 'smart') return -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
     const tm = B.topMul && notm !== '1' ? B.topMul() : 1, tmR = notm === 'b' ? 1 : tm;
     const N = COLS * Gm.ROWS, occ = new Uint8Array(N), wB = new Float32Array(N), wT = new Float32Array(N), wS = new Float32Array(N);
-    for (const br of S.bricks) if (!br.dead && !ITEM[br.type] && br.r >= 0 && br.r < Gm.ROWS) for (let k = 0; k < br.span; k++) {
+    for (const br of S.bricks) if (!br.dead && !br.faded && !ITEM[br.type] && br.r >= 0 && br.r < Gm.ROWS) for (let k = 0; k < br.span; k++) {
       const i = br.r * COLS + br.c + k; occ[i] = 1;
       if (br.type === 'boss' && B.stg.faces) { wB[i] = BL.bossBelow * bp; wT[i] = BL.bossTop * tm * bp; wS[i] = BL.bossSide * bp; }
       else { wB[i] = br.armor ? BL.shieldBelow : 1; wT[i] = tmR; wS[i] = 1; }

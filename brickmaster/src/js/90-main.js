@@ -205,6 +205,7 @@ window.__bm = {
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
   topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   aimPath: () => aimPath(), // the aim guide's dots for the current aim (trick-level checks)
+  themeTurn: () => themeTurn(), // v3.28 tests: run the end-of-turn theme step
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },

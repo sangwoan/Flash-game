@@ -2,54 +2,97 @@
 // Every level ends with its main boss: levels 1-4 send a boss and then the main boss, the 5th level
 // of a stage sends two bosses and then the stage boss. Beating them all clears the level.
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
-// Each stage also gets its own brick mix (GIMMICKS) on top of the base chances in BAL.
+// v3.28: each stage has a theme (THEMES, STAGE_PLAN): stages 1-3 are plain, and from stage 4 only the theme's
+// special bricks appear (the double-gold stages from 15 on mix two themes). Endless keeps the old mix.
 const LEVELS_PER_STAGE = 5;
-// One brick mix per stage of the main campaign (40 stages in eight zones since v3.12; it was 20).
-// Every 5th stage pays double gold. Past stage 40 the list repeats on tougher numbers.
+// 40 stages in eight zones (v3.12). Every 5th stage pays double gold. Past stage 40 the plan repeats on tougher numbers.
 const MAIN_STAGES = 40;
-const GIMMICKS = [
-  { get text() { return L('기본 규칙', 'Standard rules'); }, mod: {} },
-  { get text() { return L('레이저 아이템과 강철 벽돌이 많음', 'Lots of lasers and steel bricks'); }, mod: { laser: 0.12, steel: 0.05 } },
-  { get text() { return L('한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', 'Lots of slimes that shrink and hold on once'); }, mod: { slime: 0.12, orb: 0.08 } },
-  { get text() { return L('폭탄이 많고 벽돌이 빽빽함', 'Many bombs, packed bricks'); }, mod: { bomb: 0.1, density: 0.06 } },
-  { get text() { return L('XP 상자와 강철 벽돌이 많음, 골드 2배', 'XP chests and steel, double gold'); }, mod: { chest: 0.02, steel: 0.1 }, gold: 2 },
-  { get text() { return L('+1 공이 쏟아짐', '+1 balls galore'); }, mod: { orb: 0.3 } },
-  { get text() { return L('체력 2배 벽돌이 많음', 'Many double-HP bricks'); }, mod: { doubleHp: 0.25 } },
-  { get text() { return L('레이저와 슬라임', 'Lasers and slimes'); }, mod: { laser: 0.12, slime: 0.1 } },
-  { get text() { return L('폭탄 연쇄: 폭탄이 아주 많고 듬성듬성함', 'Chain blasts: lots of bombs, sparse bricks'); }, mod: { bomb: 0.2, density: -0.1 } },
-  { get text() { return L('강철 성벽, 골드 2배', 'Steel wall, double gold'); }, mod: { steel: 0.18, density: 0.04 }, gold: 2 },
-  { get text() { return L('슬라임 폭풍', 'Slime storm'); }, mod: { slime: 0.2, density: 0.04 } },
-  { get text() { return L('레이저 격자', 'Laser grid'); }, mod: { laser: 0.25 } },
-  { get text() { return L('체력 2배 벽돌과 폭탄', 'Double-HP bricks and bombs'); }, mod: { bomb: 0.12, doubleHp: 0.2, density: 0.06 } },
-  { get text() { return L('+1 공과 슬라임', '+1 balls and slimes'); }, mod: { orb: 0.25, slime: 0.12 } },
-  { get text() { return L('XP 상자 잔치, 골드 2배', 'XP chest party, double gold'); }, mod: { chest: 0.03, steel: 0.08 }, gold: 2 },
-  { get text() { return L('강철과 레이저', 'Steel and lasers'); }, mod: { steel: 0.15, laser: 0.15 } },
-  { get text() { return L('빽빽한 슬라임과 폭탄', 'Packed slimes and bombs'); }, mod: { slime: 0.12, bomb: 0.1, density: 0.08 } },
-  { get text() { return L('체력 2배 벽돌과 강철', 'Double-HP bricks and steel'); }, mod: { doubleHp: 0.3, steel: 0.08 } },
-  { get text() { return L('폭탄 연쇄와 +1 공', 'Chain blasts and +1 balls'); }, mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
-  { get text() { return L('최후의 요새: 강철·체력 2배·레이저, 골드 2배', 'Last fortress: steel, double HP, lasers, double gold'); }, mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
-  // stages 21-40 (v3.12)
-  { get text() { return L('별빛 초원: 듬성듬성한 벽돌과 +1 공', 'Starlit steppe: sparse bricks and +1 balls'); }, mod: { orb: 0.15, density: -0.06 } },
-  { get text() { return L('관측소: 레이저와 강철', 'Observatory: lasers and steel'); }, mod: { laser: 0.2, steel: 0.06 } },
-  { get text() { return L('모래 폭풍: 폭탄과 슬라임', 'Sandstorm: bombs and slimes'); }, mod: { bomb: 0.1, slime: 0.1 } },
-  { get text() { return L('거대한 바위: 강철과 체력 2배', 'The great rock: steel and double HP'); }, mod: { steel: 0.12, doubleHp: 0.15 } },
-  { get text() { return L('마른 나무 숲: XP 상자, 골드 2배', 'Dead trees: XP chests, double gold'); }, mod: { chest: 0.025, density: 0.04 }, gold: 2 },
-  { get text() { return L('정글 덩굴: 슬라임이 빽빽함', 'Jungle vines: packed slimes'); }, mod: { slime: 0.18, density: 0.06 } },
-  { get text() { return L('폭포: +1 공과 레이저', 'Waterfalls: +1 balls and lasers'); }, mod: { orb: 0.25, laser: 0.1 } },
-  { get text() { return L('사원의 수호자: 강철과 폭탄', 'Temple guardians: steel and bombs'); }, mod: { steel: 0.12, bomb: 0.1 } },
-  { get text() { return L('화산 폭발: 폭탄 연쇄', 'Eruption: chain blasts'); }, mod: { bomb: 0.22, density: -0.04 } },
-  { get text() { return L('백워터: 체력 2배와 +1 공, 골드 2배', 'Backwaters: double HP and +1 balls, double gold'); }, mod: { doubleHp: 0.2, orb: 0.2 }, gold: 2 },
-  { get text() { return L('네온 거리: 레이저가 아주 많음', 'Neon streets: lasers everywhere'); }, mod: { laser: 0.3 } },
-  { get text() { return L('러시아워: 빽빽한 벽돌과 체력 2배', 'Rush hour: packed, double-HP bricks'); }, mod: { density: 0.1, doubleHp: 0.1 } },
-  { get text() { return L('항구의 밤: 슬라임과 레이저', 'Harbour night: slimes and lasers'); }, mod: { slime: 0.14, laser: 0.14 } },
-  { get text() { return L('마천루: 강철 성벽', 'Skyscrapers: steel wall'); }, mod: { steel: 0.2, density: 0.04 } },
-  { get text() { return L('사막의 도시: XP 상자와 폭탄, 골드 2배', 'Desert city: XP chests and bombs, double gold'); }, mod: { chest: 0.03, bomb: 0.12 }, gold: 2 },
-  { get text() { return L('피라미드: 체력 2배와 강철', 'Pyramids: double HP and steel'); }, mod: { doubleHp: 0.3, steel: 0.1 } },
-  { get text() { return L('바위 협곡: 폭탄과 강철', 'Rock canyon: bombs and steel'); }, mod: { bomb: 0.15, steel: 0.12 } },
-  { get text() { return L('구름 위 도시: 슬라임과 +1 공', 'City in the clouds: slimes and +1 balls'); }, mod: { slime: 0.15, orb: 0.2 } },
-  { get text() { return L('대리석 궁전: 레이저와 체력 2배', 'Marble palace: lasers and double HP'); }, mod: { laser: 0.18, doubleHp: 0.2 } },
-  { get text() { return L('최후의 장벽: 강철·체력 2배·레이저·폭탄, 골드 2배', 'The last wall: steel, double HP, lasers, bombs, double gold'); }, mod: { steel: 0.18, doubleHp: 0.25, laser: 0.1, bomb: 0.08, density: 0.08 }, gold: 2 },
+// Themes (v3.28). mix: chance per brick (laser: per row) of the theme's special bricks; mod: added to BAL's
+// density/orb/chest chances; shield: shield lines (BAL.shieldRow). HP: BAL.themeHp (calibrated, DESIGN.md v3.28).
+const THEMES = {
+  plain: { tag: 'PLAIN', mix: {}, get name() { return L('기본', 'Plain'); }, get tip() { return L('특수 벽돌 없음', 'No special bricks'); } },
+  bomb: { tag: 'BOMBS', mix: { bomb: 0.15 }, get name() { return L('폭탄', 'Bombs'); }, get tip() { return L('깨지면 터져 주변 벽돌에 피해', 'Blows up its neighbours when broken'); } },
+  slime: { tag: 'SLIMES', mix: { slime: 0.16 }, get name() { return L('슬라임', 'Slimes'); }, get tip() { return L('한 번 깨져도 작아져서 다시 버팀', 'Shrinks and holds on once when broken'); } },
+  steel: { tag: 'STEEL', mix: { steel: 0.12 }, get name() { return L('강철', 'Steel'); }, get tip() { return L('체력 3배 · 깨면 XP와 골드를 더 줌', 'Triple HP · more XP and gold'); } },
+  laser: { tag: 'LASERS', col: '#ff6ad5', mix: { laser: 0.32 }, get name() { return L('레이저', 'Lasers'); }, get tip() { return L('공이 닿으면 가로·세로로 레이저 발사', 'A ball sets off a laser across or down'); } },
+  shield: { tag: 'SHIELD LINES', col: '#bcd4ff', mix: {}, shield: true, get name() { return L('철판 줄', 'Shield lines'); }, get tip() { return L('아래가 철판인 벽돌 줄 · 틈으로 위를 노리세요', 'Rows plated underneath · aim through the gaps'); } },
+  chest: { tag: 'TREASURE', mix: {}, mod: { chest: 0.035, orb: 0.12 }, get name() { return L('보물', 'Treasure'); }, get tip() { return L('XP 상자(+LV)와 +1 공이 많음', 'Lots of XP chests (+LV) and +1 balls'); } },
+  drift: { tag: 'DRIFTING BRICKS', mix: { drift: 0.3 }, mod: { density: -0.06 }, get name() { return L('움직이는 벽돌', 'Drifting bricks'); }, get tip() { return L('턴마다 화살표 쪽으로 한 칸 움직임', 'Moves one cell the way its arrow points, every turn'); } },
+  regen: { tag: 'REGROWING BRICKS', mix: { regen: 0.22 }, get name() { return L('재생 벽돌', 'Regrowing bricks'); }, get tip() { return L(`그 턴에 안 맞으면 체력 ${Math.round(BAL.regenK * 100)}% 회복`, `Heals ${Math.round(BAL.regenK * 100)}% HP on a turn nothing hits it`); } },
+  phase: { tag: 'PHANTOM BRICKS', mix: { phase: 0.25 }, get name() { return L('유령 벽돌', 'Phantom bricks'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · balls pass through and it takes no damage'); } },
+  nest: { tag: 'NESTS', mix: { nest: 0.06 }, get name() { return L('둥지', 'Nests'); }, get tip() { return L('턴마다 옆 칸에 작은 벽돌을 낳음', 'Lays a small brick next to it every turn'); } },
+};
+// Marks of the new theme bricks (80-render.js) and the heal numbers.
+const THEME_COL = { drift: '#7fd8ff', regen: '#5dff9b', phase: '#c9b6ff', nest: '#ffc46b' };
+// One entry per stage of the campaign: its name and theme(s). Stage s uses landscape s (24-landscapes.js).
+const STAGE_PLAN = [
+  { t: ['plain'], ko: '첫걸음', en: 'First steps' },
+  { t: ['plain'], ko: '벚꽃 언덕', en: 'Cherry hill' },
+  { t: ['plain'], ko: '라벤더 들판', en: 'Lavender fields' },
+  { t: ['bomb'], ko: '계단식 논의 불꽃', en: 'Fireworks on the terraces' },
+  { t: ['chest'], ko: '초원의 보물', en: 'Treasure in the hills', gold: 2 },
+  { t: ['slime'], ko: '산호 바다의 해파리', en: 'Coral jellies' },
+  { t: ['drift'], ko: '떠다니는 섬', en: 'Drifting islands' },
+  { t: ['laser'], ko: '해변의 레이저 쇼', en: 'Beach laser show' },
+  { t: ['phase'], ko: '하늘 거울의 유령', en: 'Ghosts in the sky mirror' },
+  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2 },
+  { t: ['regen'], ko: '사막의 오아시스', en: 'Desert oasis' },
+  { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
+  { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
+  { t: ['laser'], ko: '노을 위 레이저', en: 'Lasers over the sunset' },
+  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2 },
+  { t: ['phase'], ko: '오로라 유령', en: 'Aurora ghosts' },
+  { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
+  { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
+  { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2 },
+  { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
+  { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
+  { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
+  { t: ['steel'], ko: '거대한 바위', en: 'The great rock' },
+  { t: ['nest', 'phase'], ko: '마른 나무 숲', en: 'Dead trees', gold: 2 },
+  { t: ['regen'], ko: '정글 덩굴', en: 'Jungle vines' },
+  { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
+  { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
+  { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2 },
+  { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
+  { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
+  { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
+  { t: ['steel'], ko: '마천루', en: 'Skyscrapers' },
+  { t: ['chest', 'steel'], ko: '사막의 도시', en: 'Desert city', gold: 2 },
+  { t: ['bomb'], ko: '피라미드의 함정', en: 'Pyramid traps' },
+  { t: ['chest'], ko: '보물창고', en: 'The treasury' },
+  { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
+  { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2 },
 ];
+// Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
+const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
+// The stage's plan entry (s 0-based) and its theme keys (BAL.theme overrides them, for benches).
+const stagePlan = s => STAGE_PLAN[s % MAIN_STAGES];
+function stageThemes(s) {
+  if (BAL.theme) return BAL.theme.split('+');
+  const P = stagePlan(s), i = s % MAIN_STAGES;
+  return s >= MAIN_STAGES && P.t[0] === 'plain' ? REPEAT_PLAIN[i % REPEAT_PLAIN.length] : P.t;
+}
+// "Theme · what it does" (two themes: just their names), and the stage card's "Name · theme · what it does".
+function themeText(keys) { return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : ''); }
+const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s)); };
+// The brick mix, the extra chances, shield lines and the HP factor of a set of themes. Two themes each come at
+// mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
+function themeMix(keys) {
+  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = BAL.themeHp.plain || 1;
+  let shield = false, hp = Tp;
+  for (const k of keys) {
+    const T = THEMES[k];
+    for (const a in T.mix) mix[a] = (mix[a] || 0) + T.mix[a] * w;
+    for (const a in T.mod || {}) mod[a] = (mod[a] || 0) + T.mod[a] * w;
+    if (T.shield) shield = true;
+    hp *= Math.pow((BAL.themeHp[k] || 1) / Tp, w);
+  }
+  return { mix, mod, shield, hp };
+}
 // Trick-shot levels (v3.21): on an irregular few stages (TRICK_STAGES, 1-40, repeating past 40) the 5th
 // level is a steel vault instead of three bosses. The core inside counts the balls that reach it; a ball
 // that touches steel is spent (see wallHit/vaultHit), so only one clean line, often a bank off the side
@@ -74,18 +117,24 @@ const TRICKS = [
 ];
 const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
-  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
+  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
-  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (BAL.shieldRow, bossTop)
+  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g)), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp / oldMixHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
+    themes: keys, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
 }
+// v3.28: BAL.structM was tuned (v3.23-v3.25) with the old per-stage mixes; this is the part of it that a fit of
+// those levels on their mixes puts down to the mix (DESIGN.md v3.28), so the new themes start from the same curve.
+const OLD_MIX_HP = [1.01, 1.08, 0.89, 1.03, 1.04, 1.04, 0.92, 0.96, 1.01, 1.08, 0.82, 1.13, 0.96, 0.91, 1.04, 1.14, 0.91, 0.93, 1.04, 1.04,
+  1.01, 1.13, 0.91, 0.99, 1.02, 0.84, 1.08, 1.06, 1.02, 0.95, 1.16, 0.99, 0.92, 1.09, 1.02, 0.94, 1.07, 0.87, 1.02, 1.05];
+const oldMixHp = s => OLD_MIX_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
 // fair): the workshop damage multiplier, raised (v3.13) toward BAL.endlessHp x the HP of the furthest
 // classic level reached, which also reflects cards, balls, mastery and boosts, by at most endlessHpMax.
 // Gold follows the bricks: it pays like the classic level whose bricks are as tough (see levelForHp).
-const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
+const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, mix: null, themes: [], gold: 1, land: 0 };
 const endlessInfo = () => {
   const D = progressDmgMult(), hpMul = D * clamp(BAL.endlessHp * BAL.levelHp(SAVE.unlocked) / D, 1, BAL.endlessHpMax);
   return { ...ENDLESS, hpMul, goldMul: Math.pow(BAL.goldGrowth, levelForHp(hpMul / BAL.endlessHp, SAVE.unlocked)) };
@@ -124,9 +173,12 @@ const isBigBoss = br => br.rank === 'main' || br.rank === 'stage';
 const effTurn = t => STG.endless ? t : t * BAL.classicPace;
 // HP of an ordinary brick spawned on turn t in the current level.
 const brickHp = t => BAL.hp(effTurn(t)) * STG.hpMul;
-// Spawn chance for a brick kind in the current level.
+// Spawn chance for a brick kind in the current level. Classic (v3.28): the theme decides the special bricks
+// (MIX_KINDS); endless keeps BAL's base chances for them. Density, +1 balls, chests and double HP: BAL plus the mods.
+const MIX_KINDS = { bomb: 1, steel: 1, slime: 1, laser: 1, drift: 1, regen: 1, phase: 1, nest: 1 };
 function chance(k, t) {
-  const base = typeof BAL[k] === 'function' ? BAL[k](k === 'density' ? effTurn(t) : t) : BAL[k];
+  if (MIX_KINDS[k] && STG.mix) return STG.mix[k] || 0;
+  const f = BAL[k], base = f === undefined ? 0 : typeof f === 'function' ? f(k === 'density' ? effTurn(t) : t) : f;
   return base + (STG.mod[k] || 0);
 }
 // Clear reward: 60 base gold (x2 the first time), inflated like everything else in the level.

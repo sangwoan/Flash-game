@@ -104,6 +104,15 @@ function shiftDown(slide) {
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) { br.r++; if (slide) br.oy = -RH; setRect(br); } }
 }
 
+// v3.28 theme bricks (35-stages.js THEMES): flags on an ordinary brick.
+// drift: moves one cell toward dir (0 up, 1 right, 2 down, 3 left) every turn; regen: heals BAL.regenK a turn;
+// phase: faded every other turn (balls pass, no damage); nest: lays a small brick (chick) next to it every turn.
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+function themeBrick(br, fx) {
+  br[fx] = true;
+  if (fx === 'drift') br.dir = Math.floor(rnd() * 4);
+  if (fx === 'phase') br.faded = rnd() < 0.5;
+}
 function spawnRow(t, slide = true) {
   const h = Math.max(1, Math.round(brickHp(t))), used = new Array(COLS).fill(false);
   const boss = bossAt(t);
@@ -118,20 +127,26 @@ function spawnRow(t, slide = true) {
   // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
   // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
   // A level with shield lines has one in its opening wall at least (the third row from the bottom).
-  if (!boss && STG.faces && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+  // v3.28: only on stages whose theme has them (THEMES.shield).
+  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
     const gaps = new Set();
     while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
     for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }
     S.shieldRows++;
   } else for (let c = 0; c < COLS; c++) {
     if (used[c] || rnd() > chance('density', t)) continue;
-    let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0;
+    let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0, fx = null;
     const r = rnd();
     if (r < (acc += chance('bomb', t))) { type = 'bomb'; hp = Math.ceil(h * 0.6); }
     else if (r < (acc += chance('chest', t))) { type = 'chest'; hp = h * 2; }
     else if (r < (acc += chance('steel', t))) { type = 'steel'; hp = h * 3; }
     else if (r < (acc += chance('slime', t))) { type = 'slime'; hp = Math.ceil(h * 1.2); }
-    addBrick({ c, r: 0, span: 1, type, hp }, slide); used[c] = true; placed++;
+    else if (r < (acc += chance('drift', t))) fx = 'drift';
+    else if (r < (acc += chance('regen', t))) fx = 'regen';
+    else if (r < (acc += chance('phase', t))) fx = 'phase';
+    else if (r < (acc += chance('nest', t)) && !S.rushSpawn) { fx = 'nest'; hp = Math.ceil(h * 1.5); }
+    const br = addBrick({ c, r: 0, span: 1, type, hp }, slide); used[c] = true; placed++;
+    if (fx) themeBrick(br, fx);
   }
   const free = [];
   for (let c = 0; c < COLS; c++) if (!used[c]) free.push(c);

@@ -192,7 +192,7 @@ function cardPic(s) {
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function renderCard(s) {
-  const Ld = landOf(s), R = Ld.R, Z = Ld.Z, G = GIMMICKS[s % GIMMICKS.length], open = stageOpen(s), card = $('mapCard');
+  const Ld = landOf(s), R = Ld.R, Z = Ld.Z, G = { text: stageText(s) }, open = stageOpen(s), card = $('mapCard');
   let got = 0;
   for (let l = 0; l < LEVELS_PER_STAGE; l++) got += SAVE.stars[s * LEVELS_PER_STAGE + l] || 0;
   card.className = 'pcard' + (open ? '' : ' locked');

@@ -29,10 +29,10 @@ const COMBO_MILES = [8, 15, 25, 40, 60];
 // counts as an ordinary brick spawned this turn (BAL.hpBossRef), so the shares never melt a boss.
 const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : br.maxHp;
 function dealDamage(br, d, crit) {
-  if (br.dead || isItem(br) || br.type === 'wall' || br.vault) return; // trick-level walls take nothing; the vault core counts balls (vaultHit)
+  if (br.dead || isItem(br) || br.type === 'wall' || br.vault || br.faded) return; // trick-level walls take nothing; the vault core counts balls (vaultHit); a faded phantom brick (v3.28) neither
   if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
-  br.col = brickColor(br); // colour while still alive, for shards
+  br.col = brickColor(br); br.hitTurn = S.turn; // colour while still alive, for shards; hitTurn: a regrowing brick skips its heal
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
   br.hp -= d; br.flash = 1; S.hitT = S.turnTime; // (the fall speed-up waits for a quiet spell)
   br.kx = (br.kx || 0) + (br.kdx || 0) * 2.5; br.ky = (br.ky || 0) + (br.kdy || 0) * 2.5;
@@ -218,7 +218,7 @@ function kill(br) {
     }
     sfx.clear();
   } else {
-    const xm = br.rush ? BAL.rushXp : 1, gm = br.rush ? BAL.rushGold : 1; // BRICK RUSH rows pay less
+    const xm = br.rush || br.chick ? BAL.rushXp : 1, gm = br.rush || br.chick ? BAL.rushGold : 1; // BRICK RUSH rows and a nest's chicks (v3.28) pay less
     if (br.type === 'steel') { gainXp((BAL.xpSteel + bonus) * xm); addGold(2 * gm, cx, cy); }
     else { gainXp((BAL.xpBrick + bonus) * xm); addGold(BAL.goldPerKill * gm); }
   }
@@ -265,7 +265,7 @@ function processBlasts(dt) {
 
 function zap(from) {
   const fx = from.X + from.Wd / 2, fy = from.Y + from.Ht / 2;
-  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b) && b.type !== 'wall')
+  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b) && b.type !== 'wall' && !b.faded)
     .map(b => ({ b, d: (b.X + b.Wd / 2 - fx) ** 2 + (b.Y + b.Ht / 2 - fy) ** 2 }))
     .sort((a, b) => a.d - b.d).slice(0, S.lv.chain + 1);
   let px = fx, py = fy;
@@ -285,7 +285,7 @@ function zap(from) {
 
 // 운석: each shot, the n+2 lowest bricks get hit from above for 10x attack (v3.22; was n+2 random bricks, 4x).
 function meteors() {
-  const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall');
+  const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall' && !b.faded);
   // v3.22: the lowest bricks first, the ones closest to the red line (ties at random); they used to fall on random bricks
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
   pool.sort((a, b) => b.r - a.r);
@@ -300,7 +300,7 @@ function voidBlast() {
   let best = null, bestN = -1, low = -1;
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i]; if (!b.dead && !isItem(b) && b.type !== 'wall') low = Math.max(low, b.r); }
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
-    if (b.dead || isItem(b) || b.type === 'wall' || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
+    if (b.dead || isItem(b) || b.type === 'wall' || b.faded || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
     const n = S.bricks.filter(o => !o.dead && !isItem(o) && o.type !== 'wall' && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
   }

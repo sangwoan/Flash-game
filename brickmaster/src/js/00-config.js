@@ -97,7 +97,14 @@ const BAL = {
   ironPer: 0, // 철구: as many iron balls again for every ironPer balls in the volley (0: no)
   rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
   twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
-  pierceK: 0.06, // 관통: chance a level to pass through a brick
+  pierceK: 0.05, // 관통: chance a level to pass through a brick (v3.28: 5%p a level, was 6)
+  // v3.28 stage themes (35-stages.js). themeHp: each theme's brick HP against the old mixed levels (BAL.structM was
+  // tuned on those); a two-theme stage takes each at mixW of its strength. theme: benches only, every classic level
+  // uses this theme (a key of THEMES, or two joined by '+').
+  themeHp: { plain: 1.3, bomb: 1.45, slime: 1.15, steel: 1.2, laser: 1.45, shield: 1, chest: 1.35, drift: 1.3, regen: 1, phase: 1.1, nest: 1 },
+  mixW: 0.7, theme: '',
+  regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
+  nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
   powerStep: 0.4, // 공격력 card: + this many units of the run's base damage (v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
