@@ -128,14 +128,15 @@ function levelInfo(g) {
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp / oldMixHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
     themes: keys, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
 }
-// v3.28: BAL.structM was tuned (v3.23-v3.25) with the old per-stage mixes; this is the part of it that a fit of
-// those levels on their mixes puts down to the mix (DESIGN.md v3.28), so the new themes start from the same curve.
-const OLD_MIX_HP = [1.01, 1.08, 0.89, 1.03, 1.04, 1.04, 0.92, 0.96, 1.01, 1.08, 0.82, 1.13, 0.96, 0.91, 1.04, 1.14, 0.91, 0.93, 1.04, 1.04,
-  1.01, 1.13, 0.91, 0.99, 1.02, 0.84, 1.08, 1.06, 1.02, 0.95, 1.16, 0.99, 0.92, 1.09, 1.02, 0.94, 1.07, 0.87, 1.02, 1.05];
-const oldMixHp = s => OLD_MIX_HP[s % MAIN_STAGES];
+// v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
+// old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
+// was benched against v3.27 and the gap folded in (tools/qa/stagecmp.sh, stagefit.py; DESIGN.md v3.28).
+const STAGE_HP = [0.99, 0.93, 1.12, 1.15, 0.75, 0.94, 1.29, 1.15, 1.10, 1.04, 1.39, 1.21, 1.32, 1.00, 0.84, 0.90, 1.38, 1.23, 0.99, 1.29,
+  1.23, 1.19, 1.27, 1.14, 0.94, 1.42, 1.16, 1.06, 1.06, 1.45, 1.32, 1.70, 1.46, 1.11, 0.72, 1.25, 0.69, 1.45, 1.34, 0.82];
+const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
 // fair): the workshop damage multiplier, raised (v3.13) toward BAL.endlessHp x the HP of the furthest

@@ -60,7 +60,8 @@ python3 brickmaster/tools/qa/stagefit.py
 ```
 
 `HP` raises brick HP in both builds alike, so a stage the snapshot finds easy still gives a usable gap.
-`stagefit.py` turns each stage's gap into a factor for `OLD_MIX_HP` (35-stages.js).
+`stagefit.py` turns each stage's gap into a factor for `STAGE_HP` (35-stages.js) and prints the new array. Bench the source
+as it is, so the factors apply to the values it has now; stages you did not measure keep theirs.
 
 ## Difficulty and balance bench
 
