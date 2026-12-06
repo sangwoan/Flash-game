@@ -134,7 +134,7 @@ function levelInfo(g) {
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
 // was benched against v3.27 and the gap folded in (tools/qa/stagecmp.sh, stagefit.py; DESIGN.md v3.28).
-const STAGE_HP = [0.99, 0.93, 1.12, 1.15, 0.75, 0.94, 1.29, 1.15, 1.10, 1.04, 1.39, 1.21, 1.32, 1.00, 0.84, 0.90, 1.38, 1.23, 0.99, 1.29,
+const STAGE_HP = [1.12, 1.09, 1.12, 1.15, 0.75, 0.94, 1.29, 1.15, 1.10, 1.04, 1.39, 1.21, 1.32, 1.00, 0.84, 0.90, 1.38, 1.23, 0.99, 1.29,
   1.23, 1.19, 1.27, 1.14, 0.94, 1.42, 1.16, 1.06, 1.06, 1.45, 1.32, 1.70, 1.46, 1.11, 0.72, 1.25, 0.69, 1.45, 1.34, 0.82];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.

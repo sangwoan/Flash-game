@@ -49,8 +49,8 @@ A balance bench for one theme passes it in the BAL JSON: `evalvar.sh drift '{"th
 
 ## Old build against the source, stage by stage (v3.28)
 
-The theme benches cover five levels. To see every stage, compare the first level of stages 3-40 between the v3.27
-build and the source, from the same snapshot (`mksnaps.py` interpolates between the saved points):
+The theme benches cover five levels. To see every stage, compare the first level of stages 1-40 between the v3.27
+build and the source, from the same snapshot (`mksnaps.py` interpolates between the saved points; stage 1 is a new save):
 
 ```
 git worktree add --detach /tmp/wt327 9caed7f
