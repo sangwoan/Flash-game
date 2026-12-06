@@ -3,7 +3,7 @@
 # Usage: python3 tools/qa/stagefit.py [extra sc-*.json dirs...]   (reads out/sc-old-*.json and out/sc-new-*.json)
 import json, math, glob, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); dirs = [os.path.join(here, 'out')] + sys.argv[1:]
-SHRINK = 0.8
+SHRINK = 0.9  # gaps spread ~0.7 logit between stages against ~0.18 noise
 def load(f):
     d = json.load(open(f)); return {int(G): (len(v['runLog']), sum(r[0] for r in v['runLog'])) for G, v in d.items() if isinstance(v, dict) and 'runLog' in v}
 old, new = {}, {}
