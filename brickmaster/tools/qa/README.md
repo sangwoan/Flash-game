@@ -47,6 +47,21 @@ phase toggled, nest laid). The last line reads `26 runs, 0 failed, page errors 0
 
 A balance bench for one theme passes it in the BAL JSON: `evalvar.sh drift '{"theme":"drift"}'`.
 
+## Old build against the source, stage by stage (v3.28)
+
+The theme benches cover five levels. To see every stage, compare the first level of stages 3-40 between the v3.27
+build and the source, from the same snapshot (`mksnaps.py` interpolates between the saved points):
+
+```
+git worktree add --detach /tmp/wt327 9caed7f
+(cd /tmp/wt327/brickmaster/tools/qa && mkdir -p out && node custombuild.js out/dmg-old.html patch-dmg.js)
+HP=3.52 brickmaster/tools/qa/stagecmp.sh /tmp/wt327/brickmaster/tools/qa/out/dmg-old.html 3 12
+python3 brickmaster/tools/qa/stagefit.py
+```
+
+`HP` raises brick HP in both builds alike, so a stage the snapshot finds easy still gives a usable gap.
+`stagefit.py` turns each stage's gap into a factor for `OLD_MIX_HP` (35-stages.js).
+
 ## Difficulty and balance bench
 
 ```
