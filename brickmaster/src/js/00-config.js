@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.27'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.28'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -83,20 +83,21 @@ const BAL = {
   // deals bossTop from above, bossBelow from below, bossSide from the side, and a classic boss has bossHpK
   // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3): the top takes x1 as on a
   // shield brick, and bosses have 1.75x the HP (was 3x). The 헤드샷 card makes hits from above deal
-  // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
+  // 1 + headK x (level + 1): x3, x4, x5 (topMul in 20-data.js; v3.28: headK 1, was 0.5).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
-  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
-  // Skill numbers (v3.27, see DESIGN.md). Hp keys are a share of the hit brick's max HP (bosses take none of it).
-  fireHp0: 0.04, fireHpK: 0.03, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level
+  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 1,
+  // Skill numbers (v3.28: early and late stages evened out by the balance session, see DESIGN.md). Hp keys are a
+  // share of the hit brick's max HP (bosses take none of it).
+  fireHp0: 0.04, fireHpK: 0.01, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level (v3.28: fireHpK was 0.03)
   fireRad0: 1.2, fireRadK: 0.22, // 화염탄 blast radius in cells (it hits bricks within 0.55 of it)
-  frostK: 0.35, // 서리: frozen bricks take +frostK x level
-  meteorK: 10, meteorHp: 0, // 운석: x power, + share of each brick's HP
-  voidK0: 7, voidK: 5, voidHp0: 0, voidHpK: 0, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP
-  acidK: 0.4, acidHp: 0, // 부식: per stack, x power + share of HP
-  zapK: 1.6, zapHp: 0, // 연쇄 번개: per strike
-  ironPer: 0, // 철구: as many iron balls again for every ironPer balls in the volley (0: no)
-  rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
-  twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
+  frostK: 0.15, // 서리: frozen bricks take +frostK x level (v3.28: was 0.35)
+  meteorK: 32, meteorHp: 0.005, // 운석: x power, + share of each brick's HP (v3.28: was 10, 0)
+  voidK0: 7, voidK: 6, voidHp0: 0.03, voidHpK: 0.005, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP, voidHp0 + voidHpK x level (v3.28: was 5, 0, 0)
+  acidK: 0.6, acidHp: 0, // 부식: per stack, x power + share of HP (v3.28: acidK was 0.4)
+  zapK: 3.2, zapHp: 0, // 연쇄 번개: per strike (v3.28: was 1.6)
+  ironPer: 60, // 철구: as many iron balls again for every ironPer balls in the volley (0: no; v3.28: was 0)
+  rushK: 0.18, rushCap: 8, // 폭주: +rushK x level per hit, up to rushCap hits (v3.28: was 0.3, 20)
+  twinK0: 8, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls (v3.28: twinK0 was 5)
   pierceK: 0.05, // 관통: chance a level to pass through a brick (v3.28: 5%p a level, was 6)
   // v3.28 stage themes (35-stages.js). themeHp: each theme's brick HP against the old mixed levels (BAL.structM was
   // tuned on those), [early, late] = stage 7 and stage 31 (benched at G20-40 and G130-170, DESIGN.md v3.28); a
@@ -107,7 +108,7 @@ const BAL = {
   mixW: 0.7, theme: '',
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
-  powerStep: 0.4, // 공격력 card: + this many units of the run's base damage (v3.22: 0.4, was 0.6)
+  powerStep: 0.27, // 공격력 card: + this many units of the run's base damage (v3.28: 0.27, was 0.4; v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.

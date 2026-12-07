@@ -133,9 +133,10 @@ function levelInfo(g) {
 }
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
-// was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py; DESIGN.md v3.28).
-const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.75, 0.95, 1.25, 1.13, 1.08, 1.02, 1.36, 1.18, 1.27, 1.01, 0.86, 0.90, 1.33, 1.20, 0.98, 1.21,
-  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.10, 1.04, 1.05, 1.37, 1.22, 1.58, 1.39, 1.07, 0.76, 1.22, 0.75, 1.40, 1.27, 0.84];
+// was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py); stages 7, 9,
+// 27 and 35 also against v3.27 at the balance bench's own points (DESIGN.md v3.28).
+const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.75, 0.95, 1.42, 1.13, 0.97, 1.02, 1.36, 1.18, 1.27, 1.01, 0.86, 0.90, 1.33, 1.20, 0.98, 1.21,
+  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.37, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.75, 1.40, 1.27, 0.84];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
