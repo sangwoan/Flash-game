@@ -755,19 +755,20 @@ function startLevel(g) {
   STG = levelInfo(Math.max(0, g));
   applyTheme(STG.land);
   beginRun();
-  if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
+  if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) { zoneBanner(TH.zone); themeTip(true); } // a theme met on a zone's first level: its tip follows the zone banner
   else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else if (themeTip()) { /* v3.28: the first two levels of each theme say what its bricks do (v3.23: shield lines only) */ }
   else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${STG.themes.map(k => THEMES[k].name).join(' + ')}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, TH.accent);
   starCardNote();
 }
-// The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner.
-function themeTip() {
+// The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner;
+// after: once the banner showing now is done (a zone's first level opens with the zone banner).
+function themeTip(after) {
   const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
   if (!k) return false;
   SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
-  showBanner(THEMES[k].tag, THEMES[k].tip, THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent);
-  S.banner.life = S.banner.max = 3.4;
+  const b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  if (after) S.bannerNext = b; else S.banner = b;
   return true;
 }
 function startEndless() {
@@ -932,7 +933,7 @@ function updateFx(dt) {
     if (br.heal > 0) br.heal = Math.max(0, br.heal - dt * 2.5);
     if (br.fadeT > 0) br.fadeT = Math.max(0, br.fadeT - dt * 3);
   }
-  if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) S.banner = null; }
+  if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) { S.banner = S.bannerNext; S.bannerNext = null; } } // bannerNext: a theme tip waiting for the zone banner
   S.wipe = Math.max(0, S.wipe - dt * 1.4);
   S.shake = Math.max(0, S.shake - dt * 40);
   S.flash = Math.max(0, S.flash - dt * 2.2);
