@@ -763,10 +763,11 @@ function startLevel(g) {
 }
 // The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner;
 // after: once the banner showing now is done (a zone's first level opens with the zone banner).
-// An all-out stage says so on its first two levels, then explains any of its themes not seen yet.
+// An all-out stage says so on its first level (and the second, the first two times), then explains any of its themes
+// not seen yet.
 function themeTip(after) {
   let b = null;
-  if (STG.all && (SAVE.tips.t_all || 0) < 2) {
+  if (STG.all && (STG.l === 0 || (SAVE.tips.t_all || 0) < 2)) {
     SAVE.tips.t_all = (SAVE.tips.t_all || 0) + 1;
     b = { title: 'ALL-OUT', sub: L(`지금까지 나온 특수 벽돌 ${STG.themes.length}종이 한꺼번에 · 어려운 스테이지`, `All ${STG.themes.length} kinds of special bricks so far at once · a hard stage`), col: TH.css.hot, life: 3.4, max: 3.4 };
   } else {

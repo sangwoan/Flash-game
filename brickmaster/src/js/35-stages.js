@@ -153,9 +153,11 @@ function levelInfo(g) {
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
 // was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py); stages 7, 9,
 // 27 and 35 also against v3.27 at the balance bench's own points, and the treasure stages 5, 15 and 37 again with the
-// v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28).
-const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 1.19, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.37,
-  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.68, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.83, 1.40, 1.27, 1.13];
+// v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28). v3.29: the all-out stages 10, 20,
+// 30 and 40 are set apart instead, 0.6 logit (HP x1.6 bench, first level) below the mean of their four nearest stages
+// in v3.27: a hard stage among its neighbours (DESIGN.md v3.29).
+const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 0.79, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.39,
+  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.14, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.83, 1.40, 1.27, 1.50];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays

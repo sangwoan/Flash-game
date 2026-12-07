@@ -172,6 +172,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .slz em{margin-left:auto;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));color:#ffd23f}
 .slrow{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--s)*6px)}
 .slt{position:relative;aspect-ratio:1.19;border-radius:calc(var(--s)*10px);overflow:hidden;padding:0;cursor:pointer;background:#0b0d18;border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);color:#fff;font-family:var(--ko)}
+.slt.hard{border-color:#ff5a6e;box-shadow:inset 0 0 0 1px rgba(255,90,110,.55)}
+.slt.hard b{color:#ffb3be;text-shadow:0 0 calc(var(--s)*6px) #ff3355}
 .slt .tp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .35s}
 .slt .tp.on{opacity:1}
 .slt::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(4,5,10,.6),transparent 36%,transparent 48%,rgba(4,5,10,.94));pointer-events:none}
@@ -193,6 +195,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .pimg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,10,20,.25),transparent 30%,transparent 55%,rgba(8,10,20,.96));pointer-events:none}
 .pcard.locked .pimg>img,.pcard.locked .pimg>canvas{filter:grayscale(.55) brightness(.62)}
 .stamp{position:absolute;left:calc(var(--s)*12px);top:calc(var(--s)*10px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.14em;color:#fff;padding:calc(var(--s)*4px) calc(var(--s)*7px);border:calc(var(--s)*1.5px) solid #fff;border-radius:calc(var(--s)*6px);background:rgba(4,5,10,.45);transform:rotate(-4deg);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--wa) 60%,transparent)}
+.stamp.hard{border-color:#ff5a6e;color:#ffd6dc;box-shadow:0 0 calc(var(--s)*12px) rgba(255,70,95,.7)}
 .cty{position:absolute;right:calc(var(--s)*12px);top:calc(var(--s)*13px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.2em;color:#e6ebff;text-shadow:0 0 calc(var(--s)*6px) #000}
 .pnav{position:absolute;top:50%;z-index:2;width:calc(var(--s)*34px);height:calc(var(--s)*34px);margin-top:calc(var(--s)*-17px);border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(4,5,10,.55);color:#fff;font-size:calc(var(--s)*22px);line-height:1;padding:0 0 calc(var(--s)*3px);cursor:pointer}
 .pnav.prev{left:calc(var(--s)*8px)}.pnav.next{right:calc(var(--s)*8px)}
@@ -623,7 +626,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.28'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.29'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -725,6 +728,7 @@ const BAL = {
   themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [1.08, 0.99], laser: [0.93, 0.75], shield: [0.65, 0.63],
     chest: [2.03, 1.56], drift: [0.78, 0.75], regen: [0.77, 0.70], phase: [0.85, 0.71], nest: [0.70, 0.71] },
   mixW: 0.7, theme: '',
+  allW: 0.25, // all-out stages (10, 20, 30, 40): each theme met before comes at this share of its strength, beside the own ones at mixW
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
   powerStep: 0.27, // 공격력 card: + this many units of the run's base damage (v3.28: 0.27, was 0.4; v3.22: 0.4, was 0.6)
@@ -2444,7 +2448,8 @@ function writeSave() {
 // of a stage sends two bosses and then the stage boss. Beating them all clears the level.
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
 // v3.28: each stage has a theme (THEMES, STAGE_PLAN): stages 1-3 are plain, and from stage 4 only the theme's
-// special bricks appear (the double-gold stages from 15 on mix two themes). Endless keeps the old mix.
+// special bricks appear (the double-gold stages from 15 on mix two themes, and stages 10, 20, 30 and 40 are all-out:
+// every special brick met so far at once, a hard stage). Endless keeps the old mix.
 const LEVELS_PER_STAGE = 5;
 // 40 stages in eight zones (v3.12). Every 5th stage pays double gold. Past stage 40 the plan repeats on tougher numbers.
 const MAIN_STAGES = 40;
@@ -2476,7 +2481,7 @@ const STAGE_PLAN = [
   { t: ['drift'], ko: '떠다니는 섬', en: 'Drifting islands' },
   { t: ['laser'], ko: '해변의 레이저 쇼', en: 'Beach laser show' },
   { t: ['phase'], ko: '하늘 거울의 유령', en: 'Ghosts in the sky mirror' },
-  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2 },
+  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2, all: true },
   { t: ['regen'], ko: '사막의 오아시스', en: 'Desert oasis' },
   { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
   { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
@@ -2486,7 +2491,7 @@ const STAGE_PLAN = [
   { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
   { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
   { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
-  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2 },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true },
   { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
   { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
   { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
@@ -2496,7 +2501,7 @@ const STAGE_PLAN = [
   { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
   { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
   { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
-  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2 },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true },
   { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
   { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
   { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
@@ -2506,20 +2511,34 @@ const STAGE_PLAN = [
   { t: ['chest'], ko: '보물창고', en: 'The treasury' },
   { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
   { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
-  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2 },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true },
 ];
 // Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
 const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
 // The stage's plan entry (s 0-based) and its theme keys (BAL.theme overrides them, for benches).
 const stagePlan = s => STAGE_PLAN[s % MAIN_STAGES];
+// All-out stages (P.all): their own themes, then every other theme met on an earlier stage (all of them past stage 40),
+// treasure left out (it makes a level easier). Own themes come at mixW, the rest at allW (themeMix).
+const stageAll = s => !BAL.theme && !!stagePlan(s).all;
+function allThemes(s) {
+  const own = stagePlan(s).t, keys = [...own], n = s >= MAIN_STAGES ? MAIN_STAGES : s % MAIN_STAGES;
+  for (let i = 0; i < n; i++) for (const k of STAGE_PLAN[i].t) if (k !== 'plain' && k !== 'chest' && !keys.includes(k)) keys.push(k);
+  return keys;
+}
 function stageThemes(s) {
   if (BAL.theme) return BAL.theme.split('+');
   const P = stagePlan(s), i = s % MAIN_STAGES;
+  if (P.all) return allThemes(s);
   return s >= MAIN_STAGES && P.t[0] === 'plain' ? REPEAT_PLAIN[i % REPEAT_PLAIN.length] : P.t;
 }
-// "Theme · what it does" (two themes: just their names), and the stage card's "Name · theme · what it does".
-function themeText(keys) { return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : ''); }
-const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s)); };
+// "Theme · what it does" (two themes: just their names; all-out: how many kinds), the theme names for a banner, and
+// the stage card's "Name · theme · what it does".
+function themeText(keys, all) {
+  if (all) return L(`총출동 · 특수 벽돌 ${keys.length}종이 한꺼번에 · 어려운 스테이지`, `All-out · ${keys.length} kinds of special bricks at once · a hard stage`);
+  return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : '');
+}
+const themeNames = (keys, all) => all ? L('총출동', 'All-out') : keys.map(k => THEMES[k].name).join(' + ');
+const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s), stageAll(s)); };
 // A theme's HP factor at stage s (0-based). BAL.themeHp[k] is a number or [early, late]: stage 7 and stage 31,
 // log-interpolated between them and held flat outside.
 function themeHpAt(k, s) {
@@ -2529,14 +2548,16 @@ function themeHpAt(k, s) {
 }
 // The brick mix, the extra chances, shield lines and the HP factor of a set of themes at stage s. Two themes each
 // come at mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
-function themeMix(keys, s) {
-  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = themeHpAt('plain', s);
-  let shield = false, hp = Tp;
+// own (all-out stages): those keys come at mixW and the others at allW. shield: how often shield lines come (1 = the
+// theme's full rate; an all-out stage's borrowed shield lines come at allW of it).
+function themeMix(keys, s, own) {
+  const mix = {}, mod = {}, Tp = themeHpAt('plain', s);
+  let shield = 0, hp = Tp;
   for (const k of keys) {
-    const T = THEMES[k];
+    const T = THEMES[k], w = own ? (own.includes(k) ? BAL.mixW : BAL.allW) : keys.length > 1 ? BAL.mixW : 1;
     for (const a in T.mix) mix[a] = (mix[a] || 0) + T.mix[a] * w;
     for (const a in T.mod || {}) mod[a] = (mod[a] || 0) + T.mod[a] * w;
-    if (T.shield) shield = true;
+    if (T.shield) shield = Math.max(shield, own && !own.includes(k) ? w : 1);
     hp *= Math.pow(themeHpAt(k, s) / Tp, w);
   }
   return { mix, mod, shield, hp };
@@ -2565,20 +2586,23 @@ const TRICKS = [
 ];
 const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
-  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys, s);
+  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), all = stageAll(s);
+  const M = themeMix(keys, s, all ? P.t : null);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
     hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
-    themes: keys, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
+    themes: keys, all, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
 }
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
 // was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py); stages 7, 9,
 // 27 and 35 also against v3.27 at the balance bench's own points, and the treasure stages 5, 15 and 37 again with the
-// v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28).
-const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 1.02, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.21,
-  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.37, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.88, 1.40, 1.27, 0.84];
+// v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28). v3.29: the all-out stages 10, 20,
+// 30 and 40 are set apart instead, 0.6 logit (HP x1.6 bench, first level) below the mean of their four nearest stages
+// in v3.27: a hard stage among its neighbours (DESIGN.md v3.29).
+const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 0.79, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.39,
+  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.14, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.83, 1.40, 1.27, 1.50];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
@@ -2767,7 +2791,7 @@ function spawnRow(t, slide = true) {
   // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
   // A level with shield lines has one in its opening wall at least (the third row from the bottom).
   // v3.28: only on stages whose theme has them (THEMES.shield).
-  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) * STG.shield || (S.openRow === 2 && !S.shieldRows))) {
     const gaps = new Set();
     while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
     for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }
@@ -4447,16 +4471,24 @@ function startLevel(g) {
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) { zoneBanner(TH.zone); themeTip(true); } // a theme met on a zone's first level: its tip follows the zone banner
   else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else if (themeTip()) { /* v3.28: the first two levels of each theme say what its bricks do (v3.23: shield lines only) */ }
-  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${STG.themes.map(k => THEMES[k].name).join(' + ')}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, TH.accent);
+  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${themeNames(STG.themes, STG.all)}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, STG.all ? TH.css.hot : TH.accent);
   starCardNote();
 }
 // The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner;
 // after: once the banner showing now is done (a zone's first level opens with the zone banner).
+// An all-out stage says so on its first level (and the second, the first two times), then explains any of its themes
+// not seen yet.
 function themeTip(after) {
-  const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
-  if (!k) return false;
-  SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
-  const b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  let b = null;
+  if (STG.all && (STG.l === 0 || (SAVE.tips.t_all || 0) < 2)) {
+    SAVE.tips.t_all = (SAVE.tips.t_all || 0) + 1;
+    b = { title: 'ALL-OUT', sub: L(`지금까지 나온 특수 벽돌 ${STG.themes.length}종이 한꺼번에 · 어려운 스테이지`, `All ${STG.themes.length} kinds of special bricks so far at once · a hard stage`), col: TH.css.hot, life: 3.4, max: 3.4 };
+  } else {
+    const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
+    if (!k) return false;
+    SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
+    b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  }
   if (after) S.bannerNext = b; else S.banner = b;
   return true;
 }
@@ -4748,7 +4780,7 @@ function renderWorld(sel, smooth) {
     pins += `<i class="wpin ${st}${p.s === sel ? ' sel' : ''}" style="left:${px(p.x)};top:${py(p.y)};--pc:${stageCol(p.s)}"></i>`;
   }
   const cp = P[sel - s0], R = landOf(sel).R, right = cp.x < WM.W * 0.8;
-  const call = `<div class="wcall${right ? '' : ' left'}" style="left:${px(cp.x)};top:${py(cp.y)};--pc:${stageCol(sel)}"><b>${R.place}</b><small>STAGE ${sel + 1}${stageOpen(sel) && !stageDone(sel) ? ' · NOW' : ''}</small></div>`;
+  const call = `<div class="wcall${right ? '' : ' left'}" style="left:${px(cp.x)};top:${py(cp.y)};--pc:${stageCol(sel)}"><b>${R.place}</b><small>STAGE ${sel + 1}${stageAll(sel) ? ' · ALL-OUT' : ''}${stageOpen(sel) && !stageDone(sel) ? ' · NOW' : ''}</small></div>`;
   // the land and grid only change with the zoom; the routes, pins and label are redrawn on every pick
   inner.style.width = (WM.W * k).toFixed(1) + 'px';
   box.style.setProperty('--wa', stageCol(sel));
@@ -4838,7 +4870,7 @@ function renderCard(s) {
     nodes += (l ? '<i class="ln"></i>' : '') + `<button type="button" class="lvn${lock ? ' lock' : ''}${lv.g === SAVE.unlocked && !lock ? ' cur' : ''}${lv.g === mapSel ? ' sel' : ''}${lv.stageBoss ? ' boss' : ''}${lv.trick ? ' trick' : ''}" data-g="${lv.g}">`
       + `<span class="dot">${lock ? LOCK_SVG : lv.id}</span><span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span></button>`;
   }
-  card.innerHTML = `<div class="pimg"><span class="stamp">STAGE ${s + 1}</span><span class="cty">${R.place}</span>`
+  card.innerHTML = `<div class="pimg"><span class="stamp${stageAll(s) ? ' hard' : ''}">STAGE ${s + 1}${stageAll(s) ? ' · ALL-OUT' : ''}</span><span class="cty">${R.place}</span>`
     + `<button type="button" class="pnav prev" aria-label="${L('이전 스테이지', 'Previous stage')}"${s > 0 ? '' : ' disabled'}>‹</button><button type="button" class="pnav next" aria-label="${L('다음 스테이지', 'Next stage')}"${s < lastMapStage() ? '' : ' disabled'}>›</button>`
     + `${open ? '' : `<span class="plock">${LOCK_SVG}</span>`}</div>`
     + `<div class="ptxt"><b>${Ld.name}</b><small><em>${Z.title}</em> · ${G.text}</small><span class="pst">★ ${got}/${LEVELS_PER_STAGE * 3}</span></div>`
@@ -4898,7 +4930,7 @@ function openStageList() {
     if (s < MAIN_STAGES) { stars += got; if (stageDone(s)) done++; }
     const st = stageDone(s) ? 'done' : stageOpen(s) ? 'cur' : 'lock';
     const badge = st === 'done' ? `<em>★${got}</em>` : st === 'cur' ? '<em class="now">NOW</em>' : `<em class="lk">${LOCK_SVG}</em>`;
-    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
+    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}${stageAll(s) ? ' hard' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
   }
   const grid = $('slGrid');
   grid.innerHTML = html + '</div>';

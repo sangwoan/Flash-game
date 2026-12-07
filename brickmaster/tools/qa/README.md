@@ -35,15 +35,17 @@ It checks two things for each of the 11 trick levels:
 
 The last line reads `11 trick levels, 0 failed, page errors 0`.
 
-## Stage themes (v3.28)
+## Stage themes (v3.28, all-out stages v3.29)
 
 ```
-node brickmaster/tools/qa/themetest.js brickmaster/tools/qa/out/game.html [plain,bomb,...,slime+drift]
+node brickmaster/tools/qa/themetest.js brickmaster/tools/qa/out/game.html [plain,bomb,...,slime+drift,stage10,...,stage40]
 ```
 
-Each theme is forced (`BAL.theme`, `a+b` for two) on G40 and G150 and played at random. It fails on a grid overlap, a brick outside
-the field, a regrowing brick above its max HP, or a theme brick that had the chance and did nothing (drift moved, regen healed,
-phase toggled, nest laid). The last line reads `26 runs, 0 failed, page errors 0`.
+Each theme is forced (`BAL.theme`, `a+b` for two) on G40 and G150 and played at random. `stageN` plays stage N as the plan has
+it (levels 1 and 4); the all-out stages 10-40 (v3.29) must mix 6 themes (stage 10) or 9. It fails on a grid overlap, a brick
+outside the field, a regrowing brick above its max HP, or a theme brick that had the chance and did nothing (drift moved, regen
+healed, phase toggled, nest laid; on a `stageN` run only after ten chances, since borrowed themes are few). The last line reads
+`34 runs, 0 failed, page errors 0`.
 
 A balance bench for one theme passes it in the BAL JSON: `evalvar.sh drift '{"theme":"drift"}'`.
 
