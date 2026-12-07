@@ -64,14 +64,14 @@ const TRIALS = ([snap, G, n, aimMode, seed, balj, pref]) => {
 };
 (async () => {
   const [PAGE, GS, OUT] = process.argv.slice(2); const NW = +(process.env.NW || 4), N = +(process.env.N || 8), AIM = process.env.AIM || 'smart';
-  const snaps = JSON.parse(fs.readFileSync(process.env.SNAPS || path.join(__dirname, 'ref', 'snaps.json'), 'utf8')); // SNAPS: another snapshot file (stagecmp.sh)
+  const snaps = JSON.parse(fs.readFileSync(process.env.SNAPS || path.join(__dirname, 'ref', 'snaps.json'), 'utf8')); // SNAPS: another snapshot file (stagecmp.sh); SEED: another set of runs
   const b = await chromium.launch(); const url = 'file://' + path.resolve(PAGE);
   const W = []; for (let i = 0; i < NW; i++) { const ctx = await b.newContext(); const w = await ctx.newPage(); const errs = []; w.on('pageerror', e => errs.push(e.message)); await w.goto(url); W.push({ ctx, w, errs }); }
   await W[0].w.waitForTimeout(300);
   const all = {};
   for (const G of GS.split(',').map(Number)) {
     const t0 = Date.now();
-    const rs = await Promise.all(W.map(({ w }, i) => w.evaluate(TRIALS, [JSON.stringify(snaps[G]), G, N, AIM, G * 31 + i * 1000 + 7, process.env.BALJ || '', process.env.PREF || ''])));
+    const rs = await Promise.all(W.map(({ w }, i) => w.evaluate(TRIALS, [JSON.stringify(snaps[G]), G, N, AIM, G * 31 + i * 1000 + 7 + (+process.env.SEED || 0), process.env.BALJ || '', process.env.PREF || ''])));
     const acc = rs[0]; const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
     for (const r of rs.slice(1)) {
       for (const f of ['raw', 'eff', 'ownRaw', 'ownEff', 'turnsAt', 'endLv', 'picks']) for (const k in r[f]) add(acc[f], k, r[f][k]); acc.runLog.push(...r.runLog);

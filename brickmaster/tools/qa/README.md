@@ -69,7 +69,7 @@ as it is, so the factors apply to the values it has now; stages you did not meas
 brickmaster/tools/qa/evalvar.sh <label> '<BAL json>'      # '{}' = the source as it is
 python3 brickmaster/tools/qa/clr.py base <label> ...      # clear rates per point
 python3 brickmaster/tools/qa/lift.py 20,30,40 base=brickmaster/tools/qa/ref/base-E.json X=brickmaster/tools/qa/out/ev-<label>-E.json
-python3 brickmaster/tools/qa/lift.py 130,170 base=brickmaster/tools/qa/ref/base-L1.json+brickmaster/tools/qa/ref/base-L2.json X=brickmaster/tools/qa/out/ev-<label>-L.json
+python3 brickmaster/tools/qa/lift.py 130,170 base=brickmaster/tools/qa/ref/base-L.json X=brickmaster/tools/qa/out/ev-<label>-L.json
 ```
 
 How a run works:
@@ -88,11 +88,13 @@ What the outputs mean:
 - `lift.py` gives each card's outcome lift: logit(clear | held at the end) − logit(clear | not held). It is stratified by point and shown relative to the mean skill card, with its standard error (≈0.2).
 - `cmp.py` gives damage shares while a card is owned. Merge E and L first: `python3 merge.py out/m-X.json out/ev-X-E.json out/ev-X-L.json`.
 
-Runs are not bit-reproducible, because effects draw random numbers. Compare statistically.
+Runs are not bit-reproducible, because effects draw random numbers. Compare statistically. `SEED=<n>` gives another set of runs
+(add it to the env of `dmgbench.js`), so two runs of the same variant can be merged with `merge.py`.
 
-## Targets (v3.27)
+## Targets (v3.28)
 
-Base (v3.26, in `ref/`): early clear 84.0%, late 77.5%.
+Base (v3.28, in `ref/`, 576 runs a point): G20 89.6, G30 77.8, G40 87.2, G130 81.2, G170 71.7 %; early 84.8%, late 76.5% (pooled, as `clr.py base` prints).
+v3.27 was 89.2, 77.1, 85.8, 82.3, 72.7 (early 84.0, late 77.5).
 
 | What | Target |
 |---|---|

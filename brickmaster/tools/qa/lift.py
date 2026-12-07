@@ -1,6 +1,6 @@
 # Outcome lifts per card, stratified by point (inverse-variance pooled log odds), relative to the mean of the skill cards.
 # Usage: python3 tools/qa/lift.py 20,30,40 base=tools/qa/ref/base-E.json V1=tools/qa/out/ev-V1-E.json
-#        python3 tools/qa/lift.py 130,170 base=tools/qa/ref/base-L1.json+tools/qa/ref/base-L2.json V1=tools/qa/out/ev-V1-L.json
+#        python3 tools/qa/lift.py 130,170 base=tools/qa/ref/base-L.json V1=tools/qa/out/ev-V1-L.json  (a+b: two files as one)
 import json, sys, re, math
 Gs = sys.argv[1].split(','); arms = [a.split('=') for a in sys.argv[2:]]
 NAME = dict(fire='화염탄', rush='폭주', crit='치명타', frost='서리', bounce='바운스', acid='부식', split='분열', void='블랙홀', iron='철구',

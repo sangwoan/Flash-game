@@ -623,7 +623,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.27'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.28'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -702,22 +702,32 @@ const BAL = {
   // deals bossTop from above, bossBelow from below, bossSide from the side, and a classic boss has bossHpK
   // x the HP above. v3.25: no more weak top (bossTop was 3, with bossHpK 3): the top takes x1 as on a
   // shield brick, and bosses have 1.75x the HP (was 3x). The 헤드샷 card makes hits from above deal
-  // 1 + headK x (level + 1): x2, x2.5, x3 (topMul in 20-data.js).
+  // 1 + headK x (level + 1): x3, x4, x5 (topMul in 20-data.js; v3.28: headK 1, was 0.5).
   shieldBelow: 0.2, shieldGaps: 2, shieldFrom: 2, shieldRow: g => g < BAL.shieldFrom ? 0 : Math.min(0.4, 0.2 + 0.1 * (g - BAL.shieldFrom)),
-  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 0.5,
-  // Skill numbers (v3.27, see DESIGN.md). Hp keys are a share of the hit brick's max HP (bosses take none of it).
-  fireHp0: 0.04, fireHpK: 0.03, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level
+  bossTop: 1, bossBelow: 0.5, bossSide: 1, bossHpK: 1.75, headK: 1,
+  // Skill numbers (v3.28: early and late stages evened out by the balance session, see DESIGN.md). Hp keys are a
+  // share of the hit brick's max HP (bosses take none of it).
+  fireHp0: 0.04, fireHpK: 0.01, // 화염탄: share of the broken brick's HP, fireHp0 + fireHpK x level (v3.28: fireHpK was 0.03)
   fireRad0: 1.2, fireRadK: 0.22, // 화염탄 blast radius in cells (it hits bricks within 0.55 of it)
-  frostK: 0.35, // 서리: frozen bricks take +frostK x level
-  meteorK: 10, meteorHp: 0, // 운석: x power, + share of each brick's HP
-  voidK0: 7, voidK: 5, voidHp0: 0, voidHpK: 0, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP
-  acidK: 0.4, acidHp: 0, // 부식: per stack, x power + share of HP
-  zapK: 1.6, zapHp: 0, // 연쇄 번개: per strike
-  ironPer: 0, // 철구: as many iron balls again for every ironPer balls in the volley (0: no)
-  rushK: 0.3, rushCap: 20, // 폭주: +rushK x level per hit, up to rushCap hits
-  twinK0: 5, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls
-  pierceK: 0.06, // 관통: chance a level to pass through a brick
-  powerStep: 0.4, // 공격력 card: + this many units of the run's base damage (v3.22: 0.4, was 0.6)
+  frostK: 0.15, // 서리: frozen bricks take +frostK x level (v3.28: was 0.35)
+  meteorK: 32, meteorHp: 0.005, // 운석: x power, + share of each brick's HP (v3.28: was 10, 0)
+  voidK0: 7, voidK: 6, voidHp0: 0.03, voidHpK: 0.005, // 블랙홀: x (voidK0 + voidK x level) power, + share of HP, voidHp0 + voidHpK x level (v3.28: was 5, 0, 0)
+  acidK: 0.6, acidHp: 0, // 부식: per stack, x power + share of HP (v3.28: acidK was 0.4)
+  zapK: 3.2, zapHp: 0, // 연쇄 번개: per strike (v3.28: was 1.6)
+  ironPer: 60, // 철구: as many iron balls again for every ironPer balls in the volley (0: no; v3.28: was 0)
+  rushK: 0.18, rushCap: 8, // 폭주: +rushK x level per hit, up to rushCap hits (v3.28: was 0.3, 20)
+  twinK0: 8, twinBall: 0.1, // 거울 공: per level twinK0 + twinBall of the balls (v3.28: twinK0 was 5)
+  pierceK: 0.05, // 관통: chance a level to pass through a brick (v3.28: 5%p a level, was 6)
+  // v3.28 stage themes (35-stages.js). themeHp: each theme's brick HP against the old mixed levels (BAL.structM was
+  // tuned on those), [early, late] = stage 7 and stage 31 (benched at G20-40 and G130-170, DESIGN.md v3.28); a
+  // two-theme stage takes each at mixW of its strength. theme: benches only, every classic level uses this theme
+  // (a key of THEMES, or two joined by '+').
+  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [1.08, 0.99], laser: [0.93, 0.75], shield: [0.65, 0.63],
+    chest: [2.03, 1.56], drift: [0.78, 0.75], regen: [0.77, 0.70], phase: [0.85, 0.71], nest: [0.70, 0.71] },
+  mixW: 0.7, theme: '',
+  regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
+  nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
+  powerStep: 0.27, // 공격력 card: + this many units of the run's base damage (v3.28: 0.27, was 0.4; v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
   // so a sprayed volley hits them far less and the weak top is a small target. Endless keeps its 3.
@@ -943,7 +953,7 @@ const UPG = {
   pierce: { tag: 'PIERCE', get name() { return L('관통', 'Pierce'); },      max: 4,  col: '#b98cff', w: 1.5, desc: n => L(`${pct(BAL.pierceK * n)}% 확률로 벽돌을 뚫고 지나감`, `${pct(BAL.pierceK * n)}% chance to pass through a brick`), apply() { S.pierce = BAL.pierceK * S.lv.pierce * S.mf.pierce; } },
   split:  { tag: 'SPLIT',  get name() { return L('분열', 'Split'); },      max: 4,  col: '#ff9be0', w: 2,   desc: n => L(`공이 처음 맞힐 때 ${n + 1}갈래로 갈라짐 (갈라진 공은 피해 50%, 돌아오지 않음)`, `Balls split in ${n + 1} on their first hit (the split balls deal 50% and don't return)`), apply() {} },
   rush:   { tag: 'RUSH',   get name() { return L('폭주', 'Rampage'); },      max: 4,  col: '#ff6a3d', w: 2,   desc: n => L(`벽돌을 맞힐 때마다 그 공의 피해 +${Math.round(BAL.rushK * 100 * n)}%, 속도도 빨라짐`, `Each hit gives that ball +${Math.round(BAL.rushK * 100 * n)}% damage and more speed`), apply() {} },
-  iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어 (공 ${BAL.ironPer}개마다 ${n >= 3 ? '둘' : '하나'} 더) 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron (${n >= 3 ? 'two' : 'one'} more per ${BAL.ironPer} balls): ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
+  iron:   { tag: 'IRON',   get name() { return L('철구', 'Iron Ball'); },      max: 3,  col: '#b8c2d9', w: 1.6, desc: n => L(`매 턴 ${n >= 3 ? '처음 두 공이' : '첫 공이'} 무거운 쇠공이 되어${BAL.ironPer ? ` (공 ${BAL.ironPer}개마다 ${n >= 3 ? '둘' : '하나'} 더)` : ''} 맞힐 때마다 ${ironMul(n)}배 피해, 그 절반이 주변 ${n >= 2 ? 8 : 4}칸에 충격`, `Each turn ${n >= 3 ? 'your first two balls turn' : 'your first ball turns'} to heavy iron${BAL.ironPer ? ` (${n >= 3 ? 'two' : 'one'} more per ${BAL.ironPer} balls)` : ''}: ×${ironMul(n)} damage a hit, and half of it shakes the ${n >= 2 ? 8 : 4} bricks around`), apply() {} },
   encore: { tag: 'ENCORE', get name() { return L('앙코르', 'Encore'); },    max: 3,  col: '#ffe14d', w: 1.6, desc: n => L(`${n >= 3 ? '매 턴' : (4 - n) + '턴마다'} 반드시, 공이 모두 돌아오면 같은 방향으로 한 번 더 발사`, `${n >= 3 ? 'Every turn' : `Every ${4 - n} turns`}, once all balls are back, fire again the same way`), apply() {} },
   bounce: { tag: 'BOUNCE', get name() { return L('바운스 패드', 'Bounce Pad'); }, max: 3, col: '#5effa8', w: 1.8, desc: n => L(`바닥에 닿은 공이 ${10 + 10 * n}% 확률로 다시 튕겨 오름 (공마다 최대 ${n}번)`, `Balls hitting the floor bounce back up ${10 + 10 * n}% of the time (up to ${n}× each)`), apply() {} },
   acid:   { tag: 'ACID',   get name() { return L('부식', 'Acid'); },      max: 4,  col: '#a6ff3d', w: 1.8, desc: n => L(`맞힐 때마다 부식이 ${n}씩 쌓이고, 턴이 끝날 때 부식 1마다 공격력의 ${pct(BAL.acidK)}%${hpPlus(BAL.acidHp)} 피해${hpBoss(BAL.acidHp)}`, `Each hit adds ${n} acid; at turn end each acid deals ${pct(BAL.acidK)}% of power${hpPlus(BAL.acidHp)}${hpBoss(BAL.acidHp)}`), apply() {} },
@@ -2433,54 +2443,104 @@ function writeSave() {
 // Every level ends with its main boss: levels 1-4 send a boss and then the main boss, the 5th level
 // of a stage sends two bosses and then the stage boss. Beating them all clears the level.
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
-// Each stage also gets its own brick mix (GIMMICKS) on top of the base chances in BAL.
+// v3.28: each stage has a theme (THEMES, STAGE_PLAN): stages 1-3 are plain, and from stage 4 only the theme's
+// special bricks appear (the double-gold stages from 15 on mix two themes). Endless keeps the old mix.
 const LEVELS_PER_STAGE = 5;
-// One brick mix per stage of the main campaign (40 stages in eight zones since v3.12; it was 20).
-// Every 5th stage pays double gold. Past stage 40 the list repeats on tougher numbers.
+// 40 stages in eight zones (v3.12). Every 5th stage pays double gold. Past stage 40 the plan repeats on tougher numbers.
 const MAIN_STAGES = 40;
-const GIMMICKS = [
-  { get text() { return L('기본 규칙', 'Standard rules'); }, mod: {} },
-  { get text() { return L('레이저 아이템과 강철 벽돌이 많음', 'Lots of lasers and steel bricks'); }, mod: { laser: 0.12, steel: 0.05 } },
-  { get text() { return L('한 번 깨져도 작아져서 다시 버티는 슬라임이 많음', 'Lots of slimes that shrink and hold on once'); }, mod: { slime: 0.12, orb: 0.08 } },
-  { get text() { return L('폭탄이 많고 벽돌이 빽빽함', 'Many bombs, packed bricks'); }, mod: { bomb: 0.1, density: 0.06 } },
-  { get text() { return L('XP 상자와 강철 벽돌이 많음, 골드 2배', 'XP chests and steel, double gold'); }, mod: { chest: 0.02, steel: 0.1 }, gold: 2 },
-  { get text() { return L('+1 공이 쏟아짐', '+1 balls galore'); }, mod: { orb: 0.3 } },
-  { get text() { return L('체력 2배 벽돌이 많음', 'Many double-HP bricks'); }, mod: { doubleHp: 0.25 } },
-  { get text() { return L('레이저와 슬라임', 'Lasers and slimes'); }, mod: { laser: 0.12, slime: 0.1 } },
-  { get text() { return L('폭탄 연쇄: 폭탄이 아주 많고 듬성듬성함', 'Chain blasts: lots of bombs, sparse bricks'); }, mod: { bomb: 0.2, density: -0.1 } },
-  { get text() { return L('강철 성벽, 골드 2배', 'Steel wall, double gold'); }, mod: { steel: 0.18, density: 0.04 }, gold: 2 },
-  { get text() { return L('슬라임 폭풍', 'Slime storm'); }, mod: { slime: 0.2, density: 0.04 } },
-  { get text() { return L('레이저 격자', 'Laser grid'); }, mod: { laser: 0.25 } },
-  { get text() { return L('체력 2배 벽돌과 폭탄', 'Double-HP bricks and bombs'); }, mod: { bomb: 0.12, doubleHp: 0.2, density: 0.06 } },
-  { get text() { return L('+1 공과 슬라임', '+1 balls and slimes'); }, mod: { orb: 0.25, slime: 0.12 } },
-  { get text() { return L('XP 상자 잔치, 골드 2배', 'XP chest party, double gold'); }, mod: { chest: 0.03, steel: 0.08 }, gold: 2 },
-  { get text() { return L('강철과 레이저', 'Steel and lasers'); }, mod: { steel: 0.15, laser: 0.15 } },
-  { get text() { return L('빽빽한 슬라임과 폭탄', 'Packed slimes and bombs'); }, mod: { slime: 0.12, bomb: 0.1, density: 0.08 } },
-  { get text() { return L('체력 2배 벽돌과 강철', 'Double-HP bricks and steel'); }, mod: { doubleHp: 0.3, steel: 0.08 } },
-  { get text() { return L('폭탄 연쇄와 +1 공', 'Chain blasts and +1 balls'); }, mod: { bomb: 0.18, orb: 0.25, density: -0.06 } },
-  { get text() { return L('최후의 요새: 강철·체력 2배·레이저, 골드 2배', 'Last fortress: steel, double HP, lasers, double gold'); }, mod: { steel: 0.15, doubleHp: 0.2, density: 0.08, laser: 0.08 }, gold: 2 },
-  // stages 21-40 (v3.12)
-  { get text() { return L('별빛 초원: 듬성듬성한 벽돌과 +1 공', 'Starlit steppe: sparse bricks and +1 balls'); }, mod: { orb: 0.15, density: -0.06 } },
-  { get text() { return L('관측소: 레이저와 강철', 'Observatory: lasers and steel'); }, mod: { laser: 0.2, steel: 0.06 } },
-  { get text() { return L('모래 폭풍: 폭탄과 슬라임', 'Sandstorm: bombs and slimes'); }, mod: { bomb: 0.1, slime: 0.1 } },
-  { get text() { return L('거대한 바위: 강철과 체력 2배', 'The great rock: steel and double HP'); }, mod: { steel: 0.12, doubleHp: 0.15 } },
-  { get text() { return L('마른 나무 숲: XP 상자, 골드 2배', 'Dead trees: XP chests, double gold'); }, mod: { chest: 0.025, density: 0.04 }, gold: 2 },
-  { get text() { return L('정글 덩굴: 슬라임이 빽빽함', 'Jungle vines: packed slimes'); }, mod: { slime: 0.18, density: 0.06 } },
-  { get text() { return L('폭포: +1 공과 레이저', 'Waterfalls: +1 balls and lasers'); }, mod: { orb: 0.25, laser: 0.1 } },
-  { get text() { return L('사원의 수호자: 강철과 폭탄', 'Temple guardians: steel and bombs'); }, mod: { steel: 0.12, bomb: 0.1 } },
-  { get text() { return L('화산 폭발: 폭탄 연쇄', 'Eruption: chain blasts'); }, mod: { bomb: 0.22, density: -0.04 } },
-  { get text() { return L('백워터: 체력 2배와 +1 공, 골드 2배', 'Backwaters: double HP and +1 balls, double gold'); }, mod: { doubleHp: 0.2, orb: 0.2 }, gold: 2 },
-  { get text() { return L('네온 거리: 레이저가 아주 많음', 'Neon streets: lasers everywhere'); }, mod: { laser: 0.3 } },
-  { get text() { return L('러시아워: 빽빽한 벽돌과 체력 2배', 'Rush hour: packed, double-HP bricks'); }, mod: { density: 0.1, doubleHp: 0.1 } },
-  { get text() { return L('항구의 밤: 슬라임과 레이저', 'Harbour night: slimes and lasers'); }, mod: { slime: 0.14, laser: 0.14 } },
-  { get text() { return L('마천루: 강철 성벽', 'Skyscrapers: steel wall'); }, mod: { steel: 0.2, density: 0.04 } },
-  { get text() { return L('사막의 도시: XP 상자와 폭탄, 골드 2배', 'Desert city: XP chests and bombs, double gold'); }, mod: { chest: 0.03, bomb: 0.12 }, gold: 2 },
-  { get text() { return L('피라미드: 체력 2배와 강철', 'Pyramids: double HP and steel'); }, mod: { doubleHp: 0.3, steel: 0.1 } },
-  { get text() { return L('바위 협곡: 폭탄과 강철', 'Rock canyon: bombs and steel'); }, mod: { bomb: 0.15, steel: 0.12 } },
-  { get text() { return L('구름 위 도시: 슬라임과 +1 공', 'City in the clouds: slimes and +1 balls'); }, mod: { slime: 0.15, orb: 0.2 } },
-  { get text() { return L('대리석 궁전: 레이저와 체력 2배', 'Marble palace: lasers and double HP'); }, mod: { laser: 0.18, doubleHp: 0.2 } },
-  { get text() { return L('최후의 장벽: 강철·체력 2배·레이저·폭탄, 골드 2배', 'The last wall: steel, double HP, lasers, bombs, double gold'); }, mod: { steel: 0.18, doubleHp: 0.25, laser: 0.1, bomb: 0.08, density: 0.08 }, gold: 2 },
+// Themes (v3.28). mix: chance per brick (laser: per row) of the theme's special bricks; mod: added to BAL's
+// density/orb/chest chances; shield: shield lines (BAL.shieldRow). HP: BAL.themeHp (calibrated, DESIGN.md v3.28).
+const THEMES = {
+  plain: { tag: 'PLAIN', mix: {}, get name() { return L('기본', 'Plain'); }, get tip() { return L('특수 벽돌 없음', 'No special bricks'); } },
+  bomb: { tag: 'BOMBS', mix: { bomb: 0.15 }, get name() { return L('폭탄', 'Bombs'); }, get tip() { return L('깨지면 터져 주변 벽돌에 피해', 'Blows up its neighbours when broken'); } },
+  slime: { tag: 'SLIMES', mix: { slime: 0.16 }, get name() { return L('슬라임', 'Slimes'); }, get tip() { return L('한 번 깨져도 작아져서 다시 버팀', 'Shrinks and holds on once when broken'); } },
+  steel: { tag: 'STEEL', mix: { steel: 0.12 }, get name() { return L('강철', 'Steel'); }, get tip() { return L('체력 3배 · 깨면 XP와 골드를 더 줌', 'Triple HP · more XP and gold'); } },
+  laser: { tag: 'LASERS', col: '#ff6ad5', mix: { laser: 0.32 }, get name() { return L('레이저', 'Lasers'); }, get tip() { return L('공이 닿으면 가로·세로로 레이저 발사', 'A ball sets off a laser across or down'); } },
+  shield: { tag: 'SHIELD LINES', col: '#bcd4ff', mix: {}, shield: true, get name() { return L('철판 줄', 'Shield lines'); }, get tip() { return L('아래가 철판인 벽돌 줄 · 틈으로 위를 노리세요', 'Rows plated underneath · aim through the gaps'); } },
+  chest: { tag: 'TREASURE', mix: {}, mod: { chest: 0.035, orb: 0.12 }, get name() { return L('보물', 'Treasure'); }, get tip() { return L('XP 상자(+LV)와 +1 공이 많음', 'Lots of XP chests (+LV) and +1 balls'); } },
+  drift: { tag: 'DRIFTING BRICKS', mix: { drift: 0.3 }, mod: { density: -0.06 }, get name() { return L('움직이는 벽돌', 'Drifting bricks'); }, get tip() { return L('턴마다 화살표 쪽으로 한 칸 움직임', 'Moves one cell the way its arrow points, every turn'); } },
+  regen: { tag: 'REGROWING BRICKS', mix: { regen: 0.22 }, get name() { return L('재생 벽돌', 'Regrowing bricks'); }, get tip() { return L(`그 턴에 안 맞으면 체력 ${Math.round(BAL.regenK * 100)}% 회복`, `Heals ${Math.round(BAL.regenK * 100)}% HP on a turn nothing hits it`); } },
+  phase: { tag: 'PHANTOM BRICKS', mix: { phase: 0.25 }, get name() { return L('유령 벽돌', 'Phantom bricks'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · balls pass through and it takes no damage'); } },
+  nest: { tag: 'NESTS', mix: { nest: 0.06 }, get name() { return L('둥지', 'Nests'); }, get tip() { return L('턴마다 옆 칸에 작은 벽돌을 낳음', 'Lays a small brick next to it every turn'); } },
+};
+// Marks of the new theme bricks (80-render.js) and the heal numbers.
+const THEME_COL = { drift: '#7fd8ff', regen: '#5dff9b', phase: '#c9b6ff', nest: '#ffc46b' };
+// One entry per stage of the campaign: its name and theme(s). Stage s uses landscape s (24-landscapes.js).
+const STAGE_PLAN = [
+  { t: ['plain'], ko: '첫걸음', en: 'First steps' },
+  { t: ['plain'], ko: '벚꽃 언덕', en: 'Cherry hill' },
+  { t: ['plain'], ko: '라벤더 들판', en: 'Lavender fields' },
+  { t: ['bomb'], ko: '계단식 논의 불꽃', en: 'Fireworks on the terraces' },
+  { t: ['chest'], ko: '초원의 보물', en: 'Treasure in the hills', gold: 2 },
+  { t: ['slime'], ko: '산호 바다의 해파리', en: 'Coral jellies' },
+  { t: ['drift'], ko: '떠다니는 섬', en: 'Drifting islands' },
+  { t: ['laser'], ko: '해변의 레이저 쇼', en: 'Beach laser show' },
+  { t: ['phase'], ko: '하늘 거울의 유령', en: 'Ghosts in the sky mirror' },
+  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2 },
+  { t: ['regen'], ko: '사막의 오아시스', en: 'Desert oasis' },
+  { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
+  { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
+  { t: ['laser'], ko: '노을 위 레이저', en: 'Lasers over the sunset' },
+  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2 },
+  { t: ['phase'], ko: '오로라 유령', en: 'Aurora ghosts' },
+  { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
+  { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
+  { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2 },
+  { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
+  { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
+  { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
+  { t: ['steel'], ko: '거대한 바위', en: 'The great rock' },
+  { t: ['nest', 'phase'], ko: '마른 나무 숲', en: 'Dead trees', gold: 2 },
+  { t: ['regen'], ko: '정글 덩굴', en: 'Jungle vines' },
+  { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
+  { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
+  { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2 },
+  { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
+  { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
+  { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
+  { t: ['steel'], ko: '마천루', en: 'Skyscrapers' },
+  { t: ['chest', 'steel'], ko: '사막의 도시', en: 'Desert city', gold: 2 },
+  { t: ['bomb'], ko: '피라미드의 함정', en: 'Pyramid traps' },
+  { t: ['chest'], ko: '보물창고', en: 'The treasury' },
+  { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
+  { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2 },
 ];
+// Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
+const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
+// The stage's plan entry (s 0-based) and its theme keys (BAL.theme overrides them, for benches).
+const stagePlan = s => STAGE_PLAN[s % MAIN_STAGES];
+function stageThemes(s) {
+  if (BAL.theme) return BAL.theme.split('+');
+  const P = stagePlan(s), i = s % MAIN_STAGES;
+  return s >= MAIN_STAGES && P.t[0] === 'plain' ? REPEAT_PLAIN[i % REPEAT_PLAIN.length] : P.t;
+}
+// "Theme · what it does" (two themes: just their names), and the stage card's "Name · theme · what it does".
+function themeText(keys) { return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : ''); }
+const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s)); };
+// A theme's HP factor at stage s (0-based). BAL.themeHp[k] is a number or [early, late]: stage 7 and stage 31,
+// log-interpolated between them and held flat outside.
+function themeHpAt(k, s) {
+  const v = BAL.themeHp[k] || 1;
+  if (typeof v === 'number') return v;
+  return v[0] * Math.pow(v[1] / v[0], clamp((s - 6) / 24, 0, 1));
+}
+// The brick mix, the extra chances, shield lines and the HP factor of a set of themes at stage s. Two themes each
+// come at mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
+function themeMix(keys, s) {
+  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = themeHpAt('plain', s);
+  let shield = false, hp = Tp;
+  for (const k of keys) {
+    const T = THEMES[k];
+    for (const a in T.mix) mix[a] = (mix[a] || 0) + T.mix[a] * w;
+    for (const a in T.mod || {}) mod[a] = (mod[a] || 0) + T.mod[a] * w;
+    if (T.shield) shield = true;
+    hp *= Math.pow(themeHpAt(k, s) / Tp, w);
+  }
+  return { mix, mod, shield, hp };
+}
 // Trick-shot levels (v3.21): on an irregular few stages (TRICK_STAGES, 1-40, repeating past 40) the 5th
 // level is a steel vault instead of three bosses. The core inside counts the balls that reach it; a ball
 // that touches steel is spent (see wallHit/vaultHit), so only one clean line, often a bank off the side
@@ -2505,18 +2565,27 @@ const TRICKS = [
 ];
 const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
-  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, G = GIMMICKS[s % GIMMICKS.length];
+  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys, s);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
-  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (BAL.shieldRow, bossTop)
+  return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g)), goldMul: Math.pow(BAL.goldGrowth, g), mod: G.mod, gold: G.gold || 1, text: G.text, land: s };
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
+    themes: keys, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
 }
+// v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
+// old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
+// was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py); stages 7, 9,
+// 27 and 35 also against v3.27 at the balance bench's own points, and the treasure stages 5, 15 and 37 again with the
+// v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28).
+const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 1.02, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.21,
+  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.37, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.88, 1.40, 1.27, 0.84];
+const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
 // fair): the workshop damage multiplier, raised (v3.13) toward BAL.endlessHp x the HP of the furthest
 // classic level reached, which also reflects cards, balls, mastery and boosts, by at most endlessHpMax.
 // Gold follows the bricks: it pays like the classic level whose bricks are as tough (see levelForHp).
-const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, gold: 1, land: 0 };
+const ENDLESS = { endless: true, id: 'ENDLESS', bosses: Infinity, hpMul: 1, goldMul: 1, mod: {}, mix: null, themes: [], gold: 1, land: 0 };
 const endlessInfo = () => {
   const D = progressDmgMult(), hpMul = D * clamp(BAL.endlessHp * BAL.levelHp(SAVE.unlocked) / D, 1, BAL.endlessHpMax);
   return { ...ENDLESS, hpMul, goldMul: Math.pow(BAL.goldGrowth, levelForHp(hpMul / BAL.endlessHp, SAVE.unlocked)) };
@@ -2555,9 +2624,12 @@ const isBigBoss = br => br.rank === 'main' || br.rank === 'stage';
 const effTurn = t => STG.endless ? t : t * BAL.classicPace;
 // HP of an ordinary brick spawned on turn t in the current level.
 const brickHp = t => BAL.hp(effTurn(t)) * STG.hpMul;
-// Spawn chance for a brick kind in the current level.
+// Spawn chance for a brick kind in the current level. Classic (v3.28): the theme decides the special bricks
+// (MIX_KINDS); endless keeps BAL's base chances for them. Density, +1 balls, chests and double HP: BAL plus the mods.
+const MIX_KINDS = { bomb: 1, steel: 1, slime: 1, laser: 1, drift: 1, regen: 1, phase: 1, nest: 1 };
 function chance(k, t) {
-  const base = typeof BAL[k] === 'function' ? BAL[k](k === 'density' ? effTurn(t) : t) : BAL[k];
+  if (MIX_KINDS[k] && STG.mix) return STG.mix[k] || 0;
+  const f = BAL[k], base = f === undefined ? 0 : typeof f === 'function' ? f(k === 'density' ? effTurn(t) : t) : f;
   return base + (STG.mod[k] || 0);
 }
 // Clear reward: 60 base gold (x2 the first time), inflated like everything else in the level.
@@ -2606,7 +2678,7 @@ function newRun() {
     xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, rushes: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
-    banner: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
+    banner: null, bannerNext: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
     camZ: 0, camR: 0, chroma: 0, slowmo: 0, slowCd: 0, burstN: 0, burstT: 0, beat: 0, perfectDone: false, energy: 0, pulse: 0,
     fever: false, comboMile: 0, kick: 0, goldBump: 0, xpFlash: 0, lvlT: 0,
     world: STG.land, worldPending: false, wipe: 0, score: 0,
@@ -2671,6 +2743,15 @@ function shiftDown(slide) {
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) { br.r++; if (slide) br.oy = -RH; setRect(br); } }
 }
 
+// v3.28 theme bricks (35-stages.js THEMES): flags on an ordinary brick.
+// drift: moves one cell toward dir (0 up, 1 right, 2 down, 3 left) every turn; regen: heals BAL.regenK a turn;
+// phase: faded every other turn (balls pass, no damage); nest: lays a small brick (chick) next to it every turn.
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+function themeBrick(br, fx) {
+  br[fx] = true;
+  if (fx === 'drift') br.dir = Math.floor(rnd() * 4);
+  if (fx === 'phase') br.faded = rnd() < 0.5;
+}
 function spawnRow(t, slide = true) {
   const h = Math.max(1, Math.round(brickHp(t))), used = new Array(COLS).fill(false);
   const boss = bossAt(t);
@@ -2685,20 +2766,26 @@ function spawnRow(t, slide = true) {
   // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
   // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
   // A level with shield lines has one in its opening wall at least (the third row from the bottom).
-  if (!boss && STG.faces && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+  // v3.28: only on stages whose theme has them (THEMES.shield).
+  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
     const gaps = new Set();
     while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
     for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }
     S.shieldRows++;
   } else for (let c = 0; c < COLS; c++) {
     if (used[c] || rnd() > chance('density', t)) continue;
-    let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0;
+    let type = 'n', hp = rnd() < chance('doubleHp', t) ? h * 2 : h, acc = 0, fx = null;
     const r = rnd();
     if (r < (acc += chance('bomb', t))) { type = 'bomb'; hp = Math.ceil(h * 0.6); }
     else if (r < (acc += chance('chest', t))) { type = 'chest'; hp = h * 2; }
     else if (r < (acc += chance('steel', t))) { type = 'steel'; hp = h * 3; }
     else if (r < (acc += chance('slime', t))) { type = 'slime'; hp = Math.ceil(h * 1.2); }
-    addBrick({ c, r: 0, span: 1, type, hp }, slide); used[c] = true; placed++;
+    else if (r < (acc += chance('drift', t))) fx = 'drift';
+    else if (r < (acc += chance('regen', t))) fx = 'regen';
+    else if (r < (acc += chance('phase', t))) fx = 'phase';
+    else if (r < (acc += chance('nest', t)) && !S.rushSpawn) { fx = 'nest'; hp = Math.ceil(h * 1.5); }
+    const br = addBrick({ c, r: 0, span: 1, type, hp }, slide); used[c] = true; placed++;
+    if (fx) themeBrick(br, fx);
   }
   const free = [];
   for (let c = 0; c < COLS; c++) if (!used[c]) free.push(c);
@@ -2789,10 +2876,10 @@ const COMBO_MILES = [8, 15, 25, 40, 60];
 // counts as an ordinary brick spawned this turn (BAL.hpBossRef), so the shares never melt a boss.
 const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : br.maxHp;
 function dealDamage(br, d, crit) {
-  if (br.dead || isItem(br) || br.type === 'wall' || br.vault) return; // trick-level walls take nothing; the vault core counts balls (vaultHit)
+  if (br.dead || isItem(br) || br.type === 'wall' || br.vault || br.faded) return; // trick-level walls take nothing; the vault core counts balls (vaultHit); a faded phantom brick (v3.28) neither
   if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
   if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
-  br.col = brickColor(br); // colour while still alive, for shards
+  br.col = brickColor(br); br.hitTurn = S.turn; // colour while still alive, for shards; hitTurn: a regrowing brick skips its heal
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
   br.hp -= d; br.flash = 1; S.hitT = S.turnTime; // (the fall speed-up waits for a quiet spell)
   br.kx = (br.kx || 0) + (br.kdx || 0) * 2.5; br.ky = (br.ky || 0) + (br.kdy || 0) * 2.5;
@@ -2978,7 +3065,7 @@ function kill(br) {
     }
     sfx.clear();
   } else {
-    const xm = br.rush ? BAL.rushXp : 1, gm = br.rush ? BAL.rushGold : 1; // BRICK RUSH rows pay less
+    const xm = br.rush || br.chick ? BAL.rushXp : 1, gm = br.rush || br.chick ? BAL.rushGold : 1; // BRICK RUSH rows and a nest's chicks (v3.28) pay less
     if (br.type === 'steel') { gainXp((BAL.xpSteel + bonus) * xm); addGold(2 * gm, cx, cy); }
     else { gainXp((BAL.xpBrick + bonus) * xm); addGold(BAL.goldPerKill * gm); }
   }
@@ -3025,7 +3112,7 @@ function processBlasts(dt) {
 
 function zap(from) {
   const fx = from.X + from.Wd / 2, fy = from.Y + from.Ht / 2;
-  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b) && b.type !== 'wall')
+  const cand = S.bricks.filter(b => !b.dead && b !== from && !isItem(b) && b.type !== 'wall' && !b.faded)
     .map(b => ({ b, d: (b.X + b.Wd / 2 - fx) ** 2 + (b.Y + b.Ht / 2 - fy) ** 2 }))
     .sort((a, b) => a.d - b.d).slice(0, S.lv.chain + 1);
   let px = fx, py = fy;
@@ -3045,7 +3132,7 @@ function zap(from) {
 
 // 운석: each shot, the n+2 lowest bricks get hit from above for 10x attack (v3.22; was n+2 random bricks, 4x).
 function meteors() {
-  const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall');
+  const pool = S.bricks.filter(b => !b.dead && !isItem(b) && b.type !== 'wall' && !b.faded);
   // v3.22: the lowest bricks first, the ones closest to the red line (ties at random); they used to fall on random bricks
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
   pool.sort((a, b) => b.r - a.r);
@@ -3060,7 +3147,7 @@ function voidBlast() {
   let best = null, bestN = -1, low = -1;
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i]; if (!b.dead && !isItem(b) && b.type !== 'wall') low = Math.max(low, b.r); }
   for (let i = 0; i < S.bricks.length; i++) { const b = S.bricks[i];
-    if (b.dead || isItem(b) || b.type === 'wall' || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
+    if (b.dead || isItem(b) || b.type === 'wall' || b.faded || b.r < low - 3) continue; // v3.22: among the lowest 4 rows (it used to open by the fresh rows at the top)
     const n = S.bricks.filter(o => !o.dead && !isItem(o) && o.type !== 'wall' && Math.abs(o.r - b.r) <= 1 && o.c + o.span > b.c - 1 && o.c < b.c + b.span + 1).length;
     if (n > bestN) { bestN = n; best = b; }
   }
@@ -3495,7 +3582,7 @@ function overlapsOther(b, skip) {
   const r0 = Math.max(0, Math.floor((b.y - b.r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + b.r - GY) / RH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const o = grid[r * COLS + c];
-    if (o && o !== skip && !o.dead && !isItem(o) && !b.ghost.has(o) && overlaps(b, o)) return true;
+    if (o && o !== skip && !o.dead && !isItem(o) && !o.faded && !b.ghost.has(o) && overlaps(b, o)) return true;
   }
   return false;
 }
@@ -3506,7 +3593,7 @@ function collide(b, axis, prev) {
     const br = grid[r * COLS + c];
     if (!br || br.dead) continue;
     if (isItem(br)) { touchItem(b, br, r, c); continue; }
-    if (b.ghost.has(br) || !overlaps(b, br)) continue;
+    if (br.faded || b.ghost.has(br) || !overlaps(b, br)) continue; // v3.28: a faded phantom brick lets balls through
     // v3.17: the iron ball no longer ploughs through; it bounces and hits hard (see hitBrick)
     if (S.pierce && !b.iron && br.type !== 'wall' && !br.vault && rnd() < S.pierce) {
       b.face = b.y > br.Y + br.Ht ? 2 : b.y < br.Y ? 1 : 0;
@@ -3571,7 +3658,7 @@ function hitTest(x, y, r) {
   const r0 = Math.max(0, Math.floor((y - r - GY) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y + r - GY) / RH));
   for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) {
     const br = grid[rr * COLS + c];
-    if (br && !br.dead && !isItem(br) && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;
+    if (br && !br.dead && !isItem(br) && !br.faded && x + r > br.X && x - r < br.X + br.Wd && y + r > br.Y && y - r < br.Y + br.Ht) return true;
   }
   return false;
 }
@@ -3697,6 +3784,7 @@ function endTurn() {
       pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
     }
   }
+  if (S.hp > 0) themeTurn();
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) low = Math.max(low, br.r); }
@@ -3706,6 +3794,41 @@ function endTurn() {
   maybeOfferShield();
   if (S.pendingLevels > 0) { showLevel(); sfx.lvl(); shake(4); }
   else S.phase = 'aim';
+}
+
+// v3.28 theme bricks at the end of a turn, once the new rows are in: regrowing bricks no ball touched this turn heal, nests lay a small
+// brick in a free cell beside them, drifting bricks slide one cell, phantom bricks fade in or out. Nothing is laid
+// or moved into the lowest rows (ROWS - 3 and below; drifting down stops ROWS - 4 rows down).
+function themeTurn() {
+  const live = S.bricks.filter(b => !b.dead && (b.regen || b.nest || b.drift || b.phase));
+  if (!live.length) return;
+  const free = (r, c) => r >= 0 && r < ROWS - 3 && c >= 0 && c < COLS && !grid[r * COLS + c];
+  let heals = 0;
+  for (const br of live) if (br.regen && br.hp < br.maxHp && br.hitTurn !== S.turn - 1) { // left alone this turn (S.turn has moved on)
+    const h = Math.min(br.maxHp - br.hp, br.maxHp * BAL.regenK);
+    br.hp += h; br.heal = 1;
+    if (heals++ < 8) texts.push(mkText(br.X + br.Wd / 2, br.Y + 4, '+' + fmt(h), THEME_COL.regen, 0.8, 9));
+  }
+  const hp = Math.max(1, Math.round(brickHp(S.turn) * BAL.nestHp));
+  for (const br of live) if (br.nest) {
+    const opts = DIRS.map(([dr, dc]) => [br.r + dr, br.c + dc]).filter(([r, c]) => free(r, c));
+    if (!opts.length) continue;
+    const [r, c] = opts[Math.floor(rnd() * opts.length)];
+    const ch = addBrick({ c, r, span: 1, type: 'n', hp, chick: true }, false);
+    ch.ox = br.X - ch.X; ch.oy = br.Y + br.oy - ch.Y; ch.pop = 1; // it hops out of the nest
+  }
+  for (const br of live) if (br.drift) {
+    const can = d => { const r = br.r + DIRS[d][0], c = br.c + DIRS[d][1]; return free(r, c) && (DIRS[d][0] <= 0 || r < ROWS - 4); };
+    const ways = () => [0, 1, 2, 3].filter(can);
+    let d = br.dir;
+    if (!can(d)) { const w = ways(); if (!w.length) continue; d = w[Math.floor(rnd() * w.length)]; }
+    const x0 = br.X + (br.ox || 0), y0 = br.Y + br.oy;
+    clearCells(br); br.r += DIRS[d][0]; br.c += DIRS[d][1]; setRect(br); grid[br.r * COLS + br.c] = br;
+    br.ox = x0 - br.X; br.oy = y0 - br.Y; // glides from where it was drawn
+    const w = ways(); br.dir = can(d) || !w.length ? d : w[Math.floor(rnd() * w.length)]; // the arrow shows the next move
+  }
+  for (const br of live) if (br.phase) { br.faded = !br.faded; br.fadeT = 1; }
+  rebuildGrid();
 }
 
 // A trick level's turn end: nothing moves; a shot that left the boss standing used one of TRICK_SHOTS.
@@ -4321,15 +4444,21 @@ function startLevel(g) {
   STG = levelInfo(Math.max(0, g));
   applyTheme(STG.land);
   beginRun();
-  if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) zoneBanner(TH.zone);
+  if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) { zoneBanner(TH.zone); themeTip(true); } // a theme met on a zone's first level: its tip follows the zone banner
   else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
-  else if (BAL.shieldRow(STG.g) > 0 && (SAVE.tips.line || 0) < 2) { // v3.23: the first levels with shield lines say what they are
-    SAVE.tips.line = (SAVE.tips.line || 0) + 1;
-    showBanner('SHIELD LINES', L('아래가 강철판인 벽돌 · 틈으로 위를 노리세요', 'Plated underneath · aim through the gaps'), '#bcd4ff');
-    S.banner.life = S.banner.max = 3.4;
-  }
-  else showBanner(`LEVEL ${STG.id}`, STG.stageBoss ? `${TH.name} · ${L('보스 3마리', '3 bosses')}` : TH.name, TH.accent);
+  else if (themeTip()) { /* v3.28: the first two levels of each theme say what its bricks do (v3.23: shield lines only) */ }
+  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${STG.themes.map(k => THEMES[k].name).join(' + ')}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, TH.accent);
   starCardNote();
+}
+// The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner;
+// after: once the banner showing now is done (a zone's first level opens with the zone banner).
+function themeTip(after) {
+  const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
+  if (!k) return false;
+  SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
+  const b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  if (after) S.bannerNext = b; else S.banner = b;
+  return true;
 }
 function startEndless() {
   STG = endlessInfo();
@@ -4489,8 +4618,11 @@ function updateFx(dt) {
     if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
+    if (br.ox) { br.ox += (0 - br.ox) * Math.min(1, dt * 9); if (Math.abs(br.ox) < 0.3) br.ox = 0; } // v3.28: a drifting brick or a chick gliding in
+    if (br.heal > 0) br.heal = Math.max(0, br.heal - dt * 2.5);
+    if (br.fadeT > 0) br.fadeT = Math.max(0, br.fadeT - dt * 3);
   }
-  if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) S.banner = null; }
+  if (S.banner) { S.banner.life -= dt; if (S.banner.life <= 0) { S.banner = S.bannerNext; S.bannerNext = null; } } // bannerNext: a theme tip waiting for the zone banner
   S.wipe = Math.max(0, S.wipe - dt * 1.4);
   S.shake = Math.max(0, S.shake - dt * 40);
   S.flash = Math.max(0, S.flash - dt * 2.2);
@@ -4695,7 +4827,7 @@ function cardPic(s) {
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function renderCard(s) {
-  const Ld = landOf(s), R = Ld.R, Z = Ld.Z, G = GIMMICKS[s % GIMMICKS.length], open = stageOpen(s), card = $('mapCard');
+  const Ld = landOf(s), R = Ld.R, Z = Ld.Z, G = { text: stageText(s) }, open = stageOpen(s), card = $('mapCard');
   let got = 0;
   for (let l = 0; l < LEVELS_PER_STAGE; l++) got += SAVE.stars[s * LEVELS_PER_STAGE + l] || 0;
   card.className = 'pcard' + (open ? '' : ' locked');
@@ -5142,6 +5274,44 @@ function brickDone() {
   ctx.setTransform(bA, bB, bC, bD, bE, bF); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.lineJoin = bJoin; ctx.textAlign = bAlign; ctx.textBaseline = bBase;
 }
+// v3.28 theme bricks. A faded phantom brick: a dashed outline and a dim number, nothing to hit.
+function drawFaded(br) {
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0;
+  ctx.setTransform(bA, bB, bC, bD, bA * x + bC * y + bE, bB * x + bD * y + bF);
+  ctx.globalAlpha = 0.14 + 0.5 * t; ctx.fillStyle = THEME_COL.phase; brickPath(0, 0, w, h); ctx.fill();
+  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
+  ctx.fillStyle = THEME_COL.phase; ctx.fillText(fmt(br.hp), w / 2, h / 2 + 1);
+  brickDone();
+}
+// The marks on the other theme bricks: an arrow for the next move (drift), a plus that glows when it heals
+// (regen), a dashed rim on a solid phantom brick (it fades next turn), an egg (nest), a ring round a chick.
+function themeMarks(br, w, h, now) {
+  const rim = (col, a) => { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2.2; brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.globalAlpha = 1; };
+  if (br.drift) {
+    rim(THEME_COL.drift, 0.85);
+    const d = br.dir, bob = Math.sin(now / 200 + br.id) * 1.5, a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d], ux = Math.cos(a), uy = Math.sin(a);
+    const cx = d === 1 ? w - 9 : d === 3 ? 9 : w / 2 + 16, cy = d === 0 ? 9 : d === 2 ? h - 9 : h / 2; // up/down: right of the number
+    ctx.fillStyle = THEME_COL.drift; ctx.beginPath();
+    ctx.moveTo(cx + ux * (6 + bob), cy + uy * (6 + bob)); ctx.lineTo(cx - ux * 3 - uy * 6, cy - uy * 3 + ux * 6); ctx.lineTo(cx - ux * 3 + uy * 6, cy - uy * 3 - ux * 6);
+    ctx.closePath(); ctx.fill();
+  }
+  if (br.regen) {
+    if (br.heal > 0) { ctx.globalAlpha = br.heal * 0.5; ctx.fillStyle = THEME_COL.regen; brickPath(0, 0, w, h); ctx.fill(); ctx.globalAlpha = 1; }
+    rim(THEME_COL.regen, 0.6 + 0.3 * Math.sin(now / 300 + br.id));
+    ctx.fillStyle = THEME_COL.regen; ctx.fillRect(4, 8, 11, 3); ctx.fillRect(8, 4, 3, 11);
+  }
+  if (br.phase) { // solid this turn: a dashed rim that pulses, it fades next turn
+    ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 260 + br.id); ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 2.4; ctx.setLineDash([5, 3]);
+    brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (br.nest) {
+    rim(THEME_COL.nest, 0.85);
+    ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.ellipse(w - 11, 11, 4.2, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = THEME_COL.nest; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(w - 11, 10, 7.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  }
+  if (br.chick) rim(THEME_COL.nest, 0.9);
+}
 function drawBrick(br, now) {
   if (isItem(br)) { drawItem(br, now); return; }
   if (br.type === 'wall') { // trick-level walls never squash or get shoved; a hit flashes them a little
@@ -5151,8 +5321,10 @@ function drawBrick(br, now) {
     if (br.flash > 0) { ctx.globalAlpha = br.flash * 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, br.Wd, br.Ht); ctx.globalAlpha = 1; }
     ctx.setTransform(bA, bB, bC, bD, bE, bF); return;
   }
-  const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
-  const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : 1; // a shrunk slime is drawn smaller (squashing down when it shrinks)
+  if (br.faded) { drawFaded(br); return; }
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
+  // a shrunk slime is drawn smaller (squashing down when it shrinks); a nest's chick (v3.28) smaller still, growing as it hatches
+  const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : br.chick ? 0.74 * (1 - 0.45 * (br.pop || 0)) : 1;
   { // translate to the centre, squash (a hit), translate back: one matrix on top of the field's
     const kx = (1 + f * 0.1) * sk, ky = (1 - f * 0.06) * sk, tx = x + w / 2 - kx * w / 2, ty = y + h / 2 - ky * h / 2;
     ctx.setTransform(bA * kx, bB * kx, bC * ky, bD * ky, bA * tx + bC * ty + bE, bB * tx + bD * ty + bF);
@@ -5174,6 +5346,7 @@ function drawBrick(br, now) {
   } else if (br.type === 'chest') {
     if ((now / 400 + br.id) % 3 < 1) { ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 3, 3); ctx.fillRect(5, 7, 5, 1); ctx.fillRect(7, 5, 1, 5); }
   }
+  if (br.drift || br.regen || br.phase || br.nest || br.chick) themeMarks(br, w, h, now);
   if (br.armor || (br.type === 'boss' && STG.faces && !br.vault)) { // v3.23: the plate underneath, lit for a moment when a ball glances off
     drawSprite(brickSprite('armor', '', w, h), w, h);
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
@@ -6818,6 +6991,7 @@ window.__bm = {
   give(k) { S.lv[k]++; UPG[k].apply(); }, // balance benches: add a card without a level-up
   topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   aimPath: () => aimPath(), // the aim guide's dots for the current aim (trick-level checks)
+  themeTurn: () => themeTurn(), // v3.28 tests: run the end-of-turn theme step
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
