@@ -113,7 +113,7 @@ function renderWorld(sel, smooth) {
     pins += `<i class="wpin ${st}${p.s === sel ? ' sel' : ''}" style="left:${px(p.x)};top:${py(p.y)};--pc:${stageCol(p.s)}"></i>`;
   }
   const cp = P[sel - s0], R = landOf(sel).R, right = cp.x < WM.W * 0.8;
-  const call = `<div class="wcall${right ? '' : ' left'}" style="left:${px(cp.x)};top:${py(cp.y)};--pc:${stageCol(sel)}"><b>${R.place}</b><small>STAGE ${sel + 1}${stageOpen(sel) && !stageDone(sel) ? ' · NOW' : ''}</small></div>`;
+  const call = `<div class="wcall${right ? '' : ' left'}" style="left:${px(cp.x)};top:${py(cp.y)};--pc:${stageCol(sel)}"><b>${R.place}</b><small>STAGE ${sel + 1}${stageAll(sel) ? ' · ALL-OUT' : ''}${stageOpen(sel) && !stageDone(sel) ? ' · NOW' : ''}</small></div>`;
   // the land and grid only change with the zoom; the routes, pins and label are redrawn on every pick
   inner.style.width = (WM.W * k).toFixed(1) + 'px';
   box.style.setProperty('--wa', stageCol(sel));
@@ -203,7 +203,7 @@ function renderCard(s) {
     nodes += (l ? '<i class="ln"></i>' : '') + `<button type="button" class="lvn${lock ? ' lock' : ''}${lv.g === SAVE.unlocked && !lock ? ' cur' : ''}${lv.g === mapSel ? ' sel' : ''}${lv.stageBoss ? ' boss' : ''}${lv.trick ? ' trick' : ''}" data-g="${lv.g}">`
       + `<span class="dot">${lock ? LOCK_SVG : lv.id}</span><span class="st">${[0, 1, 2].map(k => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('')}</span></button>`;
   }
-  card.innerHTML = `<div class="pimg"><span class="stamp">STAGE ${s + 1}</span><span class="cty">${R.place}</span>`
+  card.innerHTML = `<div class="pimg"><span class="stamp${stageAll(s) ? ' hard' : ''}">STAGE ${s + 1}${stageAll(s) ? ' · ALL-OUT' : ''}</span><span class="cty">${R.place}</span>`
     + `<button type="button" class="pnav prev" aria-label="${L('이전 스테이지', 'Previous stage')}"${s > 0 ? '' : ' disabled'}>‹</button><button type="button" class="pnav next" aria-label="${L('다음 스테이지', 'Next stage')}"${s < lastMapStage() ? '' : ' disabled'}>›</button>`
     + `${open ? '' : `<span class="plock">${LOCK_SVG}</span>`}</div>`
     + `<div class="ptxt"><b>${Ld.name}</b><small><em>${Z.title}</em> · ${G.text}</small><span class="pst">★ ${got}/${LEVELS_PER_STAGE * 3}</span></div>`
@@ -263,7 +263,7 @@ function openStageList() {
     if (s < MAIN_STAGES) { stars += got; if (stageDone(s)) done++; }
     const st = stageDone(s) ? 'done' : stageOpen(s) ? 'cur' : 'lock';
     const badge = st === 'done' ? `<em>★${got}</em>` : st === 'cur' ? '<em class="now">NOW</em>' : `<em class="lk">${LOCK_SVG}</em>`;
-    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
+    html += `<button type="button" class="slt ${st}${s === selS ? ' sel' : ''}${stageAll(s) ? ' hard' : ''}" data-s="${s}" style="--wa:${stageCol(s)}"><i class="tp"></i><b>${s + 1}</b>${badge}<span>${landShort(s)}</span><u style="width:${cleared * 100 / LEVELS_PER_STAGE}%"></u></button>`;
   }
   const grid = $('slGrid');
   grid.innerHTML = html + '</div>';

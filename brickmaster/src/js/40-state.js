@@ -128,7 +128,7 @@ function spawnRow(t, slide = true) {
   // through (an item may sit in one). Never in a boss row or a BRICK RUSH.
   // A level with shield lines has one in its opening wall at least (the third row from the bottom).
   // v3.28: only on stages whose theme has them (THEMES.shield).
-  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) || (S.openRow === 2 && !S.shieldRows))) {
+  if (!boss && STG.faces && STG.shield && !S.rushSpawn && BAL.shieldRow(STG.g) > 0 && (rnd() < BAL.shieldRow(STG.g) * STG.shield || (S.openRow === 2 && !S.shieldRows))) {
     const gaps = new Set();
     while (gaps.size < BAL.shieldGaps) gaps.add(Math.floor(rnd() * COLS));
     for (let c = 0; c < COLS; c++) if (!gaps.has(c)) { addBrick({ c, r: 0, span: 1, type: 'n', hp: h, armor: true }, slide); used[c] = true; placed++; }

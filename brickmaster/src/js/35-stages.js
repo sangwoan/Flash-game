@@ -3,7 +3,8 @@
 // of a stage sends two bosses and then the stage boss. Beating them all clears the level.
 // Brick HP grows with the overall level index g, so workshop upgrades carry the player forward.
 // v3.28: each stage has a theme (THEMES, STAGE_PLAN): stages 1-3 are plain, and from stage 4 only the theme's
-// special bricks appear (the double-gold stages from 15 on mix two themes). Endless keeps the old mix.
+// special bricks appear (the double-gold stages from 15 on mix two themes, and stages 10, 20, 30 and 40 are all-out:
+// every special brick met so far at once, a hard stage). Endless keeps the old mix.
 const LEVELS_PER_STAGE = 5;
 // 40 stages in eight zones (v3.12). Every 5th stage pays double gold. Past stage 40 the plan repeats on tougher numbers.
 const MAIN_STAGES = 40;
@@ -35,7 +36,7 @@ const STAGE_PLAN = [
   { t: ['drift'], ko: '떠다니는 섬', en: 'Drifting islands' },
   { t: ['laser'], ko: '해변의 레이저 쇼', en: 'Beach laser show' },
   { t: ['phase'], ko: '하늘 거울의 유령', en: 'Ghosts in the sky mirror' },
-  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2 },
+  { t: ['steel'], ko: '강철 절벽', en: 'Steel cliffs', gold: 2, all: true },
   { t: ['regen'], ko: '사막의 오아시스', en: 'Desert oasis' },
   { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
   { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
@@ -45,7 +46,7 @@ const STAGE_PLAN = [
   { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
   { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
   { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
-  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2 },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true },
   { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
   { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
   { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
@@ -55,7 +56,7 @@ const STAGE_PLAN = [
   { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
   { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
   { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
-  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2 },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true },
   { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
   { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
   { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
@@ -65,20 +66,34 @@ const STAGE_PLAN = [
   { t: ['chest'], ko: '보물창고', en: 'The treasury' },
   { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
   { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
-  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2 },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true },
 ];
 // Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
 const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
 // The stage's plan entry (s 0-based) and its theme keys (BAL.theme overrides them, for benches).
 const stagePlan = s => STAGE_PLAN[s % MAIN_STAGES];
+// All-out stages (P.all): their own themes, then every other theme met on an earlier stage (all of them past stage 40),
+// treasure left out (it makes a level easier). Own themes come at mixW, the rest at allW (themeMix).
+const stageAll = s => !BAL.theme && !!stagePlan(s).all;
+function allThemes(s) {
+  const own = stagePlan(s).t, keys = [...own], n = s >= MAIN_STAGES ? MAIN_STAGES : s % MAIN_STAGES;
+  for (let i = 0; i < n; i++) for (const k of STAGE_PLAN[i].t) if (k !== 'plain' && k !== 'chest' && !keys.includes(k)) keys.push(k);
+  return keys;
+}
 function stageThemes(s) {
   if (BAL.theme) return BAL.theme.split('+');
   const P = stagePlan(s), i = s % MAIN_STAGES;
+  if (P.all) return allThemes(s);
   return s >= MAIN_STAGES && P.t[0] === 'plain' ? REPEAT_PLAIN[i % REPEAT_PLAIN.length] : P.t;
 }
-// "Theme · what it does" (two themes: just their names), and the stage card's "Name · theme · what it does".
-function themeText(keys) { return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : ''); }
-const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s)); };
+// "Theme · what it does" (two themes: just their names; all-out: how many kinds), the theme names for a banner, and
+// the stage card's "Name · theme · what it does".
+function themeText(keys, all) {
+  if (all) return L(`총출동 · 특수 벽돌 ${keys.length}종이 한꺼번에 · 어려운 스테이지`, `All-out · ${keys.length} kinds of special bricks at once · a hard stage`);
+  return keys.map(k => THEMES[k].name).join(' + ') + (keys.length === 1 ? ' · ' + THEMES[keys[0]].tip : '');
+}
+const themeNames = (keys, all) => all ? L('총출동', 'All-out') : keys.map(k => THEMES[k].name).join(' + ');
+const stageText = s => { const P = stagePlan(s); return L(P.ko, P.en) + ' · ' + themeText(stageThemes(s), stageAll(s)); };
 // A theme's HP factor at stage s (0-based). BAL.themeHp[k] is a number or [early, late]: stage 7 and stage 31,
 // log-interpolated between them and held flat outside.
 function themeHpAt(k, s) {
@@ -88,14 +103,16 @@ function themeHpAt(k, s) {
 }
 // The brick mix, the extra chances, shield lines and the HP factor of a set of themes at stage s. Two themes each
 // come at mixW of their strength; the HP factor is plain's times each theme's own factor over plain's (to mixW).
-function themeMix(keys, s) {
-  const w = keys.length > 1 ? BAL.mixW : 1, mix = {}, mod = {}, Tp = themeHpAt('plain', s);
-  let shield = false, hp = Tp;
+// own (all-out stages): those keys come at mixW and the others at allW. shield: how often shield lines come (1 = the
+// theme's full rate; an all-out stage's borrowed shield lines come at allW of it).
+function themeMix(keys, s, own) {
+  const mix = {}, mod = {}, Tp = themeHpAt('plain', s);
+  let shield = 0, hp = Tp;
   for (const k of keys) {
-    const T = THEMES[k];
+    const T = THEMES[k], w = own ? (own.includes(k) ? BAL.mixW : BAL.allW) : keys.length > 1 ? BAL.mixW : 1;
     for (const a in T.mix) mix[a] = (mix[a] || 0) + T.mix[a] * w;
     for (const a in T.mod || {}) mod[a] = (mod[a] || 0) + T.mod[a] * w;
-    if (T.shield) shield = true;
+    if (T.shield) shield = Math.max(shield, own && !own.includes(k) ? w : 1);
     hp *= Math.pow(themeHpAt(k, s) / Tp, w);
   }
   return { mix, mod, shield, hp };
@@ -124,20 +141,21 @@ const TRICKS = [
 ];
 const trickOf = s => { const i = TRICK_STAGES.indexOf(s % MAIN_STAGES + 1); return i < 0 ? null : TRICKS[i % TRICKS.length]; };
 function levelInfo(g) {
-  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), M = themeMix(keys, s);
+  const s = Math.floor(g / LEVELS_PER_STAGE), l = g % LEVELS_PER_STAGE, P = stagePlan(s), keys = stageThemes(s), all = stageAll(s);
+  const M = themeMix(keys, s, all ? P.t : null);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
     bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
     hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
-    themes: keys, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
+    themes: keys, all, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
 }
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
 // was benched against v3.27 and the gap folded in, twice for 12 stages (tools/qa/stagecmp.sh, stagefit.py); stages 7, 9,
 // 27 and 35 also against v3.27 at the balance bench's own points, and the treasure stages 5, 15 and 37 again with the
 // v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28).
-const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 1.02, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.21,
-  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.37, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.88, 1.40, 1.27, 0.84];
+const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 1.19, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.37,
+  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.68, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.83, 1.40, 1.27, 1.13];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays

@@ -758,16 +758,23 @@ function startLevel(g) {
   if (STG.l === 0 && STG.s % STAGES_PER_ZONE === 0) { zoneBanner(TH.zone); themeTip(true); } // a theme met on a zone's first level: its tip follows the zone banner
   else if (STG.trick) { showBanner('TRICK SHOT', L(`공 ${Math.round(BAL.trickNeed * 100)}% 이상을 금고 속으로 · 기회 ${TRICK_SHOTS}번${shortGuide() ? ' · 짧은 조준선' : ''}`, `${Math.round(BAL.trickNeed * 100)}% of a volley into the vault · ${TRICK_SHOTS} shots${shortGuide() ? ' · short aim line' : ''}`), TH.css.gold); S.banner.life = S.banner.max = 3.4; }
   else if (themeTip()) { /* v3.28: the first two levels of each theme say what its bricks do (v3.23: shield lines only) */ }
-  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${STG.themes.map(k => THEMES[k].name).join(' + ')}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, TH.accent);
+  else showBanner(`LEVEL ${STG.id}`, `${TH.name} · ${themeNames(STG.themes, STG.all)}${STG.stageBoss ? ' · ' + L('보스 3마리', '3 bosses') : ''}`, STG.all ? TH.css.hot : TH.accent);
   starCardNote();
 }
 // The first two levels with a theme (each one; two-theme stages show the first unseen) explain it in the banner;
 // after: once the banner showing now is done (a zone's first level opens with the zone banner).
+// An all-out stage says so on its first two levels, then explains any of its themes not seen yet.
 function themeTip(after) {
-  const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
-  if (!k) return false;
-  SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
-  const b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  let b = null;
+  if (STG.all && (SAVE.tips.t_all || 0) < 2) {
+    SAVE.tips.t_all = (SAVE.tips.t_all || 0) + 1;
+    b = { title: 'ALL-OUT', sub: L(`지금까지 나온 특수 벽돌 ${STG.themes.length}종이 한꺼번에 · 어려운 스테이지`, `All ${STG.themes.length} kinds of special bricks so far at once · a hard stage`), col: TH.css.hot, life: 3.4, max: 3.4 };
+  } else {
+    const k = STG.themes.find(k => k !== 'plain' && ((SAVE.tips['t_' + k] || 0) + (k === 'shield' ? SAVE.tips.line || 0 : 0)) < 2);
+    if (!k) return false;
+    SAVE.tips['t_' + k] = (SAVE.tips['t_' + k] || 0) + 1;
+    b = { title: THEMES[k].tag, sub: THEMES[k].tip, col: THEME_COL[k] || TH.special[k] || THEMES[k].col || TH.accent, life: 3.4, max: 3.4 };
+  }
   if (after) S.bannerNext = b; else S.banner = b;
   return true;
 }

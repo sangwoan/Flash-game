@@ -172,6 +172,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .slz em{margin-left:auto;font-style:normal;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));color:#ffd23f}
 .slrow{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--s)*6px)}
 .slt{position:relative;aspect-ratio:1.19;border-radius:calc(var(--s)*10px);overflow:hidden;padding:0;cursor:pointer;background:#0b0d18;border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);color:#fff;font-family:var(--ko)}
+.slt.hard{border-color:#ff5a6e;box-shadow:inset 0 0 0 1px rgba(255,90,110,.55)}
+.slt.hard b{color:#ffb3be;text-shadow:0 0 calc(var(--s)*6px) #ff3355}
 .slt .tp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .35s}
 .slt .tp.on{opacity:1}
 .slt::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(4,5,10,.6),transparent 36%,transparent 48%,rgba(4,5,10,.94));pointer-events:none}
@@ -193,6 +195,7 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .pimg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,10,20,.25),transparent 30%,transparent 55%,rgba(8,10,20,.96));pointer-events:none}
 .pcard.locked .pimg>img,.pcard.locked .pimg>canvas{filter:grayscale(.55) brightness(.62)}
 .stamp{position:absolute;left:calc(var(--s)*12px);top:calc(var(--s)*10px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));letter-spacing:.14em;color:#fff;padding:calc(var(--s)*4px) calc(var(--s)*7px);border:calc(var(--s)*1.5px) solid #fff;border-radius:calc(var(--s)*6px);background:rgba(4,5,10,.45);transform:rotate(-4deg);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--wa) 60%,transparent)}
+.stamp.hard{border-color:#ff5a6e;color:#ffd6dc;box-shadow:0 0 calc(var(--s)*12px) rgba(255,70,95,.7)}
 .cty{position:absolute;right:calc(var(--s)*12px);top:calc(var(--s)*13px);z-index:1;font-family:var(--disp);font-size:calc(var(--s)*8px*var(--dsz));letter-spacing:.2em;color:#e6ebff;text-shadow:0 0 calc(var(--s)*6px) #000}
 .pnav{position:absolute;top:50%;z-index:2;width:calc(var(--s)*34px);height:calc(var(--s)*34px);margin-top:calc(var(--s)*-17px);border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(4,5,10,.55);color:#fff;font-size:calc(var(--s)*22px);line-height:1;padding:0 0 calc(var(--s)*3px);cursor:pointer}
 .pnav.prev{left:calc(var(--s)*8px)}.pnav.next{right:calc(var(--s)*8px)}
