@@ -70,6 +70,19 @@ The last line reads `41 checks, 0 failed, page errors 0`.
 
 A bench for one skill forces it on every classic boss in its theme, against the same theme without: `evalvar.sh rg-on
 '{"theme":"regen","bossSkill":"regen"}'` and `evalvar.sh rg-off '{"theme":"regen","bossSkill":"off"}'`.
+`BAL.bossSkillHp` comes from these pairs (DESIGN.md v3.30), so with the source as it is, `on` should now clear about as
+often as `off`. The boss HP slope came from two more pairs: `rg-hp13` against `rg-off`
+(`'{"theme":"regen","bossSkill":"off","bossHpK":2.275}'`, classic boss HP x1.3) and steel on against off (its x1.5).
+
+The stage bosses with two or three skills (15-5, 20-5, 30-5, 40-5) and stage 10's steel bosses: the plan against no skills
+with the v3.29 steel theme HP, from `ref/snaps-x5.json` with brick HP raised so the points do not sit near 100%:
+
+```
+SNAPS=ref/snaps-x5.json BALJ='{"classicHp":3.52}' NW=4 N=144 node dmgbench.js out/dmg.html 49,74,99,149,199 out/x5-plan.json
+SNAPS=ref/snaps-x5.json BALJ='{"classicHp":3.52,"bossSkill":"off","themeHp":{...,"steel":[1.08,0.99],...}}' NW=4 N=144 node dmgbench.js out/dmg.html 49,74,99,149,199 out/x5-off.json
+```
+
+(`themeHp` replaces the whole table: give every theme, as in `00-config.js`, with steel at its v3.29 value.)
 
 ## Workshop (v3.30)
 
