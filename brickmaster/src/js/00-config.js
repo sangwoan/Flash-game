@@ -162,7 +162,7 @@ const BAL = {
   // from about g 70, and one row a turn under the final boss (finalCalm) makes late levels a little easier, so classic HP
   // rises: x lateHpPts, log-linear between the points, flat past the last (measured on the progress points of
   // tools/qa ref/ws-old.json and ws-new.json, DESIGN.md v3.30).
-  lateHpPts: [[70, 1], [100, 1.3], [140, 2.64], [180, 2.92]],
+  lateHpPts: [[70, 1], [100, 1.3], [140, 2.64], [180, 3.2]],
   lateHp: g => { const P = BAL.lateHpPts; if (g <= P[0][0]) return P[0][1];
     for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [g0, a] = P[i - 1], [g1, b] = P[i]; return a * Math.pow(b / a, (g - g0) / (g1 - g0)); }
     return P[P.length - 1][1]; },

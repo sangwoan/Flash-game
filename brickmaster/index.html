@@ -120,6 +120,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .pips{display:flex;flex-wrap:wrap;gap:calc(var(--s)*3px);margin-top:calc(var(--s)*5px)}
 .pips i{width:calc(var(--s)*8px);height:calc(var(--s)*8px);background:var(--line)}
 .pips i.on{background:var(--gold)}
+.pips i.x{border-radius:50%}
+.pips i.x0{margin-left:calc(var(--s)*5px)} /* v3.30: the levels past a line's old top */
 .lvtag{font:700 calc(var(--s)*11px) 'Chakra Petch',sans-serif;color:var(--gold);margin-left:calc(var(--s)*4px)}
 .meta .capnote{color:var(--gold);margin-top:calc(var(--s)*2px);word-break:keep-all}
 .buy{font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));min-width:calc(var(--s)*74px);padding:calc(var(--s)*10px) calc(var(--s)*8px);background:var(--gold);color:var(--btnInk);border:0;border-radius:calc(var(--s)*4px);cursor:pointer}
@@ -370,9 +372,10 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .mrow .mbar{grid-area:bar;height:calc(var(--s)*4px);border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
 .mrow .mbar u{display:block;height:100%;border-radius:999px;background:var(--c);box-shadow:0 0 calc(var(--s)*6px) var(--c)}
 .mrow small{grid-area:lv;font-size:calc(var(--s)*10.5px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow .ep{grid-area:ep;display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep{grid-area:ep;display:grid;grid-template-columns:repeat(5,calc(var(--s)*8px));gap:calc(var(--s)*3px)} /* v3.30: ten boosts, the later five below */
 .mrow .ep u{width:calc(var(--s)*8px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
 .mrow .ep u.on{background:var(--gold);box-shadow:0 0 calc(var(--s)*5px) var(--gold)}
+.mrow .ep u.x{height:calc(var(--s)*4px);border-radius:999px}
 .mrow .buy{grid-area:buy;min-width:0;width:100%;padding:calc(var(--s)*6px)}
 .buy.ghost{background:transparent;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);font-family:var(--ko);font-size:calc(var(--s)*12px);font-weight:700}
 .buy.ghost:disabled{background:transparent;color:var(--dim);border-color:rgba(255,255,255,.12)}
@@ -626,7 +629,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.29'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.30'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -725,12 +728,27 @@ const BAL = {
   // tuned on those), [early, late] = stage 7 and stage 31 (benched at G20-40 and G130-170, DESIGN.md v3.28); a
   // two-theme stage takes each at mixW of its strength. theme: benches only, every classic level uses this theme
   // (a key of THEMES, or two joined by '+').
-  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [1.08, 0.99], laser: [0.93, 0.75], shield: [0.65, 0.63],
+  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [0.96, 0.9], laser: [0.93, 0.75], shield: [0.65, 0.63],
     chest: [2.03, 1.56], drift: [0.78, 0.75], regen: [0.77, 0.70], phase: [0.85, 0.71], nest: [0.70, 0.71] },
   mixW: 0.7, theme: '',
   allW: 0.25, // all-out stages (10, 20, 30, 40): each theme met before comes at this share of its strength, beside the own ones at mixW
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
+  // v3.30 boss skills (35-stages.js BOSS_SKILLS): a classic boss has the stronger form of its stage's theme bricks.
+  // bossSkillHp: each skill's boss HP factor, [early, late] as themeHp (stage 7 and stage 31), so a level whose bosses have
+  // skills is about as hard to clear as without them (benched, tools/qa/bossfit.py, DESIGN.md v3.30). Steel's is the skill
+  // itself (and bossSteelGold its gold); themeHp steel is x0.89 early and x0.91 late below its v3.28 value to make up for it.
+  // armorBelow/armorSide: an armoured boss's plate below and on its sides (its top takes bossTop). bossRegen: the share of its
+  // max HP a regrowing boss heals at a turn's end, [hit that turn, not hit]. bossSlime: the share of its max HP a slime boss
+  // gets back up with, once. bossNest: small bricks a nesting boss lays a turn. bossBomb: a bomb boss's blast when it goes
+  // down, radius in cells and damage (x a new brick's HP, plus x the run's damage).
+  // bossSkill: benches only ('off': no boss has a skill; a key, or keys joined by '+': every classic boss has those).
+  bossSkillHp: { armor: [0.97, 0.82], regen: [0.51, 0.59], slime: [0.61, 0.81], phase: [0.39, 0.54], drift: [1.2, 1.09], nest: [0.86, 0.73], steel: [1.5, 1.5], bomb: [0.77, 0.88] },
+  armorBelow: 0.2, armorSide: 0.5, bossRegen: [0.05, 0.15], bossSlime: 0.5, bossNest: 2, bossSteelGold: 2,
+  bossBomb: { rad: 2.6, hp: 2, dmg: 4 }, bossSkill: '',
+  // v3.30: no BRICK RUSH and no DOUBLE ROW while a classic level's final boss (the main boss, or the stage boss) is out: one
+  // row a turn, since clearing the rest no longer gets you anywhere (0: the old way, benches only)
+  finalCalm: 1,
   powerStep: 0.27, // 공격력 card: + this many units of the run's base damage (v3.28: 0.27, was 0.4; v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),
@@ -765,6 +783,14 @@ const BAL = {
   // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
   hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
+  // v3.30: the workshop's new levels (and Base Power kept at its cap, META.power p1) make a player who buys them stronger
+  // from about g 70, and one row a turn under the final boss (finalCalm) makes late levels a little easier, so classic HP
+  // rises: x lateHpPts, log-linear between the points, flat past the last (measured on the progress points of
+  // tools/qa ref/ws-old.json and ws-new.json, DESIGN.md v3.30).
+  lateHpPts: [[70, 1], [100, 1.3], [140, 2.64], [180, 3.2]],
+  lateHp: g => { const P = BAL.lateHpPts; if (g <= P[0][0]) return P[0][1];
+    for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [g0, a] = P[i - 1], [g1, b] = P[i]; return a * Math.pow(b / a, (g - g0) / (g1 - g0)); }
+    return P[P.length - 1][1]; },
   // v3.23: brick HP set again around the structures (shield lines, boss faces), one multiplier per
   // classic level (structM[g], 1-1 = index 0; levelInfo leaves trick vaults at x1). Each was tuned by a
   // progression bot that aims well, on the save it reached that level with: random aim clears about
@@ -1018,21 +1044,31 @@ const SHIELD_COL = '#6ec8ff';
 // Permanent upgrades bought with gold in the workshop. Each next level costs the last price times a
 // step that itself grows (r0, r0 + dr, r0 + 2dr ...), so prices climb faster and faster. 기본 화력
 // has no cap: multiplying damage is how the player keeps up with inflating brick HP.
+// v3.30: the capped lines go on past their old top (omax) with smaller steps, so the workshop lasts the whole campaign
+// (before, a player who replays levels had every line but 기본 화력 full by stage 11). Level l >= omax costs x0 * xr^(l - omax),
+// priced on the classic income curve so a player who never replays a level buys the last ones around 38-1..40-5
+// (DESIGN.md v3.30). v(l) is a line's whole effect at level l, as the game reads it; desc shows what the next level adds.
 const dmgMult = P => Math.pow(BAL.dmgStep, P);
+// a line of steps a (levels 1..omax) then b (the levels after): its total at level l, and the step level l + 1 adds
+const twoStep = (a, b, omax) => ({ v: l => a * Math.min(l, omax) + b * Math.max(0, l - omax), st: l => l < omax ? a : b });
+const META_XP = twoStep(0.1, 0.05, 5), META_GOLD = twoStep(0.15, 0.05, 5), META_BG = twoStep(0.3, 0.1, 5), META_GA = twoStep(0.2, 0.1, 5), META_BD = twoStep(0.15, 0.05, 5);
+const ampV = l => Math.pow(1.15, Math.min(l, 5)) * Math.pow(1.05, Math.max(0, l - 5)), ampSt = l => l < 5 ? 1.15 : 1.05;
 const META = {
-  balls: { get name() { return L('시작 공', 'Starting Balls'); },   max: 10,       base: 60,   r0: 3,    dr: 0.3, desc: l => L(`시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)`, `+1 ball at the start (now ${BAL.startBalls + l})`) },
-  power: { get name() { return L('기본 화력', 'Base Power'); }, max: Infinity, base: 200,  r0: 1.32, dr: 0,   desc: l => L(`공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})`, `Damage ×${BAL.dmgStep} per level (now ×${fmtMul(dmgMult(l))})`) },
-  xp:    { get name() { return L('훈련', 'Training'); },      max: 5,        base: 250,  r0: 4,    dr: 1,   desc: l => L(`경험치 획득 +10% (지금 +${10 * l}%)`, `+10% XP (now +${10 * l}%)`) },
-  start: { get name() { return L('선행 연구', 'Head Start'); }, max: 2,        base: 8000, r0: 50,   dr: 0,   desc: l => L(`시작할 때 능력 1개 선택 (지금 ${l}개)`, `Pick 1 ability when a run starts (now ${l})`) },
-  gold:  { get name() { return L('수집가', 'Collector'); },    max: 5,        base: 300,  r0: 4,    dr: 1,   desc: l => L(`골드 획득 +15% (지금 +${15 * l}%)`, `+15% gold (now +${15 * l}%)`) },
+  balls: { get name() { return L('시작 공', 'Starting Balls'); },   max: 15, omax: 10, x0: 6e7, xr: 30, base: 60,   r0: 3,    dr: 0.3, desc: l => L(`시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)`, `+1 ball at the start (now ${BAL.startBalls + l})`) },
+  power: { get name() { return L('기본 화력', 'Base Power'); }, max: Infinity, base: 200,  r0: 1.32, dr: 0, p1: 36, r1: 1.25,   desc: l => L(`공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})`, `Damage ×${BAL.dmgStep} per level (now ×${fmtMul(dmgMult(l))})`) },
+  xp:    { get name() { return L('훈련', 'Training'); },      max: 15, omax: 5, x0: 1.2e6, xr: 7, v: META_XP.v, base: 250,  r0: 4,    dr: 1,   desc: l => L(`경험치 획득 +${pct(META_XP.st(l))}% (지금 +${pct(META_XP.v(l))}%)`, `+${pct(META_XP.st(l))}% XP (now +${pct(META_XP.v(l))}%)`) },
+  start: { get name() { return L('선행 연구', 'Head Start'); }, max: 3, omax: 2, x0: 5e9, xr: 1, base: 8000, r0: 50,   dr: 0,   desc: l => L(`시작할 때 능력 1개 선택 (지금 ${l}개)`, `Pick 1 ability when a run starts (now ${l})`) },
+  gold:  { get name() { return L('수집가', 'Collector'); },    max: 15, omax: 5, x0: 2.5e6, xr: 6.6, v: META_GOLD.v, base: 300,  r0: 4,    dr: 1,   desc: l => L(`골드 획득 +${pct(META_GOLD.st(l))}% (지금 +${pct(META_GOLD.v(l))}%)`, `+${pct(META_GOLD.st(l))}% gold (now +${pct(META_GOLD.v(l))}%)`) },
   // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
-  reroll:   { get name() { return L('다시 뽑기', 'Reroll'); },   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => L(`판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)`, `+1 card reroll per run (now ${l})`) },
-  bossGold: { get name() { return L('보스 사냥꾼', 'Boss Hunter'); }, max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => L(`보스 골드 +30% (지금 +${30 * l}%)`, `+30% boss gold (now +${30 * l}%)`) },
-  amp:      { get name() { return L('증폭기', 'Amplifier'); },     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => L(`모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})`, `All damage ×1.15 per level (now ×${fmtMul(Math.pow(1.15, l))})`) },
+  reroll:   { get name() { return L('다시 뽑기', 'Reroll'); },   max: 5, omax: 3, x0: 1e7, xr: 33000, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => L(`판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)`, `+1 card reroll per run (now ${l})`) },
+  bossGold: { get name() { return L('보스 사냥꾼', 'Boss Hunter'); }, max: 15, omax: 5, x0: 2.5e8, xr: 4, v: META_BG.v, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => L(`보스 골드 +${pct(META_BG.st(l))}% (지금 +${pct(META_BG.v(l))}%)`, `+${pct(META_BG.st(l))}% boss gold (now +${pct(META_BG.v(l))}%)`) },
+  amp:      { get name() { return L('증폭기', 'Amplifier'); },     max: 15, omax: 5, x0: 5e9, xr: 3.2, v: ampV, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => L(`모든 피해 ×${ampSt(l)}씩 곱해짐 (지금 ×${fmtMul(ampV(l))})`, `All damage ×${ampSt(l)} per level (now ×${fmtMul(ampV(l))})`) },
   wide:     { get name() { return L('넓은 선택', 'Wide Choice'); },   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => L(`레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}`, `Choose from 4 cards on level-up${l ? ' (owned)' : ''}`) },
-  goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})`, `+20% gold per level, on top of other bonuses (now ×${fmtMul(1 + 0.2 * l)})`) },
-  bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +15% (지금 +${15 * l}%)`, `+15% damage to bosses (now +${15 * l}%)`) },
+  goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 15, omax: 5, x0: 5e10, xr: 2.5, v: META_GA.v, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +${pct(META_GA.st(l))}%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + META_GA.v(l))})`, `+${pct(META_GA.st(l))}% gold per level, on top of other bonuses (now ×${fmtMul(1 + META_GA.v(l))})`) },
+  bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 15, omax: 5, x0: 2.5e10, xr: 2.6, v: META_BD.v, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +${pct(META_BD.st(l))}% (지금 +${pct(META_BD.v(l))}%)`, `+${pct(META_BD.st(l))}% damage to bosses (now +${pct(META_BD.v(l))}%)`) },
 };
+// a line's effect at the player's level (xp, gold, bossGold, goldAmp, bossDmg: a share; amp: a multiplier)
+const metaV = k => META[k].v(SAVE.meta[k] || 0);
 // Rewards for total stars (600 in the 40-stage campaign since v3.12). They apply on their own once reached.
 const STAR_REWARDS = [
   { at: 15, get text() { return L('시작 공 +1', '+1 starting ball'); } },
@@ -1071,10 +1107,19 @@ const SPECS = {
 
 // Card enhancement (카드 강화): from 3-5, gold buys up to 5 levels per card, each +10% to that card's
 // effect on top of mastery. Price x5 a level; new cards start from half their purchase price.
-const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
+// v3.30: 5 more levels of +5% each (ENH_OLD -> ENH_MAX), the same price for every card from about stage 21 (ENH_X0 x ENH_XR
+// a level), and at least 1.5x the level before (a new card's own prices run higher until they meet it).
+const ENH_NEED = 15, ENH_OLD = 5, ENH_MAX = 10, ENH_STEP = 0.1, ENH_STEP2 = 0.05, ENH_X0 = 1.2e8, ENH_XR = 16;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
-const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + masteryBonus(masteryLv(k)) + ENH_STEP * enhLv(k);
+const enhBonus = l => ENH_STEP * Math.min(l, ENH_OLD) + ENH_STEP2 * Math.max(0, l - ENH_OLD);
+const enhStep = l => l < ENH_OLD ? ENH_STEP : ENH_STEP2;
+function enhCost(k, l) {
+  const base = Math.max(10000, (UPG[k].price || 0) / 2);
+  let c = base * Math.pow(5, Math.min(l, ENH_OLD - 1));
+  for (let i = ENH_OLD; i <= l; i++) c = Math.max(c * 1.5, ENH_X0 * Math.pow(ENH_XR, i - ENH_OLD));
+  return niceCost(c);
+}
+const cardMul = k => 1 + masteryBonus(masteryLv(k)) + enhBonus(enhLv(k));
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -1094,7 +1139,7 @@ const SKINS = [
 ];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
-function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
+function metaCost(k, l) { const m = META[k]; if (m.omax !== undefined && l >= m.omax) return niceCost(m.x0 * Math.pow(m.xr, l - m.omax)); let c = m.base; for (let i = 0; i < l; i++) c *= i >= m.p1 ? m.r1 : m.r0 + m.dr * i; return niceCost(c); }
 // The most levels line k can have now: 기본 화력's ceiling rises with progress (v3.24, BAL.powerCap)
 function metaMax(k) { return k === 'power' ? BAL.powerCap(SAVE.unlocked) : META[k].max; }
 // The level whose first clear lifts 기본 화력's ceiling to lv (default: one above today's), as its index, or -1
@@ -2470,6 +2515,22 @@ const THEMES = {
 };
 // Marks of the new theme bricks (80-render.js) and the heal numbers.
 const THEME_COL = { drift: '#7fd8ff', regen: '#5dff9b', phase: '#c9b6ff', nest: '#ffc46b' };
+// v3.30 boss skills: a classic boss has the stronger form of its stage's theme bricks (THEME_BOSS; lasers and treasure have
+// none). Levels 1-4: the boss and the main boss have one each (a two-theme stage takes turns); a 5th level's stage boss has
+// all of the stage's, or the ones its plan entry lists (boss: 15, 20, 30 and 40, two or three). Endless and trick vaults:
+// none. Boss HP x BAL.bossSkillHp per skill (bossSkillHpAt).
+const THEME_BOSS = { shield: 'armor', regen: 'regen', slime: 'slime', phase: 'phase', drift: 'drift', nest: 'nest', steel: 'steel', bomb: 'bomb' };
+const BOSS_SKILLS = {
+  armor: { tag: 'ARMOUR', col: '#bcd4ff', get name() { return L('철갑', 'Armour'); }, get tip() { return L(`아래 피해 ${pct(BAL.armorBelow)}% · 옆 ${pct(BAL.armorSide)}% · 위를 노리세요`, `${pct(BAL.armorBelow)}% from below, ${pct(BAL.armorSide)}% from the sides · hit the top`); } },
+  regen: { tag: 'REGROWTH', col: '#5dff9b', get name() { return L('재생', 'Regrowth'); }, get tip() { return L(`턴마다 체력 ${pct(BAL.bossRegen[0])}% 회복 · 안 맞은 턴엔 ${pct(BAL.bossRegen[1])}%`, `Heals ${pct(BAL.bossRegen[0])}% every turn · ${pct(BAL.bossRegen[1])}% on a turn nothing hits it`); } },
+  slime: { tag: 'SECOND WIND', col: '#7dff5a', get name() { return L('부활', 'Second wind'); }, get tip() { return L(`한 번 쓰러져도 작아져서 체력 ${pct(BAL.bossSlime)}%로 다시 일어남`, `Gets back up once, smaller, with ${pct(BAL.bossSlime)}% HP`); } },
+  phase: { tag: 'PHANTOM', col: '#c9b6ff', get name() { return L('유령', 'Phantom'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · then balls pass through, no damage'); } },
+  drift: { tag: 'DRIFT', col: '#7fd8ff', get name() { return L('이동', 'Drift'); }, get tip() { return L('턴마다 화살표 쪽으로 한 칸 이동', 'Slides one cell the way its arrow points, every turn'); } },
+  nest: { tag: 'NEST', col: '#ffc46b', get name() { return L('둥지', 'Nest'); }, get tip() { return L(`턴마다 주변 빈칸에 작은 벽돌을 ${BAL.bossNest}개씩 낳음`, `Lays ${BAL.bossNest} small bricks round it every turn`); } },
+  steel: { tag: 'STEEL', col: '#cfd8e8', get name() { return L('강철', 'Steel'); }, get tip() { return L(`체력 ${fmtMul(bossSkillHpAt('steel', STG.s || 0))}배 · 쓰러뜨리면 골드 ${BAL.bossSteelGold}배`, `${fmtMul(bossSkillHpAt('steel', STG.s || 0))}x HP · ${BAL.bossSteelGold}x gold when it goes down`); } },
+  bomb: { tag: 'BLAST', col: '#ff8a3d', get name() { return L('폭발', 'Blast'); }, get tip() { return L('쓰러질 때 크게 터져 주변 벽돌에 큰 피해', 'Blows up when it goes down, hitting the bricks round it'); } },
+};
+const skillNames = sk => sk.map(k => BOSS_SKILLS[k].name).join(' + ');
 // One entry per stage of the campaign: its name and theme(s). Stage s uses landscape s (24-landscapes.js).
 const STAGE_PLAN = [
   { t: ['plain'], ko: '첫걸음', en: 'First steps' },
@@ -2486,12 +2547,12 @@ const STAGE_PLAN = [
   { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
   { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
   { t: ['laser'], ko: '노을 위 레이저', en: 'Lasers over the sunset' },
-  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2 },
+  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2, boss: ['bomb', 'armor'] },
   { t: ['phase'], ko: '오로라 유령', en: 'Aurora ghosts' },
   { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
   { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
   { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
-  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true, boss: ['slime', 'regen', 'drift'] },
   { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
   { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
   { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
@@ -2501,7 +2562,7 @@ const STAGE_PLAN = [
   { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
   { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
   { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
-  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true, boss: ['slime', 'drift', 'nest'] },
   { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
   { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
   { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
@@ -2511,7 +2572,7 @@ const STAGE_PLAN = [
   { t: ['chest'], ko: '보물창고', en: 'The treasury' },
   { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
   { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
-  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true, boss: ['armor', 'steel', 'regen'] },
 ];
 // Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
 const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
@@ -2590,9 +2651,30 @@ function levelInfo(g) {
   const M = themeMix(keys, s, all ? P.t : null);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
-    bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
-    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
+    bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'], bossSkills: bossSkillsOf(s, l, last, trick, all),
+    hpMul: BAL.levelHp(g) * BAL.classicHard(g) * BAL.lateHp(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
     themes: keys, all, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
+}
+// The skills of each boss a level sends (in bossList order; see THEME_BOSS). BAL.bossSkill overrides them (benches).
+function bossSkillsOf(s, l, last, trick, all) {
+  const n = trick ? 1 : last ? 3 : 2, none = () => Array.from({ length: n }, () => []);
+  if (trick || BAL.bossSkill === 'off') return none();
+  if (BAL.bossSkill) return Array.from({ length: n }, () => BAL.bossSkill.split('+'));
+  const P = stagePlan(s), own = (all ? P.t : stageThemes(s)).map(k => THEME_BOSS[k]).filter(Boolean), m = own.length;
+  if (!m) return none();
+  return Array.from({ length: n }, (_, i) => last && i === n - 1 ? (P.boss || own) : [own[(l + i) % m]]);
+}
+// A boss skill's HP factor at stage s (as themeHpAt), and what a ball hitting boss br on a face deals (1 top, 2 below,
+// 0 a side; an armoured boss is plated below and on the sides).
+function bossSkillHpAt(k, s) {
+  const v = BAL.bossSkillHp[k] || 1;
+  if (typeof v === 'number') return v;
+  return v[0] * Math.pow(v[1] / v[0], clamp((s - 6) / 24, 0, 1));
+}
+const hasSk = (br, k) => !!br.sk && br.sk.includes(k);
+function bossFace(br, f) {
+  const A = hasSk(br, 'armor');
+  return f === 1 ? BAL.bossTop : f === 2 ? (A ? BAL.armorBelow : BAL.bossBelow) : (A ? BAL.armorSide : BAL.bossSide);
 }
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
@@ -2640,7 +2722,8 @@ function bossAt(t) {
   if (S.nextBossTurn === null || t < S.nextBossTurn) return null;
   const rank = nextBossRank();
   if (!rank || S.bricks.some(b => b.type === 'boss' && !b.dead)) return null;
-  return { rank, span: STG.faces ? BAL.bossSpans[rank] : BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() };
+  const sk = STG.bossSkills ? STG.bossSkills[S.bossIdx] || [] : [];
+  return { rank, sk, span: STG.faces ? BAL.bossSpans[rank] : BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() * sk.reduce((m, k) => m * bossSkillHpAt(k, STG.s), 1) };
 }
 const isBigBoss = br => br.rank === 'main' || br.rank === 'stage';
 
@@ -2686,7 +2769,7 @@ const isItem = br => ITEMS[br.type] === 1;
 // Damage multiplier a run starts with: workshop 기본 화력 and 증폭기, the 220-star reward and the specialisation.
 // Permanent damage (workshop, stars); endless scales its bricks by this, so the ranking
 // stays about play, while the specialisation trade-off still counts there.
-const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * metaV('amp');
 const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
@@ -2699,7 +2782,7 @@ function newRun() {
     bricks: [], movers: [], toFire: 0, twinLeft: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
     blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
-    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
+    xpBase: 1 + metaV('xp') + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, rushes: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, bannerNext: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
@@ -2781,10 +2864,11 @@ function spawnRow(t, slide = true) {
   const boss = bossAt(t);
   if (boss) {
     const c = Math.floor(rnd() * (COLS - boss.span + 1));
-    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)) }, slide);
+    const bo = addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)), sk: boss.sk.length ? boss.sk : null, born: t }, slide);
+    if (hasSk(bo, 'drift')) bo.dir = rnd() < 0.5 ? 1 : 3; // v3.30 boss skills (bossTurn in 70-flow.js)
     for (let k = 0; k < boss.span; k++) used[c + k] = true;
     S.bossIdx++; S.lastBossTurn = t; S.nextBossTurn = null; // the next one is timed when this one dies
-    bossEntrance(boss.rank);
+    bossEntrance(boss.rank, bo.sk);
   }
   let placed = 0;
   // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
@@ -2853,19 +2937,25 @@ function burst(x, y, col, n, spd = 220) {
 }
 function shake(a) { S.shake = Math.min(14, S.shake + a * (RM ? 0.25 : 1)); }
 function showBanner(title, sub, col) { S.banner = { title, sub, col, life: 2, max: 2 }; }
-// Boss arrival. The main boss gets a longer banner, a red flash and a camera punch.
-function bossEntrance(rank) {
+// Boss arrival. The main boss gets a longer banner, a red flash and a camera punch. v3.30: the banner names its skills (sk),
+// and a skill met for one of the first two times explains itself in a banner after it.
+function bossEntrance(rank, sk) {
   // the level-up cards come first; the entrance plays when they are done (see choose)
-  if (S.pendingLevels > 0) { S.pendingEntrance = rank; return; }
+  if (S.pendingLevels > 0) { S.pendingEntrance = { rank, sk }; return; }
   sfx.boss();
-  if (rank === 'boss') {
-    showBanner('BOSS', STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming'), TH.css.hot);
-    return;
+  const with_ = sk ? ' · ' + skillNames(sk) : '';
+  if (rank === 'boss') showBanner('BOSS', (STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming')) + with_, TH.css.hot);
+  else {
+    showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', (rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming')) + with_, TH.css.hot);
+    S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
+    S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
+    setTimeout(() => sfx.boss(), 260);
   }
-  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming'), TH.css.hot);
-  S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
-  S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
-  setTimeout(() => sfx.boss(), 260);
+  const k = sk && sk.find(k => (SAVE.tips['b_' + k] || 0) < 2);
+  if (k) {
+    SAVE.tips['b_' + k] = (SAVE.tips['b_' + k] || 0) + 1;
+    S.bannerNext = { title: 'BOSS SKILL · ' + BOSS_SKILLS[k].tag, sub: BOSS_SKILLS[k].tip, col: BOSS_SKILLS[k].col, life: 3.2, max: 3.2 };
+  }
 }
 
 // ---- 50-combat.js ----
@@ -2902,13 +2992,13 @@ const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : 
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br) || br.type === 'wall' || br.vault || br.faded) return; // trick-level walls take nothing; the vault core counts balls (vaultHit); a faded phantom brick (v3.28) neither
   if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
-  if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
+  if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + metaV('bossDmg');  // 보스 저격
   br.col = brickColor(br); br.hitTurn = S.turn; // colour while still alive, for shards; hitTurn: a regrowing brick skips its heal
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
   br.hp -= d; br.flash = 1; S.hitT = S.turnTime; // (the fall speed-up waits for a quiet spell)
   br.kx = (br.kx || 0) + (br.kdx || 0) * 2.5; br.ky = (br.ky || 0) + (br.kdy || 0) * 2.5;
   if (crit) texts.push(mkText(br.X + br.Wd / 2, br.Y, 'CRIT ' + fmtDmg(Math.round(d * 10) / 10), TH.css.gold, 0.7, 9));
-  if (br.hp <= 1e-6) { if (br.type === 'slime' && !br.shrunk) shrinkSlime(br); else kill(br); }
+  if (br.hp <= 1e-6) { if ((br.type === 'slime' || hasSk(br, 'slime')) && !br.shrunk) shrinkSlime(br); else kill(br); }
 }
 
 // ---------- break feel ----------
@@ -3078,7 +3168,8 @@ function kill(br) {
     if (!S.cleared) S.nextBossTurn = Math.max(S.bossTurns ? S.bossTurns[S.bossIdx] : S.lastBossTurn + randIn(BAL.endlessGap), S.turn + BAL.bossRest);
     if (!S.cleared) gainXp(BAL.xpBoss); // no level-up popping over the clear
     S.flash = 0.6; S.flashCol = '255,255,255';
-    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
+    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (hasSk(br, 'steel') ? BAL.bossSteelGold : 1) * (1 + metaV('bossGold')), cx, cy);
+    if (hasSk(br, 'bomb')) bossBlast(br, cx, cy); // v3.30
     if (big) mainBossDown(br);
     if (S.cleared && STG.trick) vaultBreak();
     if (S.cleared) showBanner('LEVEL CLEAR', L(`레벨 ${STG.id} 돌파!`, `Level ${STG.id} cleared!`), TH.css.gold);
@@ -3098,14 +3189,29 @@ function kill(br) {
   if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * fireRad(S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
+// v3.30: a bomb boss going down blows up: a wide blast (BAL.bossBomb) on the bricks round it, a ring of fire and a word.
+function bossBlast(br, cx, cy) {
+  const B = BAL.bossBomb;
+  S.blasts.push({ x: cx, y: cy, rad: CW * B.rad, dmg: brickHp(S.turn) * B.hp + S.dmg * B.dmg, kind: 'bomb', t: 0.12 });
+  rings.push({ x: cx, y: cy, r: CW * B.rad, life: 0.5, max: 0.5, col: BOSS_SKILLS.bomb.col });
+  for (let i = 0; i < 3; i++) burst(br.X + br.Wd * (i + 0.5) / 3, cy, BOSS_SKILLS.bomb.col, 24, 420);
+  pushWord({ s: 'KABOOM', life: 1.1, max: 1.1, y: H * 0.5, size: 22, col: BOSS_SKILLS.bomb.col });
+  sfx.boom(); shake(10);
+}
 // A slime splits into up to two small bricks in free neighbouring cells.
 // A slime's first break doesn't kill it: it shrinks in place with 40% of its HP and holds on.
 // (It used to split into new bricks next to it, which looked like bricks popping up mid-turn.)
+// v3.30: a boss with the slime skill does the same once, getting back up with BAL.bossSlime of its HP.
 function shrinkSlime(br) {
-  br.shrunk = true; br.maxHp = br.hp = Math.max(1, Math.ceil(br.maxHp * 0.4)); br.pop = 1; br.flash = 1; br.cracks = null;
+  const boss = br.type === 'boss';
+  br.shrunk = true; br.maxHp = br.hp = Math.max(1, Math.ceil(br.maxHp * (boss ? BAL.bossSlime : 0.4))); br.pop = 1; br.flash = 1; br.cracks = null;
   const cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
-  burst(cx, cy, TH.special.slime, 12, 200);
-  rings.push({ x: cx, y: cy, r: 40, life: 0.3, max: 0.3, col: TH.special.slime });
+  burst(cx, cy, TH.special.slime, boss ? 40 : 12, boss ? 340 : 200);
+  rings.push({ x: cx, y: cy, r: boss ? 120 : 40, life: boss ? 0.45 : 0.3, max: boss ? 0.45 : 0.3, col: TH.special.slime });
+  if (boss) {
+    pushWord({ s: 'SPLAT!', sub: L(`다시 일어남 · 체력 ${pct(BAL.bossSlime)}%`, `BACK UP · ${pct(BAL.bossSlime)}% HP`), life: 1.3, max: 1.3, y: H * 0.42, size: 22, col: TH.special.slime });
+    sfx.slime(); shake(8); buzz(60); return;
+  }
   texts.push(mkText(cx, br.Y, 'SPLAT', TH.special.slime, 0.7, 9));
   sfx.slime(); shake(1.5);
 }
@@ -3280,16 +3386,18 @@ function vaultBreak() {
 }
 // A ball off a steel plate (a shield brick or a boss, from below): the plate flashes and throws cold
 // sparks. The first few runs that meet one explain it once per run, at the spot (SAVE.tips counts).
+// v3.30: an armoured boss's side plates do the same on a side hit (sparks thrown sideways, br.plateSide lights them).
 function plateFx(br, b) {
-  br.plate = 1;
+  const side = b.face !== 2, sx = b.x < br.X + br.Wd / 2 ? -1 : 1;
+  if (side) br.plateSide = 1; else br.plate = 1;
   if (parts.length < partCap() - 100) for (let i = 0; i < 3; i++) {
-    const a = Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
-    parts.push(mkPart({ x: b.x, y: br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
+    const a = side ? (sx < 0 ? Math.PI : 0) + (rnd() - 0.5) * 1.6 : Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
+    parts.push(mkPart({ x: side ? (sx < 0 ? br.X : br.X + br.Wd) : b.x, y: side ? b.y : br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
-  const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
+  const boss = br.type === 'boss', armor = boss && hasSk(br, 'armor'), k = armor ? 'bossArmor' : boss ? 'bossLow' : 'plate';
   if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
     S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
-    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, armor ? L('철갑 보스 · 아래와 옆이 철판 · 위를 노려요', 'Armoured boss · plated below and on the sides · hit the top') : boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
   }
 }
 // 헤드샷 (v3.25): a ball striking down with the card: sparks thrown up in the card's colour, the multiplier
@@ -3345,10 +3453,9 @@ function hitBrick(br, b) {
   // its top takes x1 too, no longer x3; b.face from collide; skills, lasers and blasts land in full)
   let plated = false;
   if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
-  else if (br.type === 'boss' && STG.faces) {
-    if (b.face === 1) d *= BAL.bossTop;
-    else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
-    else d *= BAL.bossSide;
+  else if (br.type === 'boss' && STG.faces) { // (v3.30: an armoured boss is plated on its sides too, bossFace)
+    d *= bossFace(br, b.face);
+    if (b.face === 2 || (b.face !== 1 && hasSk(br, 'armor'))) { plated = true; plateFx(br, b); }
   }
   // 헤드샷 (v3.25): a ball coming down onto the brick, on its top or a side on the way down (collide only
   // turns vx round on a side hit, so vy still says which way the ball was going)
@@ -3767,6 +3874,12 @@ function endTurn() {
       for (let i = 0; i < S.bricks.length; i++) { const o = S.bricks[i]; if (!o.dead && !isItem(o) && o.r >= ROWS - 2 && Math.abs(o.X + o.Wd / 2 - cx) < CW * 1.6) dealDamage(o, S.dmg * 3, false); }
       texts.push(mkText(cx, FB - 40, 'BLOCK', SHIELD_COL, 1, 12));
       shake(6); sfx.boom();
+      // v3.30: a boss the shield stops is pushed back, not beaten, and comes again after the usual rest. It used to vanish
+      // uncounted with no next boss timed, so the level could never be cleared.
+      if (br.type === 'boss') {
+        S.bossIdx--; S.nextBossTurn = S.turn + BAL.bossRest;
+        showBanner('BOSS BLOCKED', L(`보스를 밀어냈다 · ${BAL.bossRest}턴 뒤 다시 온다`, `Boss pushed back · back in ${BAL.bossRest} turns`), SHIELD_COL);
+      }
       continue;
     }
     hurt += br.type === 'boss' ? 2 : 1;
@@ -3791,7 +3904,10 @@ function endTurn() {
     rebuildGrid(); S.rushSpawn = rush; spawnRow(S.turn, true); S.rushSpawn = false;
     if (rush) for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; } }
   };
-  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
+  // v3.30: once the final boss is out (the main boss, or a 5th level's stage boss) a classic level gets one row a turn: no
+  // BRICK RUSH or DOUBLE ROW for clearing the rest, which no longer gets you anywhere
+  const calm = BAL.finalCalm && !STG.endless && S.bricks.some(b => !b.dead && b.type === 'boss' && isBigBoss(b));
+  if (S.hp > 0 && !calm && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
     // BRICK RUSH: the field is nearly empty, so 4-5 rows drop at once (never pushing the lowest brick
     // within rushSafe rows of the red line)
     const want = BAL.rushRows[Math.floor(rnd() * BAL.rushRows.length)];
@@ -3803,12 +3919,12 @@ function endTurn() {
     // the field is being kept clear: a second row drops in at once, so there is always more to break
     let top = 0;
     for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) top = Math.max(top, br.r); }
-    if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+    if (S.hp > 0 && !calm && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
       extraRow(false); S.doubles++; S.lastDouble = S.turn;
       pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
     }
   }
-  if (S.hp > 0) themeTurn();
+  if (S.hp > 0) { themeTurn(); bossTurn(); }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) low = Math.max(low, br.r); }
@@ -3852,6 +3968,45 @@ function themeTurn() {
     const w = ways(); br.dir = can(d) || !w.length ? d : w[Math.floor(rnd() * w.length)]; // the arrow shows the next move
   }
   for (const br of live) if (br.phase) { br.faded = !br.faded; br.fadeT = 1; }
+  rebuildGrid();
+}
+
+// v3.30 boss skills at the end of a turn, after the theme bricks (from the turn after the boss came): a regrowing boss heals
+// (BAL.bossRegen: more when nothing hit it), a drifting one slides a cell sideways (turning back at a wall or a brick), a
+// nesting one lays BAL.bossNest small bricks in free cells round it (none in the lowest rows, as nests), a phantom one fades
+// in or out. Only one boss is ever on the field.
+function bossTurn() {
+  const bo = S.bricks.find(b => !b.dead && b.type === 'boss' && b.sk);
+  if (!bo || bo.born >= S.turn) return;
+  if (hasSk(bo, 'regen') && bo.hp < bo.maxHp) {
+    const h = Math.min(bo.maxHp - bo.hp, bo.maxHp * BAL.bossRegen[bo.hitTurn === S.turn - 1 ? 0 : 1]);
+    bo.hp += h; bo.heal = 1;
+    texts.push(mkText(bo.X + bo.Wd / 2, bo.Y + 2, '+' + fmt(h), BOSS_SKILLS.regen.col, 1, 13));
+  }
+  if (hasSk(bo, 'drift')) { // (an item in the way slips round to the cell the boss leaves)
+    const cell = d => d === 1 ? bo.c + bo.span : bo.c - 1;
+    const open = d => { const c = cell(d), o = c >= 0 && c < COLS ? grid[bo.r * COLS + c] : bo; return !o || isItem(o); };
+    const d = open(bo.dir) ? bo.dir : 4 - bo.dir; // 1 right, 3 left
+    if (open(d)) {
+      const it = grid[bo.r * COLS + cell(d)], left = d === 1 ? bo.c : bo.c + bo.span - 1, x0 = bo.X + (bo.ox || 0);
+      bo.c += d === 1 ? 1 : -1; setRect(bo); bo.ox = x0 - bo.X; // glides from where it was drawn
+      if (it) { const ix = it.X + (it.ox || 0); it.c = left; setRect(it); it.ox = ix - it.X; }
+      rebuildGrid();
+    }
+    bo.dir = open(d) ? d : 4 - d; // the arrow shows the next move
+  }
+  if (hasSk(bo, 'nest')) {
+    const cells = [[bo.r, bo.c - 1], [bo.r, bo.c + bo.span]];
+    for (let k = 0; k < bo.span; k++) cells.push([bo.r - 1, bo.c + k], [bo.r + 1, bo.c + k]);
+    const opts = cells.filter(([r, c]) => r >= 0 && r < ROWS - 3 && c >= 0 && c < COLS && !grid[r * COLS + c]);
+    const hp = Math.max(1, Math.round(brickHp(S.turn) * BAL.nestHp));
+    for (let i = 0; i < BAL.bossNest && opts.length; i++) {
+      const [r, c] = opts.splice(Math.floor(rnd() * opts.length), 1)[0];
+      const ch = addBrick({ c, r, span: 1, type: 'n', hp, chick: true }, false);
+      ch.ox = bo.X + bo.Wd / 2 - CW / 2 - ch.X; ch.oy = bo.Y + bo.oy - ch.Y; ch.pop = 1; // it hops out of the boss
+    }
+  }
+  if (hasSk(bo, 'phase')) { bo.faded = !bo.faded; bo.fadeT = 1; }
   rebuildGrid();
 }
 
@@ -4008,7 +4163,7 @@ function choose(k, win) {
   else {
     lvlEl.hidden = true; S.phase = 'aim';
     // a boss that arrived while cards were waiting makes its entrance now
-    if (S.pendingEntrance) { const r = S.pendingEntrance; S.pendingEntrance = null; bossEntrance(r); }
+    if (S.pendingEntrance) { const e = S.pendingEntrance; S.pendingEntrance = null; bossEntrance(e.rank, e.sk); }
   }
 }
 
@@ -4079,7 +4234,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
+  runGold = Math.floor((S.gold * (1 + metaV('gold') + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + metaV('goldAmp')));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -4179,14 +4334,14 @@ function renderMetaTab(list) {
     const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
     if (!metaOpen(k)) { soon.push(k); continue; } // milestone line not open yet: listed at the bottom
     const row = document.createElement('div'); row.className = 'meta' + (shopJust === k ? ' just' : '');
-    // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
-    const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
+    // capped upgrades show pips (v3.30: the levels past the old top are round, after a gap); 기본 화력 has no cap and shows its level
+    const pips = m.max <= 15 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}${m.omax !== undefined && i >= m.omax ? ' x' + (i === m.omax ? ' x0' : '') : ''}"></i>`).join('') : '';
     // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
     // at the ceiling: when it rises; a save from before v3.24 can sit above it, then: when it can buy again
     const capNote = k === 'power' && maxed ? (n => `<div class="md capnote">${l > cap
       ? (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 후 다시 구매`, `Max Lv ${cap} · buy again after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))
       : (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 시 +1`, `Max Lv ${cap} · +1 after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))}</div>`)(powerCapNext(l + 1)) : '';
-    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
+    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 15 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'buy';
     btn.textContent = maxed ? 'MAX' : fmtGold(cost);
@@ -4222,9 +4377,9 @@ function renderShopExtras(list) {
   const how = document.createElement('details'); how.className = 'mhow';
   how.innerHTML = `<summary>${L('숙련도와 카드 강화란?', 'What are mastery and boosts?')}</summary><p>${L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
     'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.')}</p>`
-    + `<p>${L('카드 강화: 골드로 카드마다 효과 +10%씩, 5단계까지. 숙련도 보너스에 더해져요.', 'Boosts: +10% card effect per level with gold, up to 5 levels, on top of mastery.')}</p>`;
+    + `<p>${L(`카드 강화: 골드로 카드마다 효과 +${pct(ENH_STEP)}%씩 ${ENH_OLD}단계, 그다음 +${pct(ENH_STEP2)}%씩 ${ENH_MAX - ENH_OLD}단계 더(최대 +${pct(enhBonus(ENH_MAX))}%). 숙련도 보너스에 더해져요.`, `Boosts: +${pct(ENH_STEP)}% card effect per level with gold for ${ENH_OLD} levels, then +${pct(ENH_STEP2)}% for ${ENH_MAX - ENH_OLD} more (up to +${pct(enhBonus(ENH_MAX))}%), on top of mastery.`)}</p>`;
   list.appendChild(how);
-  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold'), ENH_NEED));
+  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L(`카드마다 골드로 강화, 효과 최대 +${pct(enhBonus(ENH_MAX))}%`, `Boost each card with gold, up to +${pct(enhBonus(ENH_MAX))}% effect`), ENH_NEED));
   const ms = document.createElement('div'); ms.className = 'mastery';
   const ks = Object.keys(UPG).filter(cardOpen).sort((a, b) => (SAVE.mastery[b] || 0) - (SAVE.mastery[a] || 0));
   for (const k of ks) {
@@ -4234,7 +4389,7 @@ function renderShopExtras(list) {
     el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${UPG[k].name}</b><em>+${eff}%</em>`
       + `<span class="mbar"><u style="width:${(frac * 100).toFixed(1)}%"></u></span>`
       + `<small>${L('숙련', 'Mastery')} Lv${ml}${next ? ` · ${Math.floor(p)}/${next}` : ' · MAX'}</small>`
-      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`;
+      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}${i >= ENH_OLD ? ' x' : ''}"></u>`).join('')}</span>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy ghost';
       btn.textContent = l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`; btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
@@ -4648,6 +4803,7 @@ function updateFx(dt) {
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.flash > 0) br.flash = Math.max(0, br.flash - dt * 9);
     if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
+    if (br.plateSide > 0) br.plateSide = Math.max(0, br.plateSide - dt * 5); // v3.30: an armoured boss's side plates
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
     if (br.ox) { br.ox += (0 - br.ox) * Math.min(1, dt * 9); if (Math.abs(br.ox) < 0.3) br.ox = 0; } // v3.28: a drifting brick or a chick gliding in
@@ -4886,7 +5042,8 @@ function renderMap(smooth) {
   const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
   applyTheme(lv.land);
   const turns = lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns;
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.trick ? L(`트릭샷 · 금고 속 보스를 샷 ${TRICK_SHOTS}번 안에`, `Trick shot · crack the vault in ${TRICK_SHOTS} shots`) : lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
+  const skTxt = sk => sk.length ? ' ' + sk.map(k => `<span style="color:${BOSS_SKILLS[k].col}">${BOSS_SKILLS[k].name}</span>`).join('+') : ''; // v3.30 boss skills
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.trick ? L(`트릭샷 · 금고 속 보스를 샷 ${TRICK_SHOTS}번 안에`, `Trick shot · crack the vault in ${TRICK_SHOTS} shots`) : lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${skTxt(lv.bossSkills[i])}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
     + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;
@@ -5256,10 +5413,10 @@ function bossSheen(br, w, h, now) {
   ctx.restore();
 }
 // The big crown that sits on the main boss's top edge.
-function bigCrown(cx, by, stage) {
+function bigCrown(cx, by, stage, a = 1) { // a: 0.35 on a faded phantom boss (v3.30)
   ctx.save(); ctx.translate(cx, by); if (stage) ctx.scale(1.18, 1.18);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(glow(TH.css.gold), -30, -34, 60, 52);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8 * a; ctx.drawImage(glow(TH.css.gold), -30, -34, 60, 52);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
   const g = ctx.createLinearGradient(0, -17, 0, 3); g.addColorStop(0, '#fff6c2'); g.addColorStop(1, '#ffae00');
   ctx.fillStyle = g; ctx.strokeStyle = 'rgba(90,45,0,.55)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(-15, 3); ctx.lineTo(-16, -10); ctx.lineTo(-8, -3); ctx.lineTo(0, -15); ctx.lineTo(8, -3); ctx.lineTo(16, -10); ctx.lineTo(15, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -5272,7 +5429,8 @@ function bigCrown(cx, by, stage) {
 // On top of the other bricks: a double gold frame with corner ornaments and sparks running around
 // it. Drawn after all bricks so neighbours never cover it.
 function drawBossDecor(br, now) {
-  const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, gold = TH.css.gold;
+  if (br.faded) return; // (v3.30: a phantom boss's frame fades with it)
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, gold = TH.css.gold;
   ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = gold;
   ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 180); ctx.lineWidth = 1.6; brickPath(-3.5, -3.5, w + 7, h + 7); ctx.stroke();
   ctx.globalAlpha = 0.4; ctx.lineWidth = 1; brickPath(-7, -7, w + 14, h + 14); ctx.stroke();
@@ -5307,14 +5465,85 @@ function brickDone() {
   ctx.lineJoin = bJoin; ctx.textAlign = bAlign; ctx.textBaseline = bBase;
 }
 // v3.28 theme bricks. A faded phantom brick: a dashed outline and a dim number, nothing to hit.
-function drawFaded(br) {
-  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0;
+// (v3.30: a faded phantom boss too, with its name and skill badges)
+function drawFaded(br, now) {
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0, boss = br.type === 'boss';
   ctx.setTransform(bA, bB, bC, bD, bA * x + bC * y + bE, bB * x + bD * y + bF);
   ctx.globalAlpha = 0.14 + 0.5 * t; ctx.fillStyle = THEME_COL.phase; brickPath(0, 0, w, h); ctx.fill();
-  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
-  ctx.fillStyle = THEME_COL.phase; ctx.fillText(fmt(br.hp), w / 2, h / 2 + 1);
+  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = boss ? 2 : 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = boss ? br._font || `${TH.numWeight || ''} ${TH.numSize}px ${TH.num}` : `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
+  ctx.fillStyle = THEME_COL.phase; ctx.fillText(boss ? BOSS_LABEL[br.rank || 'boss'] + ' ' + fmt(br.hp) : fmt(br.hp), w / 2, h / 2 + 1);
   brickDone();
+}
+// v3.30 boss skills, drawn on the boss: armour plates down its sides (lit when a ball glances off), a heal glow and a green rim
+// (regen), slime drips, a dashed rim on a solid phantom (it fades next turn), steel rivets (the rest: bossOverlay).
+function bossMarks(br, w, h, now) {
+  const sk = br.sk;
+  if (sk.includes('armor')) {
+    ctx.save(); brickPath(0, 0, w, h); ctx.clip();
+    for (const x0 of [0, w - 7]) {
+      const gr = ctx.createLinearGradient(x0, 0, x0 + 7, 0);
+      gr.addColorStop(0, x0 ? '#3b4458' : '#e4ebf7'); gr.addColorStop(0.5, '#97a3bb'); gr.addColorStop(1, x0 ? '#e4ebf7' : '#3b4458');
+      ctx.fillStyle = gr; ctx.fillRect(x0, -1, 7, h + 2);
+      ctx.fillStyle = '#eef3ff'; for (const yy of [6, h - 11]) { ctx.beginPath(); ctx.arc(x0 + 3.5, yy, 1.2, 0, 6.283); ctx.fill(); }
+    }
+    if (br.plateSide > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plateSide * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(0, 0, 7, h); ctx.fillRect(w - 7, 0, 7, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    ctx.restore();
+  }
+  if (sk.includes('regen')) {
+    if (br.heal > 0) { ctx.globalAlpha = br.heal * 0.5; ctx.fillStyle = BOSS_SKILLS.regen.col; brickPath(0, 0, w, h); ctx.fill(); }
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(now / 300); ctx.strokeStyle = BOSS_SKILLS.regen.col; ctx.lineWidth = 2.4; brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (sk.includes('slime')) {
+    const wob = Math.sin(now / 220) * 2; ctx.fillStyle = BOSS_SKILLS.slime.col; ctx.globalAlpha = 0.85;
+    for (const [fx, len] of [[0.22, 5 + wob], [0.5, 7 - wob], [0.78, 4 + wob]]) { rr(w * fx - 3, h - 2, 6, len, 3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  if (sk.includes('phase')) {
+    ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 260); ctx.strokeStyle = BOSS_SKILLS.phase.col; ctx.lineWidth = 2.4; ctx.setLineDash([6, 4]);
+    brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (sk.includes('steel')) {
+    ctx.fillStyle = 'rgba(30,34,48,.8)'; const i = sk.includes('armor') ? 9 : 4;
+    for (const [rx, ry] of [[i, 5], [w - i - 3, 5], [i, h - 11], [w - i - 3, h - 11]]) ctx.fillRect(rx, ry, 3, 3);
+  }
+}
+// Drawn after all the bricks, so nothing covers them: the drift arrow just outside the side the boss moves to next, a bomb
+// boss's lit fuse and the skill badges.
+function bossOverlay(br, now) {
+  const sk = br.sk, w = br.Wd, h = br.Ht;
+  ctx.save(); ctx.translate(br.X + (br.kx || 0) + (br.ox || 0), br.Y + br.oy + (br.ky || 0));
+  if (br.faded) ctx.globalAlpha = 0.6;
+  if (sk.includes('drift')) {
+    const r = br.dir === 1, bob = Math.sin(now / 200) * 2, cx = r ? w + 9 + bob : -9 - bob, cy = h / 2, ux = r ? 1 : -1;
+    ctx.fillStyle = BOSS_SKILLS.drift.col; ctx.beginPath(); ctx.moveTo(cx + ux * 6, cy); ctx.lineTo(cx - ux * 4, cy - 7); ctx.lineTo(cx - ux * 4, cy + 7); ctx.closePath(); ctx.fill();
+  }
+  if (sk.includes('bomb') && !br.faded) { // a fuse out of the top right corner, burning
+    ctx.strokeStyle = '#e8c79a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(w - 12, 2); ctx.quadraticCurveTo(w - 5, -9, w + 3, -8); ctx.stroke(); ctx.lineCap = 'butt';
+    const fl = 0.7 + 0.3 * Math.sin(now / 45) * Math.sin(now / 71);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl; ctx.drawImage(glow(BOSS_SKILLS.bomb.col), w + 3 - 11, -8 - 11, 22, 22);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(w + 3, -8, 1.8 + fl, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  }
+  skillBadges(br, w, now);
+  ctx.restore();
+}
+// A round badge per skill on the boss's top edge, from the left: the skill's colour and a small sign.
+function skillBadges(br, w, now) {
+  const sk = br.sk, R = 7.5, a0 = ctx.globalAlpha;
+  for (let i = 0; i < sk.length; i++) {
+    const k = sk[i], col = BOSS_SKILLS[k].col, x = 11 + i * 18, y = -1;
+    ctx.fillStyle = 'rgba(10,12,24,.92)'; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath();
+    if (k === 'armor') { ctx.moveTo(x - 3.6, y - 3.6); ctx.lineTo(x + 3.6, y - 3.6); ctx.lineTo(x + 3.6, y); ctx.quadraticCurveTo(x + 3.4, y + 3.4, x, y + 4.4); ctx.quadraticCurveTo(x - 3.4, y + 3.4, x - 3.6, y); ctx.closePath(); ctx.fill(); }
+    else if (k === 'regen') { ctx.fillRect(x - 4, y - 1.2, 8, 2.4); ctx.fillRect(x - 1.2, y - 4, 2.4, 8); }
+    else if (k === 'slime') { ctx.moveTo(x, y - 4.5); ctx.quadraticCurveTo(x + 4.2, y + 0.5, x, y + 4); ctx.quadraticCurveTo(x - 4.2, y + 0.5, x, y - 4.5); ctx.fill(); }
+    else if (k === 'phase') { ctx.arc(x, y - 0.5, 3.4, Math.PI, 0); ctx.lineTo(x + 3.4, y + 4); ctx.lineTo(x + 1.7, y + 2.8); ctx.lineTo(x, y + 4); ctx.lineTo(x - 1.7, y + 2.8); ctx.lineTo(x - 3.4, y + 4); ctx.closePath(); ctx.globalAlpha = a0 * (0.6 + 0.4 * Math.sin(now / 260)); ctx.fill(); ctx.globalAlpha = a0; }
+    else if (k === 'drift') { ctx.moveTo(x - 4.5, y); ctx.lineTo(x - 1.5, y - 3); ctx.lineTo(x - 1.5, y + 3); ctx.closePath(); ctx.moveTo(x + 4.5, y); ctx.lineTo(x + 1.5, y - 3); ctx.lineTo(x + 1.5, y + 3); ctx.closePath(); ctx.fill(); }
+    else if (k === 'nest') { ctx.ellipse(x, y + 0.4, 2.9, 3.8, 0, 0, 6.283); ctx.fill(); }
+    else if (k === 'steel') { for (let a = 0; a < 6; a++) { const an = a * Math.PI / 3 + Math.PI / 6; ctx.lineTo(x + Math.cos(an) * 4, y + Math.sin(an) * 4); } ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(10,12,24,.92)'; ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 6.283); ctx.fill(); }
+    else if (k === 'bomb') { ctx.arc(x - 0.6, y + 0.8, 3.2, 0, 6.283); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 1.6, y - 1.6); ctx.lineTo(x + 3.6, y - 3.8); ctx.stroke(); }
+  }
 }
 // The marks on the other theme bricks: an arrow for the next move (drift), a plus that glows when it heals
 // (regen), a dashed rim on a solid phantom brick (it fades next turn), an egg (nest), a ring round a chick.
@@ -5353,7 +5582,7 @@ function drawBrick(br, now) {
     if (br.flash > 0) { ctx.globalAlpha = br.flash * 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, br.Wd, br.Ht); ctx.globalAlpha = 1; }
     ctx.setTransform(bA, bB, bC, bD, bE, bF); return;
   }
-  if (br.faded) { drawFaded(br); return; }
+  if (br.faded) { drawFaded(br, now); return; }
   const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
   // a shrunk slime is drawn smaller (squashing down when it shrinks); a nest's chick (v3.28) smaller still, growing as it hatches
   const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : br.chick ? 0.74 * (1 - 0.45 * (br.pop || 0)) : 1;
@@ -5384,6 +5613,7 @@ function drawBrick(br, now) {
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (br.type === 'boss' && S.lv.headshot) weakTop(w, now);
   }
+  if (br.sk) bossMarks(br, w, h, now);
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too
   if (spr && f > 0.25) { // hit: the edge splits into red/cyan for a moment
@@ -6431,7 +6661,11 @@ function drawHud(now, ch) {
     const left = S.nextBossTurn === null ? null : S.nextBossTurn - S.turn, nm = next === 'boss' ? 'BOSS' : next === 'main' ? 'MAIN' : 'STAGE';
     const txt = alive ? BOSS_LABEL[alive.rank] : !next || left === null ? '' : `${nm} IN ${Math.max(1, left)}`;
     ctx.textAlign = 'left'; ctx.fillStyle = alive || (next && left !== null && left <= 3) ? hd.accent : hd.dim;
-    ctx.fillText(txt, 46 + (n - 1) * 11 + 10, 72); ctx.textAlign = 'center';
+    ctx.fillText(txt, 46 + (n - 1) * 11 + 10, 72);
+    // v3.30: a dot in each skill's colour for the boss on screen, or the next one
+    const sk = alive ? alive.sk : txt && STG.bossSkills ? STG.bossSkills[S.bossIdx] : null;
+    if (sk && sk.length) { const x0 = 46 + (n - 1) * 11 + 10 + ctx.measureText(txt).width + 7; for (let i = 0; i < sk.length; i++) { ctx.fillStyle = BOSS_SKILLS[sk[i]].col; ctx.beginPath(); ctx.arc(x0 + i * 8, 69, 2.6, 0, 6.283); ctx.fill(); } }
+    ctx.textAlign = 'center';
   }
   ctx.fillStyle = hd.dim; ctx.fillText(`DMG ${fmtDmg(S.dmg)}  BALL ${S.balls}`, W / 2 + 10, 15);
   const gs = 1 + S.goldBump * 0.5;
@@ -6470,9 +6704,10 @@ function draw(now) {
   ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, H - TOP); ctx.clip();
   brickBase(); for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) drawBrick(br, now); }
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) drawBossDecor(br, now); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.sk) bossOverlay(br, now); }
   ctx.restore();
   // the crown sits on the main boss's top edge, even when that pokes above the field
-  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage'); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + (br.ox || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage', br.faded ? 0.35 : 1); }
 
   // laser beams
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
@@ -6670,14 +6905,27 @@ function draw(now) {
       }
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // a long title or line shrinks to fit the screen (v3.30: 'BOSS SKILL · SECOND WIND'); measured once per banner
+    // (wide letter spacing tightens first, down to 2px, then the font shrinks)
+    if (!b._fit) {
+      const LS = 'letterSpacing' in ctx, fit = (txt, font, size, ls = 0) => {
+        if (!LS) ls = 0;
+        ctx.font = font(size); const g = ctx.measureText(txt).width, n = [...txt].length, room = W - 28;
+        if (g + n * ls <= room) return [size, ls];
+        ls = Math.min(ls, Math.max(2, (room - g) / n));
+        return [g + n * ls <= room ? size : Math.max(size * 0.55, size * (room - n * ls) / g), ls];
+      };
+      b._fit = refinedB ? [fit(b.title, DISP, 16, 6), fit(b.sub, KO, 15)] : [fit(b.title, DISP, 18), fit(b.sub, KO, 22)];
+    }
+    const [[tS, tL], [sS]] = b._fit;
     if (refinedB) {
-      ctx.font = DISP(16); if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
-      ctx.shadowColor = b.col; ctx.shadowBlur = 14; ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, W / 2 + 3, cy - 12); ctx.shadowBlur = 0;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-      ctx.font = KO(15); ctx.fillStyle = b.col; ctx.globalAlpha = a * 0.95; ctx.fillText(b.sub, W / 2, cy + 18);
+      ctx.font = DISP(tS); if (tL) ctx.letterSpacing = tL + 'px';
+      ctx.shadowColor = b.col; ctx.shadowBlur = 14; ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, W / 2 + tL / 2, cy - 12); ctx.shadowBlur = 0;
+      if (tL) ctx.letterSpacing = '0px';
+      ctx.font = KO(sS); ctx.fillStyle = b.col; ctx.globalAlpha = a * 0.95; ctx.fillText(b.sub, W / 2, cy + 18);
     } else {
-      outlined(b.title, W / 2, cy - 12, b.col, 18);
-      ctx.font = KO(22); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, cy + 20);
+      outlined(b.title, W / 2, cy - 12, b.col, tS);
+      ctx.font = KO(sS); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, cy + 20);
     }
     ctx.globalAlpha = 1;
   }
@@ -7024,11 +7272,13 @@ window.__bm = {
   topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   aimPath: () => aimPath(), // the aim guide's dots for the current aim (trick-level checks)
   themeTurn: () => themeTurn(), // v3.28 tests: run the end-of-turn theme step
+  bossTurn: () => bossTurn(), bossFace: (br, f) => bossFace(br, f), BOSS_SKILLS, // v3.30 boss skills (tests; the aiming bots weigh a boss's faces)
+  hit: (br, d) => dealDamage(br, d, false), // tests: damage a brick as a skill would
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
-  levelInfo, landOf, LANDS, META, metaCost, metaMax, clearBonus, enhCost, ENH_MAX, ENH_NEED,
+  levelInfo, landOf, LANDS, META, metaCost, metaMax, clearBonus, enhCost, ENH_MAX, ENH_NEED, enhBonus, ENH_OLD, progressDmgMult, // shop checks
   // render landscape s (with its animated parts) to an image, for galleries
   landShot(s, w = 210, now = 4000) {
     const c = document.createElement('canvas'); c.width = w * 2; c.height = Math.round(w * H / W) * 2;
