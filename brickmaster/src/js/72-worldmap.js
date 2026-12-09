@@ -219,7 +219,8 @@ function renderMap(smooth) {
   const lv = levelInfo(mapSel), lock = lv.g > SAVE.unlocked, first = !(SAVE.stars[lv.g] > 0);
   applyTheme(lv.land);
   const turns = lv.stageBoss ? BAL.stageBossTurns : BAL.bossTurns;
-  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.trick ? L(`트릭샷 · 금고 속 보스를 샷 ${TRICK_SHOTS}번 안에`, `Trick shot · crack the vault in ${TRICK_SHOTS} shots`) : lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
+  const skTxt = sk => sk.length ? ' ' + sk.map(k => `<span style="color:${BOSS_SKILLS[k].col}">${BOSS_SKILLS[k].name}</span>`).join('+') : ''; // v3.30 boss skills
+  $('mapSelInfo').innerHTML = `<b>LEVEL ${lv.id}</b> · ${lv.trick ? L(`트릭샷 · 금고 속 보스를 샷 ${TRICK_SHOTS}번 안에`, `Trick shot · crack the vault in ${TRICK_SHOTS} shots`) : lv.bossList.map((r, i) => `${r === 'main' ? L('메인 보스', 'Main boss') : r === 'stage' ? L('스테이지 보스', 'Stage boss') : L('보스', 'Boss')}${skTxt(lv.bossSkills[i])}${L(`(${turns[i]}턴 무렵)`, ` (~turn ${turns[i]})`)}`).join(' → ')}<br>`
     + `${L('벽돌 체력', 'Brick HP')} ×${fmtMul(lv.hpMul)} · ${L('내 화력', 'Your power')} ×${fmtMul(dmgMult(SAVE.meta.power))} · ${first ? L('첫 클리어 보상', 'First clear') : L('클리어 보상', 'Clear reward')} ${fmtGold(clearBonus(lv, first) * lv.gold)}`;
   $('mapPlay').disabled = lock;
   $('mapPlay').textContent = lock ? 'LOCKED' : `PLAY ${lv.id}`;

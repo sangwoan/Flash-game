@@ -1546,7 +1546,11 @@ function drawHud(now, ch) {
     const left = S.nextBossTurn === null ? null : S.nextBossTurn - S.turn, nm = next === 'boss' ? 'BOSS' : next === 'main' ? 'MAIN' : 'STAGE';
     const txt = alive ? BOSS_LABEL[alive.rank] : !next || left === null ? '' : `${nm} IN ${Math.max(1, left)}`;
     ctx.textAlign = 'left'; ctx.fillStyle = alive || (next && left !== null && left <= 3) ? hd.accent : hd.dim;
-    ctx.fillText(txt, 46 + (n - 1) * 11 + 10, 72); ctx.textAlign = 'center';
+    ctx.fillText(txt, 46 + (n - 1) * 11 + 10, 72);
+    // v3.30: a dot in each skill's colour for the boss on screen, or the next one
+    const sk = alive ? alive.sk : txt && STG.bossSkills ? STG.bossSkills[S.bossIdx] : null;
+    if (sk && sk.length) { const x0 = 46 + (n - 1) * 11 + 10 + ctx.measureText(txt).width + 7; for (let i = 0; i < sk.length; i++) { ctx.fillStyle = BOSS_SKILLS[sk[i]].col; ctx.beginPath(); ctx.arc(x0 + i * 8, 69, 2.6, 0, 6.283); ctx.fill(); } }
+    ctx.textAlign = 'center';
   }
   ctx.fillStyle = hd.dim; ctx.fillText(`DMG ${fmtDmg(S.dmg)}  BALL ${S.balls}`, W / 2 + 10, 15);
   const gs = 1 + S.goldBump * 0.5;

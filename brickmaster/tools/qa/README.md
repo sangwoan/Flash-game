@@ -49,6 +49,26 @@ healed, phase toggled, nest laid; on a `stageN` run only after ten chances, sinc
 
 A balance bench for one theme passes it in the BAL JSON: `evalvar.sh drift '{"theme":"drift"}'`.
 
+## Boss skills and the final boss's single rows (v3.30)
+
+```
+node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
+node brickmaster/tools/qa/bosstest.js brickmaster/tools/qa/out/game.html
+```
+
+It checks three things:
+- The plan: which skills each boss of a level gets (single-theme, two-theme and all-out stages, the stage bosses of 15, 20,
+  30 and 40, trick vaults, stages past 40), and `BAL.bossSkill` forcing them off or on.
+- Each skill on a live boss: armour's faces, regrowth's heal (hit and not hit), second wind once, phantom fading and taking
+  nothing while faded, drift (sideways, in bounds, no overlaps, an item slipping round it), nest (two chicks next to it), steel
+  (HP and gold), blast (the bricks round it hurt).
+- No BRICK RUSH or DOUBLE ROW once the main or stage boss is out, and a rush as before with the first boss or `finalCalm` 0.
+
+The last line reads `35 checks, 0 failed, page errors 0`.
+
+A bench for one skill forces it on every classic boss in its theme, against the same theme without: `evalvar.sh rg-on
+'{"theme":"regen","bossSkill":"regen"}'` and `evalvar.sh rg-off '{"theme":"regen","bossSkill":"off"}'`.
+
 ## Old build against the source, stage by stage (v3.28)
 
 The theme benches cover five levels. To see every stage, compare the first level of stages 1-40 between the v3.27
