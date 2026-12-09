@@ -1790,14 +1790,27 @@ function draw(now) {
       }
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // a long title or line shrinks to fit the screen (v3.30: 'BOSS SKILL · SECOND WIND'); measured once per banner
+    // (wide letter spacing tightens first, down to 2px, then the font shrinks)
+    if (!b._fit) {
+      const LS = 'letterSpacing' in ctx, fit = (txt, font, size, ls = 0) => {
+        if (!LS) ls = 0;
+        ctx.font = font(size); const g = ctx.measureText(txt).width, n = [...txt].length, room = W - 28;
+        if (g + n * ls <= room) return [size, ls];
+        ls = Math.min(ls, Math.max(2, (room - g) / n));
+        return [g + n * ls <= room ? size : Math.max(size * 0.55, size * (room - n * ls) / g), ls];
+      };
+      b._fit = refinedB ? [fit(b.title, DISP, 16, 6), fit(b.sub, KO, 15)] : [fit(b.title, DISP, 18), fit(b.sub, KO, 22)];
+    }
+    const [[tS, tL], [sS]] = b._fit;
     if (refinedB) {
-      ctx.font = DISP(16); if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
-      ctx.shadowColor = b.col; ctx.shadowBlur = 14; ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, W / 2 + 3, cy - 12); ctx.shadowBlur = 0;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-      ctx.font = KO(15); ctx.fillStyle = b.col; ctx.globalAlpha = a * 0.95; ctx.fillText(b.sub, W / 2, cy + 18);
+      ctx.font = DISP(tS); if (tL) ctx.letterSpacing = tL + 'px';
+      ctx.shadowColor = b.col; ctx.shadowBlur = 14; ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, W / 2 + tL / 2, cy - 12); ctx.shadowBlur = 0;
+      if (tL) ctx.letterSpacing = '0px';
+      ctx.font = KO(sS); ctx.fillStyle = b.col; ctx.globalAlpha = a * 0.95; ctx.fillText(b.sub, W / 2, cy + 18);
     } else {
-      outlined(b.title, W / 2, cy - 12, b.col, 18);
-      ctx.font = KO(22); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, cy + 20);
+      outlined(b.title, W / 2, cy - 12, b.col, tS);
+      ctx.font = KO(sS); ctx.fillStyle = TH.css.ink; ctx.fillText(b.sub, W / 2, cy + 20);
     }
     ctx.globalAlpha = 1;
   }

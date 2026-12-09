@@ -31,14 +31,14 @@ const THEME_COL = { drift: '#7fd8ff', regen: '#5dff9b', phase: '#c9b6ff', nest: 
 // none. Boss HP x BAL.bossSkillHp per skill (bossSkillHpAt).
 const THEME_BOSS = { shield: 'armor', regen: 'regen', slime: 'slime', phase: 'phase', drift: 'drift', nest: 'nest', steel: 'steel', bomb: 'bomb' };
 const BOSS_SKILLS = {
-  armor: { tag: 'ARMOUR', col: '#bcd4ff', get name() { return L('철갑', 'Armour'); }, get tip() { return L(`아래 피해 ${pct(BAL.armorBelow)}% · 옆 ${pct(BAL.armorSide)}% · 위를 노리세요`, `Takes ${pct(BAL.armorBelow)}% from below and ${pct(BAL.armorSide)}% from the sides · hit the top`); } },
+  armor: { tag: 'ARMOUR', col: '#bcd4ff', get name() { return L('철갑', 'Armour'); }, get tip() { return L(`아래 피해 ${pct(BAL.armorBelow)}% · 옆 ${pct(BAL.armorSide)}% · 위를 노리세요`, `${pct(BAL.armorBelow)}% from below, ${pct(BAL.armorSide)}% from the sides · hit the top`); } },
   regen: { tag: 'REGROWTH', col: '#5dff9b', get name() { return L('재생', 'Regrowth'); }, get tip() { return L(`턴마다 체력 ${pct(BAL.bossRegen[0])}% 회복 · 안 맞은 턴엔 ${pct(BAL.bossRegen[1])}%`, `Heals ${pct(BAL.bossRegen[0])}% every turn · ${pct(BAL.bossRegen[1])}% on a turn nothing hits it`); } },
-  slime: { tag: 'SECOND WIND', col: '#7dff5a', get name() { return L('부활', 'Second wind'); }, get tip() { return L(`쓰러져도 한 번은 작아져서 체력 ${pct(BAL.bossSlime)}%로 다시 일어남`, `Goes down once, shrinks and gets back up with ${pct(BAL.bossSlime)}% HP`); } },
-  phase: { tag: 'PHANTOM', col: '#c9b6ff', get name() { return L('유령', 'Phantom'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · then balls pass through and it takes no damage'); } },
+  slime: { tag: 'SECOND WIND', col: '#7dff5a', get name() { return L('부활', 'Second wind'); }, get tip() { return L(`한 번 쓰러져도 작아져서 체력 ${pct(BAL.bossSlime)}%로 다시 일어남`, `Gets back up once, smaller, with ${pct(BAL.bossSlime)}% HP`); } },
+  phase: { tag: 'PHANTOM', col: '#c9b6ff', get name() { return L('유령', 'Phantom'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · then balls pass through, no damage'); } },
   drift: { tag: 'DRIFT', col: '#7fd8ff', get name() { return L('이동', 'Drift'); }, get tip() { return L('턴마다 화살표 쪽으로 한 칸 이동', 'Slides one cell the way its arrow points, every turn'); } },
-  nest: { tag: 'NEST', col: '#ffc46b', get name() { return L('둥지', 'Nest'); }, get tip() { return L(`턴마다 주변 빈칸에 작은 벽돌을 ${BAL.bossNest}개씩 낳음`, `Lays ${BAL.bossNest} small bricks in the free cells round it, every turn`); } },
+  nest: { tag: 'NEST', col: '#ffc46b', get name() { return L('둥지', 'Nest'); }, get tip() { return L(`턴마다 주변 빈칸에 작은 벽돌을 ${BAL.bossNest}개씩 낳음`, `Lays ${BAL.bossNest} small bricks round it every turn`); } },
   steel: { tag: 'STEEL', col: '#cfd8e8', get name() { return L('강철', 'Steel'); }, get tip() { return L(`체력 ${fmtMul(bossSkillHpAt('steel', STG.s || 0))}배 · 쓰러뜨리면 골드 ${BAL.bossSteelGold}배`, `${fmtMul(bossSkillHpAt('steel', STG.s || 0))}x HP · ${BAL.bossSteelGold}x gold when it goes down`); } },
-  bomb: { tag: 'BLAST', col: '#ff8a3d', get name() { return L('폭발', 'Blast'); }, get tip() { return L('쓰러질 때 크게 터져 주변 벽돌에 큰 피해', 'Blows up when it goes down, hitting the bricks round it hard'); } },
+  bomb: { tag: 'BLAST', col: '#ff8a3d', get name() { return L('폭발', 'Blast'); }, get tip() { return L('쓰러질 때 크게 터져 주변 벽돌에 큰 피해', 'Blows up when it goes down, hitting the bricks round it'); } },
 };
 const skillNames = sk => sk.map(k => BOSS_SKILLS[k].name).join(' + ');
 // One entry per stage of the campaign: its name and theme(s). Stage s uses landscape s (24-landscapes.js).
