@@ -184,7 +184,19 @@ const SKINS = [
   { id: 'neon2',   get name() { return L('네온 핑크', 'Neon Pink'); }, col: '#ff2bd6', open: () => SAVE.unlocked >= 175, get req() { return L('35-5 클리어', 'Clear 35-5'); } },
   { id: 'legend',  get name() { return L('전설', 'Legend'); }, col: '#ffb000', open: () => SAVE.unlocked >= 200,      get req() { return L('40-5 클리어', 'Clear 40-5'); } },
   { id: 'diamond', get name() { return L('다이아몬드', 'Diamond'); }, col: '#e8fbff', open: () => totalStars() >= 600, get req() { return L('별 600개', '600 stars'); } },
+  // v3.31 perfect skins: 3 stars on every level of a 10-stage block (perfect: the block, 0 = stages 1-10). Drawn with their own
+  // body, glow and trail effect (fx, 80-render.js SKIN_FX); col is the plain colour for the few places that fill a ball flat.
+  { id: 'starlight', get name() { return L('별빛', 'Starlight'); }, col: '#ffe08a', fx: 'star', perfect: 0, open: () => perfectDone(0), get req() { return perfectReq(0); } },
+  { id: 'comet',     get name() { return L('혜성', 'Comet'); },     col: '#8fe8ff', fx: 'comet', perfect: 1, open: () => perfectDone(1), get req() { return perfectReq(1); } },
+  { id: 'galaxy',    get name() { return L('은하', 'Galaxy'); },    col: '#b98cff', fx: 'galaxy', perfect: 2, open: () => perfectDone(2), get req() { return perfectReq(2); } },
+  { id: 'nova',      get name() { return L('초신성', 'Supernova'); }, col: '#ffb46b', fx: 'nova', perfect: 3, open: () => perfectDone(3), get req() { return perfectReq(3); } },
 ];
+// Perfect skins: a block is PERFECT_STAGES stages; done when every one of its levels has 3 stars (stars past stage 40 do not count).
+const PERFECT_STAGES = 10, PERFECT_BLOCKS = 4;
+const perfectLevels = () => PERFECT_STAGES * LEVELS_PER_STAGE;
+function perfectCount(b) { let n = 0; for (let g = b * perfectLevels(); g < (b + 1) * perfectLevels(); g++) if ((SAVE.stars[g] || 0) >= 3) n++; return n; }
+const perfectDone = b => perfectCount(b) >= perfectLevels();
+const perfectReq = b => L(`${b * PERFECT_STAGES + 1}~${(b + 1) * PERFECT_STAGES}스테이지 모든 레벨 별 3개`, `3 stars on every level of stages ${b * PERFECT_STAGES + 1}-${(b + 1) * PERFECT_STAGES}`);
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; if (m.omax !== undefined && l >= m.omax) return niceCost(m.x0 * Math.pow(m.xr, l - m.omax)); let c = m.base; for (let i = 0; i < l; i++) c *= i >= m.p1 ? m.r1 : m.r0 + m.dr * i; return niceCost(c); }

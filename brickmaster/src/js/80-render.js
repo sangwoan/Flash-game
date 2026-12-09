@@ -56,6 +56,124 @@ function ballColor() {
   return S.lv.fire ? '#ffb36b' : S.lv.chain ? '#bfefff' : TH.ball.core;
 }
 
+// ---------- perfect skins (v3.31) ----------
+// A perfect skin (SKINS fx) draws each ball as a shaded sprite with its own glow and trail colours (near, mid, far), plus:
+// star: twinkling sparkles left along the path; comet: a tapered tail; galaxy: a turning swirl and drifting specks;
+// nova: a pulsing corona ring. Sprites are drawn once and copied, so a ball costs a few image copies; with a busy field
+// or lighter graphics the sparkles and specks come at half the rate.
+const SKIN_FX = {
+  star:   { body: ['#ffffff', '#fff3c4', '#ffd25e', '#c98a12'], glow: '#ffd76a', trail: ['#fff0b8', '#ffd76a', '#ffae3d'], part: '#ffe39a' },
+  comet:  { body: ['#ffffff', '#dcfbff', '#6fd6ff', '#2478c8'], glow: '#5fd8ff', trail: ['#c8f6ff', '#5fd8ff', '#3a7cff'] },
+  galaxy: { body: ['#f6eaff', '#c39bff', '#6a3dd6', '#24104f'], glow: '#a070ff', trail: ['#e070ff', '#8a6bff', '#4d7cff'], part: '#ffffff' },
+  nova:   { body: ['#ffffff', '#fff1c9', '#ffb46b', '#ff4a3d'], glow: '#ff9a4d', trail: ['#fff1c9', '#ff9a4d', '#ff4f8a'] },
+};
+const skinSprites = {}, skinParts = [];
+const skinFxOn = () => { const sk = SKINS.find(s => s.id === SAVE.skin); return sk && sk.fx && sk.open() ? sk.fx : null; };
+const skinSprite = (key, w, h, paint) => skinSprites[key] || (skinSprites[key] = (c => { c.width = w; c.height = h; paint(c.getContext('2d')); return c; })(document.createElement('canvas')));
+// the ball: shaded sphere and a highlight; galaxy adds a two-armed swirl and specks, turned by frame (8 frames a turn)
+const skinBody = (fx, frame = 0) => skinSprite('b' + fx + frame, 64, 64, g => {
+  const B = SKIN_FX[fx].body, gr = g.createRadialGradient(26, 24, 2, 32, 32, 31);
+  gr.addColorStop(0, B[0]); gr.addColorStop(0.35, B[1]); gr.addColorStop(0.75, B[2]); gr.addColorStop(1, B[3]);
+  g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.fill();
+  if (fx === 'galaxy') {
+    g.save(); g.clip(); g.translate(32, 32); g.rotate(frame * Math.PI / 4); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (let a = 0; a < 2; a++) {
+      g.rotate(Math.PI); g.strokeStyle = 'rgba(255,160,250,.6)'; g.lineWidth = 5; g.beginPath();
+      for (let t = 0; t <= 1.001; t += 0.05) { const rr = 3 + t * 25, an = t * 3.4; g[t ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr); }
+      g.stroke();
+    }
+    g.fillStyle = '#ffffff';
+    for (const [x, y, r] of [[-15, -7, 2.4], [11, -16, 1.8], [17, 9, 2.2], [-7, 17, 1.7], [4, -3, 3]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(23, 21, 7, 4.5, -0.6, 0, Math.PI * 2); g.fill();
+});
+// a four-point sparkle with a soft halo
+const skinSpark = col => skinSprite('s' + col, 32, 32, g => {
+  g.drawImage(glow(col), 4, 4, 24, 24); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(16, 1);
+  g.quadraticCurveTo(17.3, 14.7, 31, 16); g.quadraticCurveTo(17.3, 17.3, 16, 31); g.quadraticCurveTo(14.7, 17.3, 1, 16); g.quadraticCurveTo(14.7, 14.7, 16, 1); g.fill();
+});
+// the comet's tail, pointing left from the head (the head's centre at x 116, y 16; half height 12 there)
+const skinTail = col => skinSprite('t' + col, 128, 32, g => {
+  const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, col + '00'); gr.addColorStop(0.5, col + '44'); gr.addColorStop(0.88, col + 'cc'); gr.addColorStop(1, '#ffffffee');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, 16); g.quadraticCurveTo(70, 6, 116, 4); g.arc(116, 16, 12, -Math.PI / 2, Math.PI / 2); g.quadraticCurveTo(70, 26, 0, 16); g.fill();
+});
+// the nova's corona: a bright ring, orange inside and pink outside
+const skinRing = () => skinSprite('ring', 64, 64, g => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0.5, '#ff9a4d00'); gr.addColorStop(0.68, '#ffd08acc'); gr.addColorStop(0.8, '#ff6a4dbb'); gr.addColorStop(0.9, '#ff4f8a66'); gr.addColorStop(1, '#ff4f8a00');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+// Under the balls (additive): comet tails, nova rings, and the sparkles or specks (spawned while the balls move).
+// balls: [{x, y, vx, vy, r}] (spk is kept on each: when it last left a sparkle); live: false while paused (no new
+// sparkles); parts: the sparkle pool (the settings previews keep their own). The comet tails are drawn turned along
+// each ball's flight on top of the context's own transform.
+function skinUnder(g, fx, balls, now, busy, live = true, parts = skinParts) {
+  const F = SKIN_FX[fx];
+  if (fx === 'comet') {
+    const tail = skinTail(F.glow), m = g.getTransform();
+    for (const b of balls) {
+      const sp = Math.hypot(b.vx, b.vy); if (sp < 1) continue;
+      const c = b.vx / sp, s = b.vy / sp, k = b.r / 12;
+      g.setTransform(m.a * c + m.c * s, m.b * c + m.d * s, m.c * c - m.a * s, m.d * c - m.b * s, m.a * b.x + m.c * b.y + m.e, m.b * b.x + m.d * b.y + m.f);
+      g.drawImage(tail, -116 * k * 0.8, -16 * k, 128 * k * 0.8, 32 * k);
+    }
+    g.setTransform(m);
+  } else if (fx === 'nova') {
+    const ring = skinRing();
+    for (let j = 0; j < balls.length; j++) { const b = balls[j], z = b.r * (1.75 + 0.35 * Math.sin(now / 115 + j * 1.7));
+      g.globalAlpha = 0.45 + 0.25 * Math.sin(now / 115 + j * 1.7 + 1); g.drawImage(ring, b.x - z, b.y - z, z * 2, z * 2); }
+    g.globalAlpha = 1;
+  } else if (F.part) { // star: sparkles; galaxy: specks drifting off
+    const star = fx === 'star', every = (star ? 70 : 150) * (busy || bgLite ? 2 : 1), cap = bgLite ? 50 : busy ? 80 : 140;
+    if (live) for (const b of balls) if (now - (b.spk || 0) > every && parts.length < cap) {
+      b.spk = now - Math.random() * 20;
+      parts.push({ x: b.x + (Math.random() - 0.5) * b.r * 2, y: b.y + (Math.random() - 0.5) * b.r * 2, t0: now, life: star ? 450 : 700, s: b.r * (star ? 1.3 + Math.random() * 0.8 : 0.5 + Math.random() * 0.5), vx: star ? 0 : (Math.random() - 0.5) * 0.02, vy: star ? 0 : (Math.random() - 0.5) * 0.02 });
+    }
+    const img = star ? skinSpark(F.part) : glow(F.part);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i], a = (now - p.t0) / p.life;
+      if (a >= 1 || a < 0) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+      const z = p.s * (star ? (a < 0.25 ? a / 0.25 : 1 - (a - 0.25) / 0.75 * 0.7) : 1), x = p.x + p.vx * (now - p.t0), y = p.y + p.vy * (now - p.t0);
+      g.globalAlpha = (1 - a) * (TH.light ? 0.6 : 0.95); g.drawImage(img, x - z, y - z, z * 2, z * 2);
+    }
+    g.globalAlpha = 1;
+  }
+}
+// Settings: each perfect skin's preview, a ball looping a figure eight with its trail and effects; runs while settings is open.
+const skinPrev = new Map(); let skinPrevOn = false;
+function skinPreviews() {
+  skinPrev.clear(); if (skinPrevOn) return; skinPrevOn = true;
+  const step = now => {
+    const set = $('settings');
+    if (!set || set.hidden) { skinPrevOn = false; skinPrev.clear(); return; }
+    for (const c of set.querySelectorAll('canvas[data-fx]')) drawSkinPreview(c, c.dataset.fx, now);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function drawSkinPreview(c, fx, now) {
+  const cw = c.clientWidth, chh = c.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!cw || !chh || !SKIN_FX[fx]) return;
+  if (c.width !== Math.round(cw * d) || c.height !== Math.round(chh * d)) { c.width = Math.round(cw * d); c.height = Math.round(chh * d); }
+  let st = skinPrev.get(c); if (!st) skinPrev.set(c, st = { list: [{ x: 0, y: 0, vx: 0, vy: 0, r: 6 }], parts: [], ph: Object.keys(SKIN_FX).indexOf(fx) * 1.3 });
+  const F = SKIN_FX[fx], g = c.getContext('2d'), sc = scale || 1, w = cw / sc, h = chh / sc, b = st.list[0];
+  const at = T => [w / 2 + (w / 2 - 12) * Math.sin(T), h / 2 + (h / 2 - 9) * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph;
+  [b.x, b.y] = at(T); b.vx = (w / 2 - 12) * Math.cos(T); b.vy = (h - 18) * Math.cos(2 * T);
+  g.setTransform(d * sc, 0, 0, d * sc, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) { // the trail, oldest first, as in the game
+    const [x, y] = at(T - (5 - i) * 0.16), fi = i * 2, s = b.r * (1.4 + fi * 0.12);
+    g.globalAlpha = 0.07 + 0.05 * fi; g.drawImage(glow(F.trail[Math.min(2, Math.floor((8 - fi) * 0.3))]), x - s, y - s, s * 2, s * 2);
+  }
+  g.globalAlpha = 0.9; g.drawImage(glow(F.glow), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
+  g.globalAlpha = 1; skinUnder(g, fx, st.list, now, false, true, st.parts);
+  g.globalCompositeOperation = 'source-over'; skinBodies(g, fx, st.list, now);
+}
+// the balls' bodies (normal blending)
+function skinBodies(g, fx, balls, now) {
+  const one = fx === 'galaxy' ? null : skinBody(fx), f0 = Math.floor(now / 90);
+  for (let j = 0; j < balls.length; j++) { const b = balls[j]; g.drawImage(one || skinBody(fx, (f0 + j) & 7), b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); }
+}
+
 // ---------- bricks ----------
 // Brick outline for the current zone: round (dawn), pill (deep blue), chamfered (inferno),
 // faceted gem (aurora), soft orb (cosmos).
@@ -1440,9 +1558,12 @@ function drawTrickMarks(now) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = TH.css.gold; ctx.fillRect(S.fixedX - 15, LY + ballR() + 4, 30, 2.5);
 }
+const skinList = [], launchFx = { x: 0, y: 0, vx: 0, vy: 0, r: 6 };
+const launcherShown = () => S.phase !== 'fire' || S.toFire > 0;
 function drawBalls(now) {
-  const r = ballR(), bc = ballColor(), gl = glow(TH.ball.glow), glT = glow(TH.ball.temp);
-  const fever = S.fever, busy = S.movers.length > 36;
+  const fx = skinFxOn(), F = fx ? SKIN_FX[fx] : null; // perfect skin: its own glow, trail colours and body
+  const r = ballR(), bc = ballColor(), gl = glow(F ? F.glow : TH.ball.glow), glT = glow(TH.ball.temp);
+  const fever = S.fever, busy = S.movers.length > 36, trG = F && F.trail.map(glow);
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (let j = 0; j < S.movers.length; j++) { const b = S.movers[j]; if (b.spent) continue;
     // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
@@ -1450,17 +1571,30 @@ function drawBalls(now) {
     const t = b.trail, step = bgLite || busy ? 4 : 2; // busy field or lighter graphics: half the trail glows (v3.19)
     if (!kid) for (let i = 0; i < t.length; i += step) {
       ctx.globalAlpha = ((TH.light ? 0.05 : 0.07) + 0.05 * i) * ka; const s = b.r * (1.4 + i * 0.12);
-      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : own ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d') : gl;
+      const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : own ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d')
+        : trG ? trG[Math.min(2, Math.floor((t.length - 2 - i) * 0.3))] : gl; // skin trail: near, mid, far colours
       ctx.drawImage(g, t[i] - s, t[i + 1] - s, s * 2, s * 2);
     }
     ctx.globalAlpha = (TH.light ? 0.55 : 0.9) * ka; ctx.drawImage(own ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
   }
+  if (F) { // the skin's effects, under the bodies: the normal balls, and the ball waiting on the launcher
+    skinList.length = 0;
+    for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron && !b.spent && !b.splitKid) skinList.push(b); }
+    if (launcherShown()) { launchFx.x = S.launchX; launchFx.y = LY; launchFx.r = r; skinList.push(launchFx); }
+    ctx.globalAlpha = 1; skinUnder(ctx, fx, skinList, now, busy, S.phase !== 'paused');
+  }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const outline = TH.brick === 'comic' || TH.light;
   ctx.fillStyle = bc; ctx.beginPath();
-  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
+  for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (!b.temp && !b.iron && !b.spent && !(F && b.splitKid)) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   for (let i = 0; i < homers.length; i++) { const h = homers[i]; ctx.moveTo(h.x + r * 0.7, LY); ctx.arc(h.x, LY, r * 0.7, 0, Math.PI * 2); }
-  ctx.fill(); if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
+  if (F) { // sprite bodies (the launcher's is drawn with the launcher); the path above only outlines them
+    if (launcherShown()) skinList.pop();
+    skinBodies(ctx, fx, skinList, now);
+    const hb = skinBody(fx, fx === 'galaxy' ? Math.floor(now / 90) & 7 : 0), hr = r * 0.7;
+    for (let i = 0; i < homers.length; i++) ctx.drawImage(hb, homers[i].x - hr, LY - hr, hr * 2, hr * 2);
+  } else ctx.fill();
+  if (outline) { ctx.strokeStyle = TH.outline === '#ffffff' ? TH.hud.ink : TH.outline; ctx.lineWidth = 1.6; ctx.stroke(); }
   ctx.fillStyle = TH.ball.temp; ctx.beginPath(); // mirror balls (거울 공)
   for (let i = 0; i < S.movers.length; i++) { const b = S.movers[i]; if (b.temp && !b.splitKid && !b.spent) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); } }
   ctx.fill(); if (outline) ctx.stroke();
@@ -1643,10 +1777,12 @@ function draw(now) {
   ctx.strokeStyle = TH.hud.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LY + r + 1); ctx.lineTo(Math.max(0, S.launchX - gap), LY + r + 1);
   ctx.moveTo(Math.min(W, S.launchX + gap), LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
   drawLaunchPad(now);
-  if (S.phase !== 'fire' || S.toFire > 0) {
-    const kick = 1 + S.kick * 0.5;
-    ctx.drawImage(glow(TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
-    ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(S.launchX, LY, r * kick, 0, Math.PI * 2); ctx.fill();
+  if (launcherShown()) {
+    const kick = 1 + S.kick * 0.5, fx = skinFxOn();
+    ctx.drawImage(glow(fx ? SKIN_FX[fx].glow : TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
+    ctx.beginPath(); ctx.arc(S.launchX, LY, r * kick, 0, Math.PI * 2);
+    if (fx) ctx.drawImage(skinBody(fx, fx === 'galaxy' ? Math.floor(now / 90) & 7 : 0), S.launchX - r * kick, LY - r * kick, r * 2 * kick, r * 2 * kick);
+    else { ctx.fillStyle = bc; ctx.fill(); }
     if (TH.light) { ctx.strokeStyle = TH.hud.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
   }
   if (S.nextLaunchX !== null) { ctx.strokeStyle = TH.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S.nextLaunchX, LY, r, 0, Math.PI * 2); ctx.stroke(); }

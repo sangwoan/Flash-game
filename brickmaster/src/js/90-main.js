@@ -209,6 +209,8 @@ window.__bm = {
   bossTurn: () => bossTurn(), bossFace: (br, f) => bossFace(br, f), BOSS_SKILLS, // v3.30 boss skills (tests; the aiming bots weigh a boss's faces)
   hit: (br, d) => dealDamage(br, d, false), // tests: damage a brick as a skill would
   UPG,
+  SKINS, perfectCount, skinFx: () => skinFxOn(), skinParts: () => skinParts.length, skinPreviewOn: () => skinPrevOn, // v3.31 perfect skins (tests)
+  results: cleared => showResults(cleared), // tests: end the run now (stars, clear notes)
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },

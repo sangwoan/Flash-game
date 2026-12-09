@@ -387,7 +387,8 @@ function showResults(cleared = false) {
     // stars: how close the bricks got to the red line (shield use caps it at 2); a trick level counts shots
     const used = S.trick ? TRICK_SHOTS - S.trick.left : 0;
     stars = S.trick ? (used <= 2 ? 3 : used <= 4 ? 2 : 1) : S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
-    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => sk.open()).length;
+    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => !sk.fx && sk.open()).length;
+    const pb = Math.floor(STG.g / perfectLevels()), perf = SKINS.find(sk => sk.perfect === pb), perfBefore = perf ? perfectCount(pb) : 0;
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
     const before = SAVE.unlocked;
@@ -402,7 +403,12 @@ function showResults(cleared = false) {
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(L(`별 ${r.at}개 보상: ${r.text}`, `${r.at}-star reward: ${r.text}`));
     for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(L(`특화 해금: ${sp.name} (작업실)`, `Specialisation unlocked: ${sp.name} (workshop)`));
     if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push(L('카드 강화 해금 (작업실)', 'Card boosts unlocked (workshop)'));
-    if (SKINS.filter(sk => sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
+    if (SKINS.filter(sk => !sk.fx && sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
+    if (perf && perfectCount(pb) > perfBefore) { // this level's first 3 stars: count toward its block's perfect skin
+      const a = pb * PERFECT_STAGES + 1, z = a + PERFECT_STAGES - 1;
+      notes.push(perfectDone(pb) ? L(`완벽! ${a}~${z}스테이지 별 전부 · 공 스킨 '${perf.name}' (설정)`, `Perfect! Every star of stages ${a}-${z} · '${perf.name}' ball skin (settings)`)
+        : L(`완벽 스킨 '${perf.name}' ${perfectCount(pb)}/${perfectLevels()}`, `Perfect skin '${perf.name}' ${perfectCount(pb)}/${perfectLevels()}`));
+    }
     note = notes.join(' · ');
   }
   // mastery: every card held this run earns its level in points (+2 each on a clear); endless a fifth
@@ -770,15 +776,24 @@ function setLang(lang) {
   sfx.pick();
 }
 function renderSkins() {
-  const box = $('skinList'); box.innerHTML = '';
+  const box = $('skinList'), pbox = $('perfList'); box.innerHTML = ''; pbox.innerHTML = '';
   for (const sk of SKINS) {
     const open = sk.open(), b = document.createElement('button');
-    b.type = 'button'; b.className = 'skin' + (SAVE.skin === sk.id ? ' on' : ''); b.disabled = !open;
+    b.type = 'button'; b.disabled = !open;
+    b.onclick = () => { SAVE.skin = sk.id; writeSave(); sfx.pick(); renderSkins(); };
+    if (sk.fx) { // perfect skin: a moving preview, its 10 stages, and while locked how many of their levels have 3 stars
+      const n = perfectCount(sk.perfect), all = perfectLevels(), a = sk.perfect * PERFECT_STAGES + 1, z = a + PERFECT_STAGES - 1;
+      b.className = 'pskin' + (SAVE.skin === sk.id ? ' on' : ''); b.style.setProperty('--pc', sk.col); b.title = sk.req;
+      b.innerHTML = `<canvas data-fx="${sk.fx}"></canvas><b>${sk.name}</b><span>${L(`${a}~${z}스테이지`, `Stages ${a}-${z}`)}</span>`
+        + (open ? '' : `<i class="pbar"><i style="width:${(n / all * 100).toFixed(1)}%"></i></i><span>${n}/${all}</span>`);
+      pbox.appendChild(b); continue;
+    }
+    b.className = 'skin' + (SAVE.skin === sk.id ? ' on' : '');
     b.style.setProperty('--sc', sk.col === 'rainbow' ? 'conic-gradient(#ff3b3b,#ffd400,#7dff4d,#3ee6ff,#b44dff,#ff3b3b)' : sk.col || '#ffffff');
     b.innerHTML = `<i></i><b>${sk.name}</b>${open ? '' : `<span>${sk.req}</span>`}`;
-    b.onclick = () => { SAVE.skin = sk.id; writeSave(); sfx.pick(); renderSkins(); };
     box.appendChild(b);
   }
+  skinPreviews();
 }
 function askReset() {
   askConfirm(L('진행을 초기화할까요?', 'Reset all progress?'), L('골드, 작업실 강화, 별, 스테이지 진행이 모두 지워집니다. 되돌릴 수 없어요.', 'Gold, workshop upgrades, stars and stages are all erased. This cannot be undone.'), () => { resetProgress(); goHome(); });
