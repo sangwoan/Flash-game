@@ -63,11 +63,35 @@ It checks three things:
   nothing while faded, drift (sideways, in bounds, no overlaps, an item slipping round it), nest (two chicks next to it), steel
   (HP and gold), blast (the bricks round it hurt).
 - No BRICK RUSH or DOUBLE ROW once the main or stage boss is out, and a rush as before with the first boss or `finalCalm` 0.
+- A boss the shield stops at the red line is pushed back: it is not counted, the same boss comes again after `bossRest`
+  turns, and beating it clears the level (main boss on g60, stage boss on g99).
 
-The last line reads `35 checks, 0 failed, page errors 0`.
+The last line reads `41 checks, 0 failed, page errors 0`.
 
 A bench for one skill forces it on every classic boss in its theme, against the same theme without: `evalvar.sh rg-on
 '{"theme":"regen","bossSkill":"regen"}'` and `evalvar.sh rg-off '{"theme":"regen","bossSkill":"off"}'`.
+
+## Workshop (v3.30)
+
+```
+node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
+node brickmaster/tools/qa/shoptest.js brickmaster/tools/qa/out/game.html
+```
+
+It checks:
+- Every line's old levels cost and do what they did in v3.29 (Base Power up to level 36).
+- The levels after the old top: each dearer than the one before, each adding less than an old level; the new tops.
+- Card boosts: the first 5 levels as before, 5 more each dearer, +10% a level then +5% (+75% at 10).
+- Base Power's price rising x1.25 a level from level 36, below the old price.
+- A run reading the new levels (amp, XP, balls, rerolls).
+- The shop selling the first new level to a save at the old tops, and showing MAX at the new top (lines and card boosts).
+
+The last line reads `44 checks, 0 failed, page errors 0`.
+
+The difficulty bench for the new economy runs the same progress points twice: `ref/ws-old.json` (old ladders, power one
+below its cap, as the progression bots had it) and `ref/ws-new.json` (the same points as a player buying cheapest-first
+would have them with the new ladders, from a model of the gold flow):
+`SNAPS=ref/ws-old.json NW=4 N=144 node dmgbench.js out/dmg.html 100,140,180 out/ws-old.json` and the same with `ws-new`.
 
 ## Old build against the source, stage by stage (v3.28)
 
