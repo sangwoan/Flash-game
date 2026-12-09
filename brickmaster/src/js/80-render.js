@@ -157,8 +157,8 @@ function drawSkinPreview(c, fx, now) {
   if (c.width !== Math.round(cw * d) || c.height !== Math.round(chh * d)) { c.width = Math.round(cw * d); c.height = Math.round(chh * d); }
   let st = skinPrev.get(c); if (!st) skinPrev.set(c, st = { list: [{ x: 0, y: 0, vx: 0, vy: 0, r: 6 }], parts: [], ph: Object.keys(SKIN_FX).indexOf(fx) * 1.3 });
   const F = SKIN_FX[fx], g = c.getContext('2d'), sc = scale || 1, w = cw / sc, h = chh / sc, b = st.list[0];
-  const at = T => [w / 2 + (w / 2 - 12) * Math.sin(T), h / 2 + (h / 2 - 9) * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph;
-  [b.x, b.y] = at(T); b.vx = (w / 2 - 12) * Math.cos(T); b.vy = (h - 18) * Math.cos(2 * T);
+  const at = T => [w / 2 + w * 0.3 * Math.sin(T), h / 2 + h * 0.24 * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph; // inside the canvas's faded rim
+  [b.x, b.y] = at(T); b.vx = w * 0.3 * Math.cos(T); b.vy = h * 0.48 * Math.cos(2 * T);
   g.setTransform(d * sc, 0, 0, d * sc, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) { // the trail, oldest first, as in the game
     const [x, y] = at(T - (5 - i) * 0.16), fi = i * 2, s = b.r * (1.4 + fi * 0.12);

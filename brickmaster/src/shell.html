@@ -412,7 +412,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .pskin{display:grid;justify-items:center;align-content:start;gap:calc(var(--s)*3px);padding:calc(var(--s)*5px) calc(var(--s)*4px) calc(var(--s)*7px);border-radius:calc(var(--s)*12px);
   background:linear-gradient(rgba(28,22,56,.94),rgba(8,10,20,.94));color:#fff;font-family:var(--ko);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);
   box-shadow:inset 0 0 calc(var(--s)*14px) color-mix(in srgb,var(--pc) 16%,transparent);cursor:pointer}
-.pskin canvas{display:block;width:100%;height:calc(var(--s)*46px)}
+.pskin canvas{display:block;width:100%;height:calc(var(--s)*46px);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)} /* tails fade out at the edge, not cut */
 .pskin b{font-size:calc(var(--s)*13px)}
 .pskin span{font-size:calc(var(--s)*10px);color:var(--dim)}
 .pskin .pbar{display:block;width:86%;height:calc(var(--s)*4px);margin-top:calc(var(--s)*2px);border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}

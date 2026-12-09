@@ -412,7 +412,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .pskin{display:grid;justify-items:center;align-content:start;gap:calc(var(--s)*3px);padding:calc(var(--s)*5px) calc(var(--s)*4px) calc(var(--s)*7px);border-radius:calc(var(--s)*12px);
   background:linear-gradient(rgba(28,22,56,.94),rgba(8,10,20,.94));color:#fff;font-family:var(--ko);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);
   box-shadow:inset 0 0 calc(var(--s)*14px) color-mix(in srgb,var(--pc) 16%,transparent);cursor:pointer}
-.pskin canvas{display:block;width:100%;height:calc(var(--s)*46px)}
+.pskin canvas{display:block;width:100%;height:calc(var(--s)*46px);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)} /* tails fade out at the edge, not cut */
 .pskin b{font-size:calc(var(--s)*13px)}
 .pskin span{font-size:calc(var(--s)*10px);color:var(--dim)}
 .pskin .pbar{display:block;width:86%;height:calc(var(--s)*4px);margin-top:calc(var(--s)*2px);border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
@@ -5315,8 +5315,8 @@ function drawSkinPreview(c, fx, now) {
   if (c.width !== Math.round(cw * d) || c.height !== Math.round(chh * d)) { c.width = Math.round(cw * d); c.height = Math.round(chh * d); }
   let st = skinPrev.get(c); if (!st) skinPrev.set(c, st = { list: [{ x: 0, y: 0, vx: 0, vy: 0, r: 6 }], parts: [], ph: Object.keys(SKIN_FX).indexOf(fx) * 1.3 });
   const F = SKIN_FX[fx], g = c.getContext('2d'), sc = scale || 1, w = cw / sc, h = chh / sc, b = st.list[0];
-  const at = T => [w / 2 + (w / 2 - 12) * Math.sin(T), h / 2 + (h / 2 - 9) * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph;
-  [b.x, b.y] = at(T); b.vx = (w / 2 - 12) * Math.cos(T); b.vy = (h - 18) * Math.cos(2 * T);
+  const at = T => [w / 2 + w * 0.3 * Math.sin(T), h / 2 + h * 0.24 * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph; // inside the canvas's faded rim
+  [b.x, b.y] = at(T); b.vx = w * 0.3 * Math.cos(T); b.vy = h * 0.48 * Math.cos(2 * T);
   g.setTransform(d * sc, 0, 0, d * sc, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) { // the trail, oldest first, as in the game
     const [x, y] = at(T - (5 - i) * 0.16), fi = i * 2, s = b.r * (1.4 + fi * 0.12);
