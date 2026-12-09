@@ -25,6 +25,22 @@ const THEMES = {
 };
 // Marks of the new theme bricks (80-render.js) and the heal numbers.
 const THEME_COL = { drift: '#7fd8ff', regen: '#5dff9b', phase: '#c9b6ff', nest: '#ffc46b' };
+// v3.30 boss skills: a classic boss has the stronger form of its stage's theme bricks (THEME_BOSS; lasers and treasure have
+// none). Levels 1-4: the boss and the main boss have one each (a two-theme stage takes turns); a 5th level's stage boss has
+// all of the stage's, or the ones its plan entry lists (boss: 15, 20, 30 and 40, two or three). Endless and trick vaults:
+// none. Boss HP x BAL.bossSkillHp per skill (bossSkillHpAt).
+const THEME_BOSS = { shield: 'armor', regen: 'regen', slime: 'slime', phase: 'phase', drift: 'drift', nest: 'nest', steel: 'steel', bomb: 'bomb' };
+const BOSS_SKILLS = {
+  armor: { tag: 'ARMOUR', col: '#bcd4ff', get name() { return L('철갑', 'Armour'); }, get tip() { return L(`아래 피해 ${pct(BAL.armorBelow)}% · 옆 ${pct(BAL.armorSide)}% · 위를 노리세요`, `Takes ${pct(BAL.armorBelow)}% from below and ${pct(BAL.armorSide)}% from the sides · hit the top`); } },
+  regen: { tag: 'REGROWTH', col: '#5dff9b', get name() { return L('재생', 'Regrowth'); }, get tip() { return L(`턴마다 체력 ${pct(BAL.bossRegen[0])}% 회복 · 안 맞은 턴엔 ${pct(BAL.bossRegen[1])}%`, `Heals ${pct(BAL.bossRegen[0])}% every turn · ${pct(BAL.bossRegen[1])}% on a turn nothing hits it`); } },
+  slime: { tag: 'SECOND WIND', col: '#7dff5a', get name() { return L('부활', 'Second wind'); }, get tip() { return L(`쓰러져도 한 번은 작아져서 체력 ${pct(BAL.bossSlime)}%로 다시 일어남`, `Goes down once, shrinks and gets back up with ${pct(BAL.bossSlime)}% HP`); } },
+  phase: { tag: 'PHANTOM', col: '#c9b6ff', get name() { return L('유령', 'Phantom'); }, get tip() { return L('한 턴씩 번갈아 흐려짐 · 흐릴 땐 공이 지나가고 피해도 없음', 'Fades every other turn · then balls pass through and it takes no damage'); } },
+  drift: { tag: 'DRIFT', col: '#7fd8ff', get name() { return L('이동', 'Drift'); }, get tip() { return L('턴마다 화살표 쪽으로 한 칸 이동', 'Slides one cell the way its arrow points, every turn'); } },
+  nest: { tag: 'NEST', col: '#ffc46b', get name() { return L('둥지', 'Nest'); }, get tip() { return L(`턴마다 주변 빈칸에 작은 벽돌을 ${BAL.bossNest}개씩 낳음`, `Lays ${BAL.bossNest} small bricks in the free cells round it, every turn`); } },
+  steel: { tag: 'STEEL', col: '#cfd8e8', get name() { return L('강철', 'Steel'); }, get tip() { return L(`체력 ${fmtMul(bossSkillHpAt('steel', STG.s || 0))}배 · 쓰러뜨리면 골드 ${BAL.bossSteelGold}배`, `${fmtMul(bossSkillHpAt('steel', STG.s || 0))}x HP · ${BAL.bossSteelGold}x gold when it goes down`); } },
+  bomb: { tag: 'BLAST', col: '#ff8a3d', get name() { return L('폭발', 'Blast'); }, get tip() { return L('쓰러질 때 크게 터져 주변 벽돌에 큰 피해', 'Blows up when it goes down, hitting the bricks round it hard'); } },
+};
+const skillNames = sk => sk.map(k => BOSS_SKILLS[k].name).join(' + ');
 // One entry per stage of the campaign: its name and theme(s). Stage s uses landscape s (24-landscapes.js).
 const STAGE_PLAN = [
   { t: ['plain'], ko: '첫걸음', en: 'First steps' },
@@ -41,12 +57,12 @@ const STAGE_PLAN = [
   { t: ['shield'], ko: '협곡의 지층', en: 'Canyon strata' },
   { t: ['nest'], ko: '바오밥 둥지', en: 'Baobab nests' },
   { t: ['laser'], ko: '노을 위 레이저', en: 'Lasers over the sunset' },
-  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2 },
+  { t: ['bomb', 'chest'], ko: '에게해 보물선', en: 'Aegean treasure ship', gold: 2, boss: ['bomb', 'armor'] },
   { t: ['phase'], ko: '오로라 유령', en: 'Aurora ghosts' },
   { t: ['drift'], ko: '떠다니는 빙산', en: 'Drifting icebergs' },
   { t: ['regen'], ko: '다시 쌓이는 눈', en: 'Snow that piles back' },
   { t: ['shield'], ko: '구름 기둥 성벽', en: 'Walls of cloud pillars' },
-  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true },
+  { t: ['slime', 'regen'], ko: '안개 늪', en: 'Misty marsh', gold: 2, all: true, boss: ['slime', 'regen', 'drift'] },
   { t: ['nest'], ko: '별빛 초원의 둥지', en: 'Nests on the starlit steppe' },
   { t: ['laser'], ko: '관측소의 레이저', en: 'Observatory lasers' },
   { t: ['drift'], ko: '모래 폭풍', en: 'Sandstorm' },
@@ -56,7 +72,7 @@ const STAGE_PLAN = [
   { t: ['slime'], ko: '폭포의 이끼', en: 'Waterfall moss' },
   { t: ['shield'], ko: '사원의 수호자', en: 'Temple guardians' },
   { t: ['bomb'], ko: '화산 폭발', en: 'Eruption' },
-  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true },
+  { t: ['slime', 'drift'], ko: '백워터', en: 'Backwaters', gold: 2, all: true, boss: ['slime', 'drift', 'nest'] },
   { t: ['laser'], ko: '네온 거리', en: 'Neon streets' },
   { t: ['drift'], ko: '러시아워', en: 'Rush hour' },
   { t: ['phase'], ko: '항구의 밤', en: 'Harbour night' },
@@ -66,7 +82,7 @@ const STAGE_PLAN = [
   { t: ['chest'], ko: '보물창고', en: 'The treasury' },
   { t: ['nest'], ko: '구름 위 둥지', en: 'Nests above the clouds' },
   { t: ['regen'], ko: '대리석 궁전', en: 'Marble palace' },
-  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true },
+  { t: ['shield', 'steel'], ko: '최후의 장벽', en: 'The last wall', gold: 2, all: true, boss: ['armor', 'steel', 'regen'] },
 ];
 // Past stage 40 the plain stages would be too tame: the repeats mix two themes instead.
 const REPEAT_PLAIN = [['bomb', 'drift'], ['slime', 'laser'], ['phase', 'nest']];
@@ -145,9 +161,30 @@ function levelInfo(g) {
   const M = themeMix(keys, s, all ? P.t : null);
   const last = l === LEVELS_PER_STAGE - 1, trick = last ? trickOf(s) : null;
   return { g, s, l, id: `${s + 1}-${l + 1}`, bosses: trick ? 1 : last ? 3 : 2, stageBoss: last, trick, faces: !trick, // faces: v3.23 structures (shield lines, bossTop)
-    bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'],
+    bossList: trick ? ['stage'] : last ? ['boss', 'boss', 'stage'] : ['boss', 'main'], bossSkills: bossSkillsOf(s, l, last, trick, all),
     hpMul: BAL.levelHp(g) * BAL.classicHard(g) * (trick ? 1 : BAL.structHp(g) * M.hp * stageHp(s)), goldMul: Math.pow(BAL.goldGrowth, g),
     themes: keys, all, mix: M.mix, mod: M.mod, shield: M.shield, gold: P.gold || 1, get text() { return stageText(s); }, land: s };
+}
+// The skills of each boss a level sends (in bossList order; see THEME_BOSS). BAL.bossSkill overrides them (benches).
+function bossSkillsOf(s, l, last, trick, all) {
+  const n = trick ? 1 : last ? 3 : 2, none = () => Array.from({ length: n }, () => []);
+  if (trick || BAL.bossSkill === 'off') return none();
+  if (BAL.bossSkill) return Array.from({ length: n }, () => BAL.bossSkill.split('+'));
+  const P = stagePlan(s), own = (all ? P.t : stageThemes(s)).map(k => THEME_BOSS[k]).filter(Boolean), m = own.length;
+  if (!m) return none();
+  return Array.from({ length: n }, (_, i) => last && i === n - 1 ? (P.boss || own) : [own[(l + i) % m]]);
+}
+// A boss skill's HP factor at stage s (as themeHpAt), and what a ball hitting boss br on a face deals (1 top, 2 below,
+// 0 a side; an armoured boss is plated below and on the sides).
+function bossSkillHpAt(k, s) {
+  const v = BAL.bossSkillHp[k] || 1;
+  if (typeof v === 'number') return v;
+  return v[0] * Math.pow(v[1] / v[0], clamp((s - 6) / 24, 0, 1));
+}
+const hasSk = (br, k) => !!br.sk && br.sk.includes(k);
+function bossFace(br, f) {
+  const A = hasSk(br, 'armor');
+  return f === 1 ? BAL.bossTop : f === 2 ? (A ? BAL.armorBelow : BAL.bossBelow) : (A ? BAL.armorSide : BAL.bossSide);
 }
 // v3.28: each stage's HP against v3.27, so the themes keep the curve BAL.structM was tuned to (v3.23-v3.25) with the
 // old mixes. It began as the part of structM a fit of those levels put down to their mix; then each stage's first level
@@ -195,7 +232,8 @@ function bossAt(t) {
   if (S.nextBossTurn === null || t < S.nextBossTurn) return null;
   const rank = nextBossRank();
   if (!rank || S.bricks.some(b => b.type === 'boss' && !b.dead)) return null;
-  return { rank, span: STG.faces ? BAL.bossSpans[rank] : BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() };
+  const sk = STG.bossSkills ? STG.bossSkills[S.bossIdx] || [] : [];
+  return { rank, sk, span: STG.faces ? BAL.bossSpans[rank] : BOSS_KIND[rank].span, hpMul: BOSS_KIND[rank].hp() * sk.reduce((m, k) => m * bossSkillHpAt(k, STG.s), 1) };
 }
 const isBigBoss = br => br.rank === 'main' || br.rank === 'stage';
 

@@ -4,7 +4,7 @@ const W = 420, H = 816, COLS = 7, CW = 60, RH = 36, TOP = 76, ROWS = 17;
 // TOP is the ceiling the balls bounce off. One row below it stays empty for good (v3.8): the brick
 // grid starts at GY, so a ball that slips through a gap runs along the top of the wall.
 const GY = TOP + RH;
-const GAME_VER = '3.29'; // shown in settings, with the Android app's version when inside the app
+const GAME_VER = '3.30'; // shown in settings, with the Android app's version when inside the app
 const FB = GY + ROWS * RH;    // red line (724): a brick reaching it costs HP
 const LY = FB + 28;           // launcher line (752)
 // v3.24 launch pad: a ring around the launcher ball to rest a thumb on (radius), the touch area that
@@ -109,6 +109,20 @@ const BAL = {
   allW: 0.25, // all-out stages (10, 20, 30, 40): each theme met before comes at this share of its strength, beside the own ones at mixW
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
+  // v3.30 boss skills (35-stages.js BOSS_SKILLS): a classic boss has the stronger form of its stage's theme bricks.
+  // bossSkillHp: each skill's boss HP factor, [early, late] as themeHp (stage 7 and stage 31), so a boss with a skill takes
+  // about as long to beat as one without (DESIGN.md v3.30); steel's is the skill itself (and bossSteelGold its gold).
+  // armorBelow/armorSide: an armoured boss's plate below and on its sides (its top takes bossTop). bossRegen: the share of its
+  // max HP a regrowing boss heals at a turn's end, [hit that turn, not hit]. bossSlime: the share of its max HP a slime boss
+  // gets back up with, once. bossNest: small bricks a nesting boss lays a turn. bossBomb: a bomb boss's blast when it goes
+  // down, radius in cells and damage (x a new brick's HP, plus x the run's damage).
+  // bossSkill: benches only ('off': no boss has a skill; a key, or keys joined by '+': every classic boss has those).
+  bossSkillHp: { armor: [1, 1], regen: [1, 1], slime: [1, 1], phase: [1, 1], drift: [1, 1], nest: [1, 1], steel: [1.5, 1.5], bomb: [1, 1] },
+  armorBelow: 0.2, armorSide: 0.5, bossRegen: [0.05, 0.15], bossSlime: 0.5, bossNest: 2, bossSteelGold: 2,
+  bossBomb: { rad: 2.6, hp: 2, dmg: 4 }, bossSkill: '',
+  // v3.30: no BRICK RUSH and no DOUBLE ROW while a classic level's final boss (the main boss, or the stage boss) is out: one
+  // row a turn, since clearing the rest no longer gets you anywhere (0: the old way, benches only)
+  finalCalm: 1,
   powerStep: 0.27, // 공격력 card: + this many units of the run's base damage (v3.28: 0.27, was 0.4; v3.22: 0.4, was 0.6)
   hpBossRef: 0, // 1: a boss takes the HP share of an ordinary brick of this turn (0: none of it)
   // v3.24: classic bosses are narrower (cells of 7): a plain boss 2 (was 3), a main or stage boss 3 (was 5),

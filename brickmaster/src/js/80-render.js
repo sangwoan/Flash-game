@@ -298,10 +298,10 @@ function bossSheen(br, w, h, now) {
   ctx.restore();
 }
 // The big crown that sits on the main boss's top edge.
-function bigCrown(cx, by, stage) {
+function bigCrown(cx, by, stage, a = 1) { // a: 0.35 on a faded phantom boss (v3.30)
   ctx.save(); ctx.translate(cx, by); if (stage) ctx.scale(1.18, 1.18);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(glow(TH.css.gold), -30, -34, 60, 52);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8 * a; ctx.drawImage(glow(TH.css.gold), -30, -34, 60, 52);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
   const g = ctx.createLinearGradient(0, -17, 0, 3); g.addColorStop(0, '#fff6c2'); g.addColorStop(1, '#ffae00');
   ctx.fillStyle = g; ctx.strokeStyle = 'rgba(90,45,0,.55)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(-15, 3); ctx.lineTo(-16, -10); ctx.lineTo(-8, -3); ctx.lineTo(0, -15); ctx.lineTo(8, -3); ctx.lineTo(16, -10); ctx.lineTo(15, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -314,7 +314,8 @@ function bigCrown(cx, by, stage) {
 // On top of the other bricks: a double gold frame with corner ornaments and sparks running around
 // it. Drawn after all bricks so neighbours never cover it.
 function drawBossDecor(br, now) {
-  const x = br.X + (br.kx || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, gold = TH.css.gold;
+  if (br.faded) return; // (v3.30: a phantom boss's frame fades with it)
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, gold = TH.css.gold;
   ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = gold;
   ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 180); ctx.lineWidth = 1.6; brickPath(-3.5, -3.5, w + 7, h + 7); ctx.stroke();
   ctx.globalAlpha = 0.4; ctx.lineWidth = 1; brickPath(-7, -7, w + 14, h + 14); ctx.stroke();
@@ -349,14 +350,85 @@ function brickDone() {
   ctx.lineJoin = bJoin; ctx.textAlign = bAlign; ctx.textBaseline = bBase;
 }
 // v3.28 theme bricks. A faded phantom brick: a dashed outline and a dim number, nothing to hit.
-function drawFaded(br) {
-  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0;
+// (v3.30: a faded phantom boss too, with its name and skill badges)
+function drawFaded(br, now) {
+  const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, t = br.fadeT || 0, boss = br.type === 'boss';
   ctx.setTransform(bA, bB, bC, bD, bA * x + bC * y + bE, bB * x + bD * y + bF);
   ctx.globalAlpha = 0.14 + 0.5 * t; ctx.fillStyle = THEME_COL.phase; brickPath(0, 0, w, h); ctx.fill();
-  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
-  ctx.fillStyle = THEME_COL.phase; ctx.fillText(fmt(br.hp), w / 2, h / 2 + 1);
+  ctx.globalAlpha = 0.7; ctx.strokeStyle = THEME_COL.phase; ctx.lineWidth = boss ? 2 : 1.5; ctx.setLineDash([4, 4]); brickPath(1, 1, w - 2, h - 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalAlpha = 0.55; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = boss ? br._font || `${TH.numWeight || ''} ${TH.numSize}px ${TH.num}` : `${TH.numWeight || ''} ${TH.numSize - 1}px ${TH.num}`;
+  ctx.fillStyle = THEME_COL.phase; ctx.fillText(boss ? BOSS_LABEL[br.rank || 'boss'] + ' ' + fmt(br.hp) : fmt(br.hp), w / 2, h / 2 + 1);
   brickDone();
+}
+// v3.30 boss skills, drawn on the boss: armour plates down its sides (lit when a ball glances off), a heal glow and a green rim
+// (regen), slime drips, a dashed rim on a solid phantom (it fades next turn), steel rivets (the rest: bossOverlay).
+function bossMarks(br, w, h, now) {
+  const sk = br.sk;
+  if (sk.includes('armor')) {
+    ctx.save(); brickPath(0, 0, w, h); ctx.clip();
+    for (const x0 of [0, w - 7]) {
+      const gr = ctx.createLinearGradient(x0, 0, x0 + 7, 0);
+      gr.addColorStop(0, x0 ? '#3b4458' : '#e4ebf7'); gr.addColorStop(0.5, '#97a3bb'); gr.addColorStop(1, x0 ? '#e4ebf7' : '#3b4458');
+      ctx.fillStyle = gr; ctx.fillRect(x0, -1, 7, h + 2);
+      ctx.fillStyle = '#eef3ff'; for (const yy of [6, h - 11]) { ctx.beginPath(); ctx.arc(x0 + 3.5, yy, 1.2, 0, 6.283); ctx.fill(); }
+    }
+    if (br.plateSide > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plateSide * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(0, 0, 7, h); ctx.fillRect(w - 7, 0, 7, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    ctx.restore();
+  }
+  if (sk.includes('regen')) {
+    if (br.heal > 0) { ctx.globalAlpha = br.heal * 0.5; ctx.fillStyle = BOSS_SKILLS.regen.col; brickPath(0, 0, w, h); ctx.fill(); }
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(now / 300); ctx.strokeStyle = BOSS_SKILLS.regen.col; ctx.lineWidth = 2.4; brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (sk.includes('slime')) {
+    const wob = Math.sin(now / 220) * 2; ctx.fillStyle = BOSS_SKILLS.slime.col; ctx.globalAlpha = 0.85;
+    for (const [fx, len] of [[0.22, 5 + wob], [0.5, 7 - wob], [0.78, 4 + wob]]) { rr(w * fx - 3, h - 2, 6, len, 3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  if (sk.includes('phase')) {
+    ctx.globalAlpha = 0.6 + 0.35 * Math.sin(now / 260); ctx.strokeStyle = BOSS_SKILLS.phase.col; ctx.lineWidth = 2.4; ctx.setLineDash([6, 4]);
+    brickPath(1.2, 1.2, w - 2.4, h - 2.4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (sk.includes('steel')) {
+    ctx.fillStyle = 'rgba(30,34,48,.8)'; const i = sk.includes('armor') ? 9 : 4;
+    for (const [rx, ry] of [[i, 5], [w - i - 3, 5], [i, h - 11], [w - i - 3, h - 11]]) ctx.fillRect(rx, ry, 3, 3);
+  }
+}
+// Drawn after all the bricks, so nothing covers them: the drift arrow just outside the side the boss moves to next, a bomb
+// boss's lit fuse and the skill badges.
+function bossOverlay(br, now) {
+  const sk = br.sk, w = br.Wd, h = br.Ht;
+  ctx.save(); ctx.translate(br.X + (br.kx || 0) + (br.ox || 0), br.Y + br.oy + (br.ky || 0));
+  if (br.faded) ctx.globalAlpha = 0.6;
+  if (sk.includes('drift')) {
+    const r = br.dir === 1, bob = Math.sin(now / 200) * 2, cx = r ? w + 9 + bob : -9 - bob, cy = h / 2, ux = r ? 1 : -1;
+    ctx.fillStyle = BOSS_SKILLS.drift.col; ctx.beginPath(); ctx.moveTo(cx + ux * 6, cy); ctx.lineTo(cx - ux * 4, cy - 7); ctx.lineTo(cx - ux * 4, cy + 7); ctx.closePath(); ctx.fill();
+  }
+  if (sk.includes('bomb') && !br.faded) { // a fuse out of the top right corner, burning
+    ctx.strokeStyle = '#e8c79a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(w - 12, 2); ctx.quadraticCurveTo(w - 5, -9, w + 3, -8); ctx.stroke(); ctx.lineCap = 'butt';
+    const fl = 0.7 + 0.3 * Math.sin(now / 45) * Math.sin(now / 71);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl; ctx.drawImage(glow(BOSS_SKILLS.bomb.col), w + 3 - 11, -8 - 11, 22, 22);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(w + 3, -8, 1.8 + fl, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  }
+  skillBadges(br, w, now);
+  ctx.restore();
+}
+// A round badge per skill on the boss's top edge, from the left: the skill's colour and a small sign.
+function skillBadges(br, w, now) {
+  const sk = br.sk, R = 7.5, a0 = ctx.globalAlpha;
+  for (let i = 0; i < sk.length; i++) {
+    const k = sk[i], col = BOSS_SKILLS[k].col, x = 11 + i * 18, y = -1;
+    ctx.fillStyle = 'rgba(10,12,24,.92)'; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath();
+    if (k === 'armor') { ctx.moveTo(x - 3.6, y - 3.6); ctx.lineTo(x + 3.6, y - 3.6); ctx.lineTo(x + 3.6, y); ctx.quadraticCurveTo(x + 3.4, y + 3.4, x, y + 4.4); ctx.quadraticCurveTo(x - 3.4, y + 3.4, x - 3.6, y); ctx.closePath(); ctx.fill(); }
+    else if (k === 'regen') { ctx.fillRect(x - 4, y - 1.2, 8, 2.4); ctx.fillRect(x - 1.2, y - 4, 2.4, 8); }
+    else if (k === 'slime') { ctx.moveTo(x, y - 4.5); ctx.quadraticCurveTo(x + 4.2, y + 0.5, x, y + 4); ctx.quadraticCurveTo(x - 4.2, y + 0.5, x, y - 4.5); ctx.fill(); }
+    else if (k === 'phase') { ctx.arc(x, y - 0.5, 3.4, Math.PI, 0); ctx.lineTo(x + 3.4, y + 4); ctx.lineTo(x + 1.7, y + 2.8); ctx.lineTo(x, y + 4); ctx.lineTo(x - 1.7, y + 2.8); ctx.lineTo(x - 3.4, y + 4); ctx.closePath(); ctx.globalAlpha = a0 * (0.6 + 0.4 * Math.sin(now / 260)); ctx.fill(); ctx.globalAlpha = a0; }
+    else if (k === 'drift') { ctx.moveTo(x - 4.5, y); ctx.lineTo(x - 1.5, y - 3); ctx.lineTo(x - 1.5, y + 3); ctx.closePath(); ctx.moveTo(x + 4.5, y); ctx.lineTo(x + 1.5, y - 3); ctx.lineTo(x + 1.5, y + 3); ctx.closePath(); ctx.fill(); }
+    else if (k === 'nest') { ctx.ellipse(x, y + 0.4, 2.9, 3.8, 0, 0, 6.283); ctx.fill(); }
+    else if (k === 'steel') { for (let a = 0; a < 6; a++) { const an = a * Math.PI / 3 + Math.PI / 6; ctx.lineTo(x + Math.cos(an) * 4, y + Math.sin(an) * 4); } ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(10,12,24,.92)'; ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 6.283); ctx.fill(); }
+    else if (k === 'bomb') { ctx.arc(x - 0.6, y + 0.8, 3.2, 0, 6.283); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 1.6, y - 1.6); ctx.lineTo(x + 3.6, y - 3.8); ctx.stroke(); }
+  }
 }
 // The marks on the other theme bricks: an arrow for the next move (drift), a plus that glows when it heals
 // (regen), a dashed rim on a solid phantom brick (it fades next turn), an egg (nest), a ring round a chick.
@@ -395,7 +467,7 @@ function drawBrick(br, now) {
     if (br.flash > 0) { ctx.globalAlpha = br.flash * 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, br.Wd, br.Ht); ctx.globalAlpha = 1; }
     ctx.setTransform(bA, bB, bC, bD, bE, bF); return;
   }
-  if (br.faded) { drawFaded(br); return; }
+  if (br.faded) { drawFaded(br, now); return; }
   const x = br.X + (br.kx || 0) + (br.ox || 0), y = br.Y + br.oy + (br.ky || 0), w = br.Wd, h = br.Ht, f = br.flash;
   // a shrunk slime is drawn smaller (squashing down when it shrinks); a nest's chick (v3.28) smaller still, growing as it hatches
   const sk = br.shrunk ? 0.85 + 0.15 * (br.pop || 0) : br.chick ? 0.74 * (1 - 0.45 * (br.pop || 0)) : 1;
@@ -426,6 +498,7 @@ function drawBrick(br, now) {
     if (br.plate > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = br.plate * 0.75; ctx.fillStyle = '#9fc2ff'; ctx.fillRect(2, h - 7, w - 4, 7); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (br.type === 'boss' && S.lv.headshot) weakTop(w, now);
   }
+  if (br.sk) bossMarks(br, w, h, now);
   drawCracks(br, w, h);
   const spr = TH.brick === 'neonx'; // the neon bricks' overlays come from brickSprite too
   if (spr && f > 0.25) { // hit: the edge splits into red/cyan for a moment
@@ -1512,9 +1585,10 @@ function draw(now) {
   ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, H - TOP); ctx.clip();
   brickBase(); for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead) drawBrick(br, now); }
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) drawBossDecor(br, now); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.sk) bossOverlay(br, now); }
   ctx.restore();
   // the crown sits on the main boss's top edge, even when that pokes above the field
-  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage'); }
+  for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && br.type === 'boss' && isBigBoss(br)) bigCrown(br.X + (br.kx || 0) + (br.ox || 0) + br.Wd / 2, br.Y + br.oy + (br.ky || 0) + 1 + Math.sin(now / 320) * 1.5, br.rank === 'stage', br.faded ? 0.35 : 1); }
 
   // laser beams
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';

@@ -13,7 +13,7 @@ const TRIALS = ([snap, G, n, aimMode, seed, balj, pref]) => {
     const N = COLS * Gm.ROWS, occ = new Uint8Array(N), wB = new Float32Array(N), wT = new Float32Array(N), wS = new Float32Array(N);
     for (const br of S.bricks) if (!br.dead && !br.faded && !ITEM[br.type] && br.r >= 0 && br.r < Gm.ROWS) for (let k = 0; k < br.span; k++) {
       const i = br.r * COLS + br.c + k; occ[i] = 1;
-      if (br.type === 'boss' && B.stg.faces) { wB[i] = BL.bossBelow * bp; wT[i] = BL.bossTop * tm * bp; wS[i] = BL.bossSide * bp; }
+      if (br.type === 'boss' && B.stg.faces) { const F = B.bossFace || ((b, f) => f === 1 ? BL.bossTop : f === 2 ? BL.bossBelow : BL.bossSide); wB[i] = F(br, 2) * bp; wT[i] = F(br, 1) * tm * bp; wS[i] = F(br, 0) * bp; } // (v3.30: an armoured boss's faces)
       else { wB[i] = br.armor ? BL.shieldBelow : 1; wT[i] = tmR; wS[i] = 1; }
     }
     const cell = (x, y) => { const c = Math.floor(x / CW), r = Math.floor((y - Gm.GY) / Gm.RH); return r >= 0 && r < Gm.ROWS && c >= 0 && c < COLS && occ[r * COLS + c] ? r * COLS + c : -1; };

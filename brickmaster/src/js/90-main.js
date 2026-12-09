@@ -206,6 +206,8 @@ window.__bm = {
   topMul: () => topMul(), // 헤드샷's multiplier on hits from above (the aiming bots weigh tops with it)
   aimPath: () => aimPath(), // the aim guide's dots for the current aim (trick-level checks)
   themeTurn: () => themeTurn(), // v3.28 tests: run the end-of-turn theme step
+  bossTurn: () => bossTurn(), bossFace: (br, f) => bossFace(br, f), BOSS_SKILLS, // v3.30 boss skills (tests; the aiming bots weigh a boss's faces)
+  hit: (br, d) => dealDamage(br, d, false), // tests: damage a brick as a skill would
   UPG,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },

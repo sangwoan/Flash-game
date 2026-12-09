@@ -78,7 +78,10 @@ function endTurn() {
     rebuildGrid(); S.rushSpawn = rush; spawnRow(S.turn, true); S.rushSpawn = false;
     if (rush) for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (br.r === 0 && !br.dead && !isItem(br) && br.type !== 'boss') { br.rush = true; if (br.type === 'chest') br.type = 'n'; } }
   };
-  if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
+  // v3.30: once the final boss is out (the main boss, or a 5th level's stage boss) a classic level gets one row a turn: no
+  // BRICK RUSH or DOUBLE ROW for clearing the rest, which no longer gets you anywhere
+  const calm = BAL.finalCalm && !STG.endless && S.bricks.some(b => !b.dead && b.type === 'boss' && isBigBoss(b));
+  if (S.hp > 0 && !calm && S.turn >= BAL.doubleRowFrom && left <= BAL.rushLeft && lowest <= Math.floor(ROWS / 2)) {
     // BRICK RUSH: the field is nearly empty, so 4-5 rows drop at once (never pushing the lowest brick
     // within rushSafe rows of the red line)
     const want = BAL.rushRows[Math.floor(rnd() * BAL.rushRows.length)];
@@ -90,12 +93,12 @@ function endTurn() {
     // the field is being kept clear: a second row drops in at once, so there is always more to break
     let top = 0;
     for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) top = Math.max(top, br.r); }
-    if (S.hp > 0 && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
+    if (S.hp > 0 && !calm && S.turn >= BAL.doubleRowFrom && top <= BAL.doubleRowDepth && S.turn - S.lastDouble >= BAL.doubleRowGap) {
       extraRow(false); S.doubles++; S.lastDouble = S.turn;
       pushWord({ s: 'DOUBLE ROW', life: 1.1, max: 1.1, y: H * 0.46, size: 18 }); shake(3); sfx.whoosh();
     }
   }
-  if (S.hp > 0) themeTurn();
+  if (S.hp > 0) { themeTurn(); bossTurn(); }
   S.combo = 0; S.timeScale = 1; S.fever = false; S.comboMile = 0;
   let low = 0;
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i]; if (!br.dead && !isItem(br)) low = Math.max(low, br.r); }
@@ -139,6 +142,45 @@ function themeTurn() {
     const w = ways(); br.dir = can(d) || !w.length ? d : w[Math.floor(rnd() * w.length)]; // the arrow shows the next move
   }
   for (const br of live) if (br.phase) { br.faded = !br.faded; br.fadeT = 1; }
+  rebuildGrid();
+}
+
+// v3.30 boss skills at the end of a turn, after the theme bricks (from the turn after the boss came): a regrowing boss heals
+// (BAL.bossRegen: more when nothing hit it), a drifting one slides a cell sideways (turning back at a wall or a brick), a
+// nesting one lays BAL.bossNest small bricks in free cells round it (none in the lowest rows, as nests), a phantom one fades
+// in or out. Only one boss is ever on the field.
+function bossTurn() {
+  const bo = S.bricks.find(b => !b.dead && b.type === 'boss' && b.sk);
+  if (!bo || bo.born >= S.turn) return;
+  if (hasSk(bo, 'regen') && bo.hp < bo.maxHp) {
+    const h = Math.min(bo.maxHp - bo.hp, bo.maxHp * BAL.bossRegen[bo.hitTurn === S.turn - 1 ? 0 : 1]);
+    bo.hp += h; bo.heal = 1;
+    texts.push(mkText(bo.X + bo.Wd / 2, bo.Y + 2, '+' + fmt(h), BOSS_SKILLS.regen.col, 1, 13));
+  }
+  if (hasSk(bo, 'drift')) { // (an item in the way slips round to the cell the boss leaves)
+    const cell = d => d === 1 ? bo.c + bo.span : bo.c - 1;
+    const open = d => { const c = cell(d), o = c >= 0 && c < COLS ? grid[bo.r * COLS + c] : bo; return !o || isItem(o); };
+    const d = open(bo.dir) ? bo.dir : 4 - bo.dir; // 1 right, 3 left
+    if (open(d)) {
+      const it = grid[bo.r * COLS + cell(d)], left = d === 1 ? bo.c : bo.c + bo.span - 1, x0 = bo.X + (bo.ox || 0);
+      bo.c += d === 1 ? 1 : -1; setRect(bo); bo.ox = x0 - bo.X; // glides from where it was drawn
+      if (it) { const ix = it.X + (it.ox || 0); it.c = left; setRect(it); it.ox = ix - it.X; }
+      rebuildGrid();
+    }
+    bo.dir = open(d) ? d : 4 - d; // the arrow shows the next move
+  }
+  if (hasSk(bo, 'nest')) {
+    const cells = [[bo.r, bo.c - 1], [bo.r, bo.c + bo.span]];
+    for (let k = 0; k < bo.span; k++) cells.push([bo.r - 1, bo.c + k], [bo.r + 1, bo.c + k]);
+    const opts = cells.filter(([r, c]) => r >= 0 && r < ROWS - 3 && c >= 0 && c < COLS && !grid[r * COLS + c]);
+    const hp = Math.max(1, Math.round(brickHp(S.turn) * BAL.nestHp));
+    for (let i = 0; i < BAL.bossNest && opts.length; i++) {
+      const [r, c] = opts.splice(Math.floor(rnd() * opts.length), 1)[0];
+      const ch = addBrick({ c, r, span: 1, type: 'n', hp, chick: true }, false);
+      ch.ox = bo.X + bo.Wd / 2 - CW / 2 - ch.X; ch.oy = bo.Y + bo.oy - ch.Y; ch.pop = 1; // it hops out of the boss
+    }
+  }
+  if (hasSk(bo, 'phase')) { bo.faded = !bo.faded; bo.fadeT = 1; }
   rebuildGrid();
 }
 
@@ -295,7 +337,7 @@ function choose(k, win) {
   else {
     lvlEl.hidden = true; S.phase = 'aim';
     // a boss that arrived while cards were waiting makes its entrance now
-    if (S.pendingEntrance) { const r = S.pendingEntrance; S.pendingEntrance = null; bossEntrance(r); }
+    if (S.pendingEntrance) { const e = S.pendingEntrance; S.pendingEntrance = null; bossEntrance(e.rank, e.sk); }
   }
 }
 
@@ -935,6 +977,7 @@ function updateFx(dt) {
   for (let i = 0; i < S.bricks.length; i++) { const br = S.bricks[i];
     if (br.flash > 0) br.flash = Math.max(0, br.flash - dt * 9);
     if (br.plate > 0) br.plate = Math.max(0, br.plate - dt * 5);
+    if (br.plateSide > 0) br.plateSide = Math.max(0, br.plateSide - dt * 5); // v3.30: an armoured boss's side plates
     if (br.pop > 0) br.pop = Math.max(0, br.pop - dt * 5); // a slime squashing down to its small size
     if (br.oy) { br.oy += (0 - br.oy) * Math.min(1, dt * 14); if (Math.abs(br.oy) < 0.3) br.oy = 0; }
     if (br.ox) { br.ox += (0 - br.ox) * Math.min(1, dt * 9); if (Math.abs(br.ox) < 0.3) br.ox = 0; } // v3.28: a drifting brick or a chick gliding in

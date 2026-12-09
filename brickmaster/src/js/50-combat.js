@@ -37,7 +37,7 @@ function dealDamage(br, d, crit) {
   br.hp -= d; br.flash = 1; S.hitT = S.turnTime; // (the fall speed-up waits for a quiet spell)
   br.kx = (br.kx || 0) + (br.kdx || 0) * 2.5; br.ky = (br.ky || 0) + (br.kdy || 0) * 2.5;
   if (crit) texts.push(mkText(br.X + br.Wd / 2, br.Y, 'CRIT ' + fmtDmg(Math.round(d * 10) / 10), TH.css.gold, 0.7, 9));
-  if (br.hp <= 1e-6) { if (br.type === 'slime' && !br.shrunk) shrinkSlime(br); else kill(br); }
+  if (br.hp <= 1e-6) { if ((br.type === 'slime' || hasSk(br, 'slime')) && !br.shrunk) shrinkSlime(br); else kill(br); }
 }
 
 // ---------- break feel ----------
@@ -207,7 +207,8 @@ function kill(br) {
     if (!S.cleared) S.nextBossTurn = Math.max(S.bossTurns ? S.bossTurns[S.bossIdx] : S.lastBossTurn + randIn(BAL.endlessGap), S.turn + BAL.bossRest);
     if (!S.cleared) gainXp(BAL.xpBoss); // no level-up popping over the clear
     S.flash = 0.6; S.flashCol = '255,255,255';
-    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
+    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (hasSk(br, 'steel') ? BAL.bossSteelGold : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
+    if (hasSk(br, 'bomb')) bossBlast(br, cx, cy); // v3.30
     if (big) mainBossDown(br);
     if (S.cleared && STG.trick) vaultBreak();
     if (S.cleared) showBanner('LEVEL CLEAR', L(`레벨 ${STG.id} 돌파!`, `Level ${STG.id} cleared!`), TH.css.gold);
@@ -227,14 +228,29 @@ function kill(br) {
   if (S.lv.fire > 0) S.blasts.push({ x: cx, y: cy, rad: CW * fireRad(S.lv.fire), dmg: (S.dmg * FIRE_K(S.lv.fire) + (boss ? 0 : br.maxHp) * FIRE_HP(S.lv.fire)) * S.mf.fire, kind: 'fire', t: 0.07 }); // v3.22: plus a share of the broken brick's starting HP, so it keeps up when bricks outgrow your power (v3.11: was x(1.5+n), r 1.1+0.2n)
 }
 
+// v3.30: a bomb boss going down blows up: a wide blast (BAL.bossBomb) on the bricks round it, a ring of fire and a word.
+function bossBlast(br, cx, cy) {
+  const B = BAL.bossBomb;
+  S.blasts.push({ x: cx, y: cy, rad: CW * B.rad, dmg: brickHp(S.turn) * B.hp + S.dmg * B.dmg, kind: 'bomb', t: 0.12 });
+  rings.push({ x: cx, y: cy, r: CW * B.rad, life: 0.5, max: 0.5, col: BOSS_SKILLS.bomb.col });
+  for (let i = 0; i < 3; i++) burst(br.X + br.Wd * (i + 0.5) / 3, cy, BOSS_SKILLS.bomb.col, 24, 420);
+  pushWord({ s: 'KABOOM', life: 1.1, max: 1.1, y: H * 0.5, size: 22, col: BOSS_SKILLS.bomb.col });
+  sfx.boom(); shake(10);
+}
 // A slime splits into up to two small bricks in free neighbouring cells.
 // A slime's first break doesn't kill it: it shrinks in place with 40% of its HP and holds on.
 // (It used to split into new bricks next to it, which looked like bricks popping up mid-turn.)
+// v3.30: a boss with the slime skill does the same once, getting back up with BAL.bossSlime of its HP.
 function shrinkSlime(br) {
-  br.shrunk = true; br.maxHp = br.hp = Math.max(1, Math.ceil(br.maxHp * 0.4)); br.pop = 1; br.flash = 1; br.cracks = null;
+  const boss = br.type === 'boss';
+  br.shrunk = true; br.maxHp = br.hp = Math.max(1, Math.ceil(br.maxHp * (boss ? BAL.bossSlime : 0.4))); br.pop = 1; br.flash = 1; br.cracks = null;
   const cx = br.X + br.Wd / 2, cy = br.Y + br.Ht / 2;
-  burst(cx, cy, TH.special.slime, 12, 200);
-  rings.push({ x: cx, y: cy, r: 40, life: 0.3, max: 0.3, col: TH.special.slime });
+  burst(cx, cy, TH.special.slime, boss ? 40 : 12, boss ? 340 : 200);
+  rings.push({ x: cx, y: cy, r: boss ? 120 : 40, life: boss ? 0.45 : 0.3, max: boss ? 0.45 : 0.3, col: TH.special.slime });
+  if (boss) {
+    pushWord({ s: 'SPLAT!', sub: L(`다시 일어남 · 체력 ${pct(BAL.bossSlime)}%`, `BACK UP · ${pct(BAL.bossSlime)}% HP`), life: 1.3, max: 1.3, y: H * 0.42, size: 22, col: TH.special.slime });
+    sfx.slime(); shake(8); buzz(60); return;
+  }
   texts.push(mkText(cx, br.Y, 'SPLAT', TH.special.slime, 0.7, 9));
   sfx.slime(); shake(1.5);
 }
@@ -409,16 +425,18 @@ function vaultBreak() {
 }
 // A ball off a steel plate (a shield brick or a boss, from below): the plate flashes and throws cold
 // sparks. The first few runs that meet one explain it once per run, at the spot (SAVE.tips counts).
+// v3.30: an armoured boss's side plates do the same on a side hit (sparks thrown sideways, br.plateSide lights them).
 function plateFx(br, b) {
-  br.plate = 1;
+  const side = b.face !== 2, sx = b.x < br.X + br.Wd / 2 ? -1 : 1;
+  if (side) br.plateSide = 1; else br.plate = 1;
   if (parts.length < partCap() - 100) for (let i = 0; i < 3; i++) {
-    const a = Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
-    parts.push(mkPart({ x: b.x, y: br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
+    const a = side ? (sx < 0 ? Math.PI : 0) + (rnd() - 0.5) * 1.6 : Math.PI / 2 + (rnd() - 0.5) * 1.6, v = 160 + rnd() * 180;
+    parts.push(mkPart({ x: side ? (sx < 0 ? br.X : br.X + br.Wd) : b.x, y: side ? b.y : br.Y + br.Ht, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, max: 0.26, size: 2.2, col: '#bcd4ff', kind: 'spark', rot: 0, vr: 0, g: 0 }));
   }
-  const boss = br.type === 'boss', k = boss ? 'bossLow' : 'plate';
+  const boss = br.type === 'boss', armor = boss && hasSk(br, 'armor'), k = armor ? 'bossArmor' : boss ? 'bossLow' : 'plate';
   if (!S.tipped[k] && (SAVE.tips[k] || 0) < 4) {
     S.tipped[k] = true; SAVE.tips[k] = (SAVE.tips[k] || 0) + 1;
-    texts.push(mkText(W / 2, br.Y + br.Ht + 22, boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
+    texts.push(mkText(W / 2, br.Y + br.Ht + 22, armor ? L('철갑 보스 · 아래와 옆이 철판 · 위를 노려요', 'Armoured boss · plated below and on the sides · hit the top') : boss ? L('보스도 아래는 강철판 · 옆이나 위를 노려요', 'Bosses are plated below · hit the sides or top') : L('아래는 강철판 · 틈으로 위를 노려요', 'Plated below · get above through the gap'), '#cfe0ff', 1.8, 11));
   }
 }
 // 헤드샷 (v3.25): a ball striking down with the card: sparks thrown up in the card's colour, the multiplier
@@ -474,10 +492,9 @@ function hitBrick(br, b) {
   // its top takes x1 too, no longer x3; b.face from collide; skills, lasers and blasts land in full)
   let plated = false;
   if (br.armor && b.face === 2) { d *= BAL.shieldBelow; plated = true; plateFx(br, b); }
-  else if (br.type === 'boss' && STG.faces) {
-    if (b.face === 1) d *= BAL.bossTop;
-    else if (b.face === 2) { d *= BAL.bossBelow; plated = true; plateFx(br, b); }
-    else d *= BAL.bossSide;
+  else if (br.type === 'boss' && STG.faces) { // (v3.30: an armoured boss is plated on its sides too, bossFace)
+    d *= bossFace(br, b.face);
+    if (b.face === 2 || (b.face !== 1 && hasSk(br, 'armor'))) { plated = true; plateFx(br, b); }
   }
   // 헤드샷 (v3.25): a ball coming down onto the brick, on its top or a side on the way down (collide only
   // turns vx round on a side hit, so vy still says which way the ball was going)

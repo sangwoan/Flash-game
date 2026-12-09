@@ -118,10 +118,11 @@ function spawnRow(t, slide = true) {
   const boss = bossAt(t);
   if (boss) {
     const c = Math.floor(rnd() * (COLS - boss.span + 1));
-    addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)) }, slide);
+    const bo = addBrick({ c, r: 0, span: boss.span, type: 'boss', rank: boss.rank, hp: h * boss.hpMul * (STG.faces ? BAL.bossHpK : 1), chapter: chapterOf(effTurn(t)), sk: boss.sk.length ? boss.sk : null, born: t }, slide);
+    if (hasSk(bo, 'drift')) bo.dir = rnd() < 0.5 ? 1 : 3; // v3.30 boss skills (bossTurn in 70-flow.js)
     for (let k = 0; k < boss.span; k++) used[c + k] = true;
     S.bossIdx++; S.lastBossTurn = t; S.nextBossTurn = null; // the next one is timed when this one dies
-    bossEntrance(boss.rank);
+    bossEntrance(boss.rank, bo.sk);
   }
   let placed = 0;
   // v3.23: a shield line, plated bricks all along the row but for shieldGaps open cells, the way
@@ -190,17 +191,23 @@ function burst(x, y, col, n, spd = 220) {
 }
 function shake(a) { S.shake = Math.min(14, S.shake + a * (RM ? 0.25 : 1)); }
 function showBanner(title, sub, col) { S.banner = { title, sub, col, life: 2, max: 2 }; }
-// Boss arrival. The main boss gets a longer banner, a red flash and a camera punch.
-function bossEntrance(rank) {
+// Boss arrival. The main boss gets a longer banner, a red flash and a camera punch. v3.30: the banner names its skills (sk),
+// and a skill met for one of the first two times explains itself in a banner after it.
+function bossEntrance(rank, sk) {
   // the level-up cards come first; the entrance plays when they are done (see choose)
-  if (S.pendingLevels > 0) { S.pendingEntrance = rank; return; }
+  if (S.pendingLevels > 0) { S.pendingEntrance = { rank, sk }; return; }
   sfx.boss();
-  if (rank === 'boss') {
-    showBanner('BOSS', STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming'), TH.css.hot);
-    return;
+  const with_ = sk ? ' · ' + skillNames(sk) : '';
+  if (rank === 'boss') showBanner('BOSS', (STG.endless ? L(`레벨 ${S.world + 1} 보스 등장`, `Level ${S.world + 1} boss incoming`) : S.bossIdx > 1 ? L('두 번째 보스 등장', 'Second boss incoming') : L('보스 등장', 'Boss incoming')) + with_, TH.css.hot);
+  else {
+    showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', (rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming')) + with_, TH.css.hot);
+    S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
+    S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
+    setTimeout(() => sfx.boss(), 260);
   }
-  showBanner(rank === 'stage' ? 'STAGE BOSS' : 'MAIN BOSS', rank === 'stage' ? L('스테이지 보스 등장', 'Stage boss incoming') : L('메인 보스 등장', 'Main boss incoming'), TH.css.hot);
-  S.banner.life = S.banner.max = 2.8; S.banner.warn = true; // hazard stripes on the banner
-  S.flash = 0.45; S.flashCol = '255,43,106'; S.pulse = 1; S.camZ = Math.max(S.camZ, 0.05); shake(12); buzz(140);
-  setTimeout(() => sfx.boss(), 260);
+  const k = sk && sk.find(k => (SAVE.tips['b_' + k] || 0) < 2);
+  if (k) {
+    SAVE.tips['b_' + k] = (SAVE.tips['b_' + k] || 0) + 1;
+    S.bannerNext = { title: 'BOSS SKILL · ' + BOSS_SKILLS[k].tag, sub: BOSS_SKILLS[k].tip, col: BOSS_SKILLS[k].col, life: 3.2, max: 3.2 };
+  }
 }
