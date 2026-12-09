@@ -157,6 +157,13 @@ const BAL = {
   // v3.22: classic only (endless keeps levelHp): a little harder the further you go, x e^(hardK·g^1.25):
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
   hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
+  // v3.30: the workshop's new levels (and Base Power kept at its cap, META.power p1) make a player who buys them stronger
+  // from about g 80, so classic HP rises with them: x shopHpPts, log-linear between the points, flat past the last
+  // (measured on the progress points of tools/qa ref/ws-old.json and ws-new.json, DESIGN.md v3.30).
+  shopHpPts: [[80, 1], [200, 1]],
+  shopHp: g => { const P = BAL.shopHpPts; if (g <= P[0][0]) return P[0][1];
+    for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [g0, a] = P[i - 1], [g1, b] = P[i]; return a * Math.pow(b / a, (g - g0) / (g1 - g0)); }
+    return P[P.length - 1][1]; },
   // v3.23: brick HP set again around the structures (shield lines, boss faces), one multiplier per
   // classic level (structM[g], 1-1 = index 0; levelInfo leaves trick vaults at x1). Each was tuned by a
   // progression bot that aims well, on the save it reached that level with: random aim clears about
