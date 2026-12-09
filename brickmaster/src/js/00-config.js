@@ -103,21 +103,22 @@ const BAL = {
   // tuned on those), [early, late] = stage 7 and stage 31 (benched at G20-40 and G130-170, DESIGN.md v3.28); a
   // two-theme stage takes each at mixW of its strength. theme: benches only, every classic level uses this theme
   // (a key of THEMES, or two joined by '+').
-  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [1.08, 0.99], laser: [0.93, 0.75], shield: [0.65, 0.63],
+  themeHp: { plain: [0.75, 0.70], bomb: [0.89, 0.92], slime: [0.68, 0.60], steel: [0.96, 0.9], laser: [0.93, 0.75], shield: [0.65, 0.63],
     chest: [2.03, 1.56], drift: [0.78, 0.75], regen: [0.77, 0.70], phase: [0.85, 0.71], nest: [0.70, 0.71] },
   mixW: 0.7, theme: '',
   allW: 0.25, // all-out stages (10, 20, 30, 40): each theme met before comes at this share of its strength, beside the own ones at mixW
   regenK: 0.25, // 재생 벽돌: heals this share of its max HP at the end of a turn in which nothing damaged it
   nestHp: 0.35, // 둥지: the small brick it lays each turn has this share of a new brick's HP
   // v3.30 boss skills (35-stages.js BOSS_SKILLS): a classic boss has the stronger form of its stage's theme bricks.
-  // bossSkillHp: each skill's boss HP factor, [early, late] as themeHp (stage 7 and stage 31), so a boss with a skill takes
-  // about as long to beat as one without (DESIGN.md v3.30); steel's is the skill itself (and bossSteelGold its gold).
+  // bossSkillHp: each skill's boss HP factor, [early, late] as themeHp (stage 7 and stage 31), so a level whose bosses have
+  // skills is about as hard to clear as without them (benched, DESIGN.md v3.30). Steel's is the skill itself (and
+  // bossSteelGold its gold); themeHp steel is x0.89 early and x0.91 late below its v3.28 value to make up for it.
   // armorBelow/armorSide: an armoured boss's plate below and on its sides (its top takes bossTop). bossRegen: the share of its
   // max HP a regrowing boss heals at a turn's end, [hit that turn, not hit]. bossSlime: the share of its max HP a slime boss
   // gets back up with, once. bossNest: small bricks a nesting boss lays a turn. bossBomb: a bomb boss's blast when it goes
   // down, radius in cells and damage (x a new brick's HP, plus x the run's damage).
   // bossSkill: benches only ('off': no boss has a skill; a key, or keys joined by '+': every classic boss has those).
-  bossSkillHp: { armor: [1, 1], regen: [1, 1], slime: [1, 1], phase: [1, 1], drift: [1, 1], nest: [1, 1], steel: [1.5, 1.5], bomb: [1, 1] },
+  bossSkillHp: { armor: [0.97, 0.79], regen: [0.49, 0.57], slime: [0.61, 0.75], phase: [0.36, 0.48], drift: [1.24, 1.1], nest: [0.84, 0.68], steel: [1.5, 1.5], bomb: [0.73, 0.85] },
   armorBelow: 0.2, armorSide: 0.5, bossRegen: [0.05, 0.15], bossSlime: 0.5, bossNest: 2, bossSteelGold: 2,
   bossBomb: { rad: 2.6, hp: 2, dmg: 4 }, bossSkill: '',
   // v3.30: no BRICK RUSH and no DOUBLE ROW while a classic level's final boss (the main boss, or the stage boss) is out: one
@@ -158,10 +159,11 @@ const BAL = {
   // +0.4% at 1-5, +4% at 5-5, +7% at 9-1, +14% at 15-1, +25% at 22-1, +41% at 30-5, +64% at 40-5 (DESIGN.md v3.22).
   hardK: 6.6e-4, classicHard: g => Math.exp(BAL.hardK * Math.pow(Math.max(0, g), 1.25)),
   // v3.30: the workshop's new levels (and Base Power kept at its cap, META.power p1) make a player who buys them stronger
-  // from about g 80, so classic HP rises with them: x shopHpPts, log-linear between the points, flat past the last
-  // (measured on the progress points of tools/qa ref/ws-old.json and ws-new.json, DESIGN.md v3.30).
-  shopHpPts: [[80, 1], [200, 1]],
-  shopHp: g => { const P = BAL.shopHpPts; if (g <= P[0][0]) return P[0][1];
+  // from about g 80, and one row a turn under the final boss (finalCalm) makes late levels a little easier, so classic HP
+  // rises: x lateHpPts, log-linear between the points, flat past the last (measured on the progress points of
+  // tools/qa ref/ws-old.json and ws-new.json, DESIGN.md v3.30).
+  lateHpPts: [[80, 1], [200, 1]],
+  lateHp: g => { const P = BAL.lateHpPts; if (g <= P[0][0]) return P[0][1];
     for (let i = 1; i < P.length; i++) if (g <= P[i][0]) { const [g0, a] = P[i - 1], [g1, b] = P[i]; return a * Math.pow(b / a, (g - g0) / (g1 - g0)); }
     return P[P.length - 1][1]; },
   // v3.23: brick HP set again around the structures (shield lines, boss faces), one multiplier per
