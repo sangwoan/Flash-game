@@ -71,7 +71,9 @@ The last line reads `41 checks, 0 failed, page errors 0`.
 A bench for one skill forces it on every classic boss in its theme, against the same theme without: `evalvar.sh rg-on
 '{"theme":"regen","bossSkill":"regen"}'` and `evalvar.sh rg-off '{"theme":"regen","bossSkill":"off"}'`.
 `BAL.bossSkillHp` comes from these pairs (DESIGN.md v3.30), so with the source as it is, `on` should now clear about as
-often as `off`. The boss HP slope came from two more pairs: `rg-hp13` against `rg-off`
+often as `off`. `python3 brickmaster/tools/qa/bossfit.py` prints the factors from the `out/ev-*` logs: `<k>-off` and `<k>-on`
+for every skill (`sh` armour, `rg`, `sl`, `ph`, `dr`, `ne`, `st`, `bo`), and `ph-fx`, `rg-fx`, `sl-fx` (the skill on with
+the factors written in the script, the first fit). The boss HP slope came from two more pairs: `rg-hp13` against `rg-off`
 (`'{"theme":"regen","bossSkill":"off","bossHpK":2.275}'`, classic boss HP x1.3) and steel on against off (its x1.5).
 
 The stage bosses with two or three skills (15-5, 20-5, 30-5, 40-5) and stage 10's steel bosses: the plan against no skills
@@ -103,8 +105,17 @@ The last line reads `44 checks, 0 failed, page errors 0`.
 
 The difficulty bench for the new economy runs the same progress points twice: `ref/ws-old.json` (old ladders, power one
 below its cap, as the progression bots had it) and `ref/ws-new.json` (the same points as a player buying cheapest-first
-would have them with the new ladders, from a model of the gold flow):
-`SNAPS=ref/ws-old.json NW=4 N=144 node dmgbench.js out/dmg.html 100,140,180 out/ws-old.json` and the same with `ws-new`.
+would have them with the new ladders, from a model of the gold flow). The reference is the old economy with `finalCalm` 0,
+that is v3.29's difficulty; `BAL.lateHpPts` is set so that the new economy, one row a turn under the final boss included,
+clears about as often:
+
+```
+SNAPS=ref/ws-old.json BALJ='{"finalCalm":0}' NW=4 N=144 node dmgbench.js out/dmg.html 70,100,140,180 out/ws-ref.json
+SNAPS=ref/ws-new.json NW=4 N=144 node dmgbench.js out/dmg.html 70,100,140,180 out/ws-new.json
+```
+
+To refit, run the new economy at two `lateHpPts` values a point (`BALJ='{"lateHpPts":[[70,1],[100,1.3],...]}'`) and
+interpolate the logit of clearing in log HP.
 
 ## Old build against the source, stage by stage (v3.28)
 
@@ -136,6 +147,9 @@ How a run works:
 - The aiming bot shoots, and level-up cards are picked at random.
 - Early points are G20, G30 and G40, with 288 runs each. Late points are G130 and G170, with 576 runs each.
 - On 4 cores this takes about 7 minutes.
+- Runs are not paired across variants. The bench seeds `Math.random`, but the game's `rnd` (`00-config.js`) keeps the
+  page's own, so the same variant twice gives different counts (G100 at the same HP: 474 and 465 of 576). Treat two
+  variants as independent samples.
 
 For the very start of the game, run G10 on its own:
 
