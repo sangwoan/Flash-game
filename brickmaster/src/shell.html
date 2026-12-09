@@ -120,6 +120,8 @@ h2{font-family:var(--disp);font-size:calc(var(--s)*20px*var(--dsz));color:var(--
 .pips{display:flex;flex-wrap:wrap;gap:calc(var(--s)*3px);margin-top:calc(var(--s)*5px)}
 .pips i{width:calc(var(--s)*8px);height:calc(var(--s)*8px);background:var(--line)}
 .pips i.on{background:var(--gold)}
+.pips i.x{border-radius:50%}
+.pips i.x0{margin-left:calc(var(--s)*5px)} /* v3.30: the levels past a line's old top */
 .lvtag{font:700 calc(var(--s)*11px) 'Chakra Petch',sans-serif;color:var(--gold);margin-left:calc(var(--s)*4px)}
 .meta .capnote{color:var(--gold);margin-top:calc(var(--s)*2px);word-break:keep-all}
 .buy{font-family:var(--disp);font-size:calc(var(--s)*9px*var(--dsz));min-width:calc(var(--s)*74px);padding:calc(var(--s)*10px) calc(var(--s)*8px);background:var(--gold);color:var(--btnInk);border:0;border-radius:calc(var(--s)*4px);cursor:pointer}
@@ -370,9 +372,10 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .mrow .mbar{grid-area:bar;height:calc(var(--s)*4px);border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
 .mrow .mbar u{display:block;height:100%;border-radius:999px;background:var(--c);box-shadow:0 0 calc(var(--s)*6px) var(--c)}
 .mrow small{grid-area:lv;font-size:calc(var(--s)*10.5px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow .ep{grid-area:ep;display:flex;gap:calc(var(--s)*3px)}
+.mrow .ep{grid-area:ep;display:grid;grid-template-columns:repeat(5,calc(var(--s)*8px));gap:calc(var(--s)*3px)} /* v3.30: ten boosts, the later five below */
 .mrow .ep u{width:calc(var(--s)*8px);height:calc(var(--s)*6px);border-radius:calc(var(--s)*2px);background:rgba(255,255,255,.14)}
 .mrow .ep u.on{background:var(--gold);box-shadow:0 0 calc(var(--s)*5px) var(--gold)}
+.mrow .ep u.x{height:calc(var(--s)*4px);border-radius:999px}
 .mrow .buy{grid-area:buy;min-width:0;width:100%;padding:calc(var(--s)*6px)}
 .buy.ghost{background:transparent;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);font-family:var(--ko);font-size:calc(var(--s)*12px);font-weight:700}
 .buy.ghost:disabled{background:transparent;color:var(--dim);border-color:rgba(255,255,255,.12)}

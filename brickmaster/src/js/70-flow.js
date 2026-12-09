@@ -54,6 +54,12 @@ function endTurn() {
       for (let i = 0; i < S.bricks.length; i++) { const o = S.bricks[i]; if (!o.dead && !isItem(o) && o.r >= ROWS - 2 && Math.abs(o.X + o.Wd / 2 - cx) < CW * 1.6) dealDamage(o, S.dmg * 3, false); }
       texts.push(mkText(cx, FB - 40, 'BLOCK', SHIELD_COL, 1, 12));
       shake(6); sfx.boom();
+      // v3.30: a boss the shield stops is pushed back, not beaten, and comes again after the usual rest. It used to vanish
+      // uncounted with no next boss timed, so the level could never be cleared.
+      if (br.type === 'boss') {
+        S.bossIdx--; S.nextBossTurn = S.turn + BAL.bossRest;
+        showBanner('BOSS BLOCKED', L(`보스를 밀어냈다 · ${BAL.bossRest}턴 뒤 다시 온다`, `Boss pushed back · back in ${BAL.bossRest} turns`), SHIELD_COL);
+      }
       continue;
     }
     hurt += br.type === 'boss' ? 2 : 1;
@@ -408,7 +414,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + 0.15 * SAVE.meta.gold + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + 0.2 * (SAVE.meta.goldAmp || 0)));
+  runGold = Math.floor((S.gold * (1 + metaV('gold') + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + metaV('goldAmp')));
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -508,14 +514,14 @@ function renderMetaTab(list) {
     const m = META[k], l = SAVE.meta[k], cap = metaMax(k), maxed = l >= cap, cost = metaCost(k, l);
     if (!metaOpen(k)) { soon.push(k); continue; } // milestone line not open yet: listed at the bottom
     const row = document.createElement('div'); row.className = 'meta' + (shopJust === k ? ' just' : '');
-    // capped upgrades show pips; 기본 화력 has no cap and shows its level instead
-    const pips = m.max <= 12 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('') : '';
+    // capped upgrades show pips (v3.30: the levels past the old top are round, after a gap); 기본 화력 has no cap and shows its level
+    const pips = m.max <= 15 ? Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}${m.omax !== undefined && i >= m.omax ? ' x' + (i === m.omax ? ' x0' : '') : ''}"></i>`).join('') : '';
     // 기본 화력 (v3.24): the level against its progress ceiling, and once there, where it rises next
     // at the ceiling: when it rises; a save from before v3.24 can sit above it, then: when it can buy again
     const capNote = k === 'power' && maxed ? (n => `<div class="md capnote">${l > cap
       ? (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 후 다시 구매`, `Max Lv ${cap} · buy again after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))
       : (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 시 +1`, `Max Lv ${cap} · +1 after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))}</div>`)(powerCapNext(l + 1)) : '';
-    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 12 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
+    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 15 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'buy';
     btn.textContent = maxed ? 'MAX' : fmtGold(cost);
@@ -551,9 +557,9 @@ function renderShopExtras(list) {
   const how = document.createElement('details'); how.className = 'mhow';
   how.innerHTML = `<summary>${L('숙련도와 카드 강화란?', 'What are mastery and boosts?')}</summary><p>${L('숙련도: 판이 끝나면 쓴 카드마다 카드 레벨만큼 점수(클리어 +2, 무한 모드는 1/5). 숙련 Lv1~10은 +1%, 11~20은 +2%, 21~30은 +3%씩 — 뒤로 갈수록 크지만 필요한 점수도 훨씬 많아요.',
     'Mastery: after each run every card you held earns its level in points (+2 on a clear, a fifth in endless). Levels 1-10 add +1% each, 11-20 +2%, 21-30 +3%; later levels are worth more but need far more points.')}</p>`
-    + `<p>${L('카드 강화: 골드로 카드마다 효과 +10%씩, 5단계까지. 숙련도 보너스에 더해져요.', 'Boosts: +10% card effect per level with gold, up to 5 levels, on top of mastery.')}</p>`;
+    + `<p>${L(`카드 강화: 골드로 카드마다 효과 +${pct(ENH_STEP)}%씩 ${ENH_OLD}단계, 그다음 +${pct(ENH_STEP2)}%씩 ${ENH_MAX - ENH_OLD}단계 더(최대 +${pct(enhBonus(ENH_MAX))}%). 숙련도 보너스에 더해져요.`, `Boosts: +${pct(ENH_STEP)}% card effect per level with gold for ${ENH_OLD} levels, then +${pct(ENH_STEP2)}% for ${ENH_MAX - ENH_OLD} more (up to +${pct(enhBonus(ENH_MAX))}%), on top of mastery.`)}</p>`;
   list.appendChild(how);
-  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L('카드마다 효과 +10%씩, 5단계까지 골드로 강화', '+10% card effect per level, up to 5 levels, bought with gold'), ENH_NEED));
+  if (!open) list.appendChild(soonRow(L('카드 강화', 'Card boosts'), L(`카드마다 골드로 강화, 효과 최대 +${pct(enhBonus(ENH_MAX))}%`, `Boost each card with gold, up to +${pct(enhBonus(ENH_MAX))}% effect`), ENH_NEED));
   const ms = document.createElement('div'); ms.className = 'mastery';
   const ks = Object.keys(UPG).filter(cardOpen).sort((a, b) => (SAVE.mastery[b] || 0) - (SAVE.mastery[a] || 0));
   for (const k of ks) {
@@ -563,7 +569,7 @@ function renderShopExtras(list) {
     el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><b>${UPG[k].name}</b><em>+${eff}%</em>`
       + `<span class="mbar"><u style="width:${(frac * 100).toFixed(1)}%"></u></span>`
       + `<small>${L('숙련', 'Mastery')} Lv${ml}${next ? ` · ${Math.floor(p)}/${next}` : ' · MAX'}</small>`
-      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}"></u>`).join('')}</span>`;
+      + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}${i >= ENH_OLD ? ' x' : ''}"></u>`).join('')}</span>`;
     if (open) {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy ghost';
       btn.textContent = l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`; btn.disabled = l >= ENH_MAX || SAVE.gold < cost;

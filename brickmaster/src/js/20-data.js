@@ -92,21 +92,31 @@ const SHIELD_COL = '#6ec8ff';
 // Permanent upgrades bought with gold in the workshop. Each next level costs the last price times a
 // step that itself grows (r0, r0 + dr, r0 + 2dr ...), so prices climb faster and faster. 기본 화력
 // has no cap: multiplying damage is how the player keeps up with inflating brick HP.
+// v3.30: the capped lines go on past their old top (omax) with smaller steps, so the workshop lasts the whole campaign
+// (before, a player who replays levels had every line but 기본 화력 full by stage 11). Level l >= omax costs x0 * xr^(l - omax),
+// priced on the classic income curve so a player who never replays a level buys the last ones around 38-1..40-5
+// (DESIGN.md v3.30). v(l) is a line's whole effect at level l, as the game reads it; desc shows what the next level adds.
 const dmgMult = P => Math.pow(BAL.dmgStep, P);
+// a line of steps a (levels 1..omax) then b (the levels after): its total at level l, and the step level l + 1 adds
+const twoStep = (a, b, omax) => ({ v: l => a * Math.min(l, omax) + b * Math.max(0, l - omax), st: l => l < omax ? a : b });
+const META_XP = twoStep(0.1, 0.05, 5), META_GOLD = twoStep(0.15, 0.05, 5), META_BG = twoStep(0.3, 0.1, 5), META_GA = twoStep(0.2, 0.1, 5), META_BD = twoStep(0.15, 0.05, 5);
+const ampV = l => Math.pow(1.15, Math.min(l, 5)) * Math.pow(1.05, Math.max(0, l - 5)), ampSt = l => l < 5 ? 1.15 : 1.05;
 const META = {
-  balls: { get name() { return L('시작 공', 'Starting Balls'); },   max: 10,       base: 60,   r0: 3,    dr: 0.3, desc: l => L(`시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)`, `+1 ball at the start (now ${BAL.startBalls + l})`) },
-  power: { get name() { return L('기본 화력', 'Base Power'); }, max: Infinity, base: 200,  r0: 1.32, dr: 0,   desc: l => L(`공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})`, `Damage ×${BAL.dmgStep} per level (now ×${fmtMul(dmgMult(l))})`) },
-  xp:    { get name() { return L('훈련', 'Training'); },      max: 5,        base: 250,  r0: 4,    dr: 1,   desc: l => L(`경험치 획득 +10% (지금 +${10 * l}%)`, `+10% XP (now +${10 * l}%)`) },
-  start: { get name() { return L('선행 연구', 'Head Start'); }, max: 2,        base: 8000, r0: 50,   dr: 0,   desc: l => L(`시작할 때 능력 1개 선택 (지금 ${l}개)`, `Pick 1 ability when a run starts (now ${l})`) },
-  gold:  { get name() { return L('수집가', 'Collector'); },    max: 5,        base: 300,  r0: 4,    dr: 1,   desc: l => L(`골드 획득 +15% (지금 +${15 * l}%)`, `+15% gold (now +${15 * l}%)`) },
+  balls: { get name() { return L('시작 공', 'Starting Balls'); },   max: 15, omax: 10, x0: 6e7, xr: 30, base: 60,   r0: 3,    dr: 0.3, desc: l => L(`시작할 때 공 +1 (지금 ${BAL.startBalls + l}개)`, `+1 ball at the start (now ${BAL.startBalls + l})`) },
+  power: { get name() { return L('기본 화력', 'Base Power'); }, max: Infinity, base: 200,  r0: 1.32, dr: 0, p1: 36, r1: 1.25,   desc: l => L(`공격력 ×${BAL.dmgStep}씩 곱해짐 (지금 ×${fmtMul(dmgMult(l))})`, `Damage ×${BAL.dmgStep} per level (now ×${fmtMul(dmgMult(l))})`) },
+  xp:    { get name() { return L('훈련', 'Training'); },      max: 15, omax: 5, x0: 1.2e6, xr: 7, v: META_XP.v, base: 250,  r0: 4,    dr: 1,   desc: l => L(`경험치 획득 +${pct(META_XP.st(l))}% (지금 +${pct(META_XP.v(l))}%)`, `+${pct(META_XP.st(l))}% XP (now +${pct(META_XP.v(l))}%)`) },
+  start: { get name() { return L('선행 연구', 'Head Start'); }, max: 3, omax: 2, x0: 5e9, xr: 1, base: 8000, r0: 50,   dr: 0,   desc: l => L(`시작할 때 능력 1개 선택 (지금 ${l}개)`, `Pick 1 ability when a run starts (now ${l})`) },
+  gold:  { get name() { return L('수집가', 'Collector'); },    max: 15, omax: 5, x0: 2.5e6, xr: 6.6, v: META_GOLD.v, base: 300,  r0: 4,    dr: 1,   desc: l => L(`골드 획득 +${pct(META_GOLD.st(l))}% (지금 +${pct(META_GOLD.v(l))}%)`, `+${pct(META_GOLD.st(l))}% gold (now +${pct(META_GOLD.v(l))}%)`) },
   // Lines that open at stage milestones (need = levels cleared), priced for that point of the game.
-  reroll:   { get name() { return L('다시 뽑기', 'Reroll'); },   max: 3, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => L(`판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)`, `+1 card reroll per run (now ${l})`) },
-  bossGold: { get name() { return L('보스 사냥꾼', 'Boss Hunter'); }, max: 5, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => L(`보스 골드 +30% (지금 +${30 * l}%)`, `+30% boss gold (now +${30 * l}%)`) },
-  amp:      { get name() { return L('증폭기', 'Amplifier'); },     max: 5, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => L(`모든 피해 ×1.15씩 곱해짐 (지금 ×${fmtMul(Math.pow(1.15, l))})`, `All damage ×1.15 per level (now ×${fmtMul(Math.pow(1.15, l))})`) },
+  reroll:   { get name() { return L('다시 뽑기', 'Reroll'); },   max: 5, omax: 3, x0: 1e7, xr: 33000, base: 15000, r0: 3,   dr: 0.5, need: 25,  desc: l => L(`판마다 레벨업 카드 다시 뽑기 +1번 (지금 ${l}번)`, `+1 card reroll per run (now ${l})`) },
+  bossGold: { get name() { return L('보스 사냥꾼', 'Boss Hunter'); }, max: 15, omax: 5, x0: 2.5e8, xr: 4, v: META_BG.v, base: 3e5,   r0: 2.5, dr: 0.3, need: 50,  desc: l => L(`보스 골드 +${pct(META_BG.st(l))}% (지금 +${pct(META_BG.v(l))}%)`, `+${pct(META_BG.st(l))}% boss gold (now +${pct(META_BG.v(l))}%)`) },
+  amp:      { get name() { return L('증폭기', 'Amplifier'); },     max: 15, omax: 5, x0: 5e9, xr: 3.2, v: ampV, base: 2e7,   r0: 3,   dr: 0.5, need: 60,  desc: l => L(`모든 피해 ×${ampSt(l)}씩 곱해짐 (지금 ×${fmtMul(ampV(l))})`, `All damage ×${ampSt(l)} per level (now ×${fmtMul(ampV(l))})`) },
   wide:     { get name() { return L('넓은 선택', 'Wide Choice'); },   max: 1, base: 1e7,   r0: 1,   dr: 0,   need: 75,  desc: l => L(`레벨업 때 카드 4장 중에서 고르기${l ? ' (보유)' : ''}`, `Choose from 4 cards on level-up${l ? ' (owned)' : ''}`) },
-  goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 5, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +20%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + 0.2 * l)})`, `+20% gold per level, on top of other bonuses (now ×${fmtMul(1 + 0.2 * l)})`) },
-  bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 5, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +15% (지금 +${15 * l}%)`, `+15% damage to bosses (now +${15 * l}%)`) },
+  goldAmp:  { get name() { return L('황금 손', 'Golden Touch'); },    max: 15, omax: 5, x0: 5e10, xr: 2.5, v: META_GA.v, base: 5e8,   r0: 2.5, dr: 0.3, need: 85,  desc: l => L(`받는 골드 +${pct(META_GA.st(l))}%씩, 다른 보너스에 곱해짐 (지금 ×${fmtMul(1 + META_GA.v(l))})`, `+${pct(META_GA.st(l))}% gold per level, on top of other bonuses (now ×${fmtMul(1 + META_GA.v(l))})`) },
+  bossDmg:  { get name() { return L('보스 저격', 'Boss Sniper'); },   max: 15, omax: 5, x0: 2.5e10, xr: 2.6, v: META_BD.v, base: 1.5e8, r0: 2.5, dr: 0.3, need: 100, desc: l => L(`보스에게 주는 피해 +${pct(META_BD.st(l))}% (지금 +${pct(META_BD.v(l))}%)`, `+${pct(META_BD.st(l))}% damage to bosses (now +${pct(META_BD.v(l))}%)`) },
 };
+// a line's effect at the player's level (xp, gold, bossGold, goldAmp, bossDmg: a share; amp: a multiplier)
+const metaV = k => META[k].v(SAVE.meta[k] || 0);
 // Rewards for total stars (600 in the 40-stage campaign since v3.12). They apply on their own once reached.
 const STAR_REWARDS = [
   { at: 15, get text() { return L('시작 공 +1', '+1 starting ball'); } },
@@ -145,10 +155,19 @@ const SPECS = {
 
 // Card enhancement (카드 강화): from 3-5, gold buys up to 5 levels per card, each +10% to that card's
 // effect on top of mastery. Price x5 a level; new cards start from half their purchase price.
-const ENH_NEED = 15, ENH_MAX = 5, ENH_STEP = 0.1;
+// v3.30: 5 more levels of +5% each (ENH_OLD -> ENH_MAX), the same price for every card from about stage 21 (ENH_X0 x ENH_XR
+// a level), and at least 1.5x the level before (a new card's own prices run higher until they meet it).
+const ENH_NEED = 15, ENH_OLD = 5, ENH_MAX = 10, ENH_STEP = 0.1, ENH_STEP2 = 0.05, ENH_X0 = 1.2e8, ENH_XR = 16;
 const enhLv = k => (SAVE.enh && SAVE.enh[k]) || 0;
-const enhCost = (k, l) => niceCost(Math.max(10000, (UPG[k].price || 0) / 2) * Math.pow(5, l));
-const cardMul = k => 1 + masteryBonus(masteryLv(k)) + ENH_STEP * enhLv(k);
+const enhBonus = l => ENH_STEP * Math.min(l, ENH_OLD) + ENH_STEP2 * Math.max(0, l - ENH_OLD);
+const enhStep = l => l < ENH_OLD ? ENH_STEP : ENH_STEP2;
+function enhCost(k, l) {
+  const base = Math.max(10000, (UPG[k].price || 0) / 2);
+  let c = base * Math.pow(5, Math.min(l, ENH_OLD - 1));
+  for (let i = ENH_OLD; i <= l; i++) c = Math.max(c * 1.5, ENH_X0 * Math.pow(ENH_XR, i - ENH_OLD));
+  return niceCost(c);
+}
+const cardMul = k => 1 + masteryBonus(masteryLv(k)) + enhBonus(enhLv(k));
 
 // Ball skins (cosmetic), unlocked by progress.
 const SKINS = [
@@ -168,7 +187,7 @@ const SKINS = [
 ];
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
-function metaCost(k, l) { const m = META[k]; let c = m.base; for (let i = 0; i < l; i++) c *= m.r0 + m.dr * i; return niceCost(c); }
+function metaCost(k, l) { const m = META[k]; if (m.omax !== undefined && l >= m.omax) return niceCost(m.x0 * Math.pow(m.xr, l - m.omax)); let c = m.base; for (let i = 0; i < l; i++) c *= i >= m.p1 ? m.r1 : m.r0 + m.dr * i; return niceCost(c); }
 // The most levels line k can have now: 기본 화력's ceiling rises with progress (v3.24, BAL.powerCap)
 function metaMax(k) { return k === 'power' ? BAL.powerCap(SAVE.unlocked) : META[k].max; }
 // The level whose first clear lifts 기본 화력's ceiling to lv (default: one above today's), as its index, or -1

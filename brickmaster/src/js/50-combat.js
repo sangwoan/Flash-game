@@ -31,7 +31,7 @@ const hpOf = br => br.type === 'boss' ? (BAL.hpBossRef ? brickHp(S.turn) : 0) : 
 function dealDamage(br, d, crit) {
   if (br.dead || isItem(br) || br.type === 'wall' || br.vault || br.faded) return; // trick-level walls take nothing; the vault core counts balls (vaultHit); a faded phantom brick (v3.28) neither
   if (br.frostUntil >= S.turn) d *= 1 + BAL.frostK * S.lv.frost * S.mf.frost;            // frozen by 서리
-  if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + 0.15 * SAVE.meta.bossDmg;  // 보스 저격
+  if (br.type === 'boss' && SAVE.meta.bossDmg) d *= 1 + metaV('bossDmg');  // 보스 저격
   br.col = brickColor(br); br.hitTurn = S.turn; // colour while still alive, for shards; hitTurn: a regrowing brick skips its heal
   if (S.meter) { S.meter.raw += d; S.meter.eff += Math.min(d, br.hp); } // balance benches only
   br.hp -= d; br.flash = 1; S.hitT = S.turnTime; // (the fall speed-up waits for a quiet spell)
@@ -207,7 +207,7 @@ function kill(br) {
     if (!S.cleared) S.nextBossTurn = Math.max(S.bossTurns ? S.bossTurns[S.bossIdx] : S.lastBossTurn + randIn(BAL.endlessGap), S.turn + BAL.bossRest);
     if (!S.cleared) gainXp(BAL.xpBoss); // no level-up popping over the clear
     S.flash = 0.6; S.flashCol = '255,255,255';
-    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (hasSk(br, 'steel') ? BAL.bossSteelGold : 1) * (1 + 0.3 * (SAVE.meta.bossGold || 0)), cx, cy);
+    addGold((BAL.goldBoss + BAL.goldChapter(br.chapter)) * (big ? 2 : 1) * (hasSk(br, 'steel') ? BAL.bossSteelGold : 1) * (1 + metaV('bossGold')), cx, cy);
     if (hasSk(br, 'bomb')) bossBlast(br, cx, cy); // v3.30
     if (big) mainBossDown(br);
     if (S.cleared && STG.trick) vaultBreak();

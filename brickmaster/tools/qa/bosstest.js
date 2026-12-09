@@ -91,6 +91,21 @@ const { chromium } = require('playwright'), path = require('path');
     reset({ bossSkill: 'off', theme: 'plain' }); B.newRun(null, 44); { const st = S(); st.pendingLevels = 0; st.phase = 'aim'; st.bossIdx = 2; st.nextBossTurn = st.turn + 1; turn();
       const sb = st.bricks.find(x => !x.dead && x.type === 'boss'); for (const x of st.bricks) if (!x.dead && x.type !== 'boss') x.dead = true; st.bricks = st.bricks.filter(x => !x.dead); B.rebuild();
       st.turn = 12; const r0 = st.rushes; turn(-0.3); ok('stage boss out: no rush', sb && sb.rank === 'stage' && st.rushes === r0, { rank: sb && sb.rank, rushes: st.rushes - r0 }); }
+    // 4. a shield that stops a boss at the red line pushes it back: the same boss comes again and the level can still be won
+    for (const [g, idx] of [[60, 1], [99, 2]]) {
+      bo = withBoss('', g, idx); const st = S(), rank = bo && bo.rank, sk = bo && JSON.stringify(bo.sk), i0 = st.bossIdx; st.bosses = idx; // the earlier ones beaten
+      for (const x of st.bricks) if (!x.dead && x.type !== 'boss') x.dead = true; st.bricks = st.bricks.filter(x => !x.dead);
+      bo.r = B.geo.ROWS - 1; B.rebuild(); st.shield = 1; const t0 = st.turn; st.dmg = 1e-9;
+      turn(-0.3);
+      const gone = !st.bricks.some(x => !x.dead && x.type === 'boss');
+      ok(`shield stops the ${rank} boss (g${g}): pushed back, not counted`, gone && st.hp > 0 && st.shield === 0 && st.bosses === idx && st.bossIdx === i0 - 1 && st.nextBossTurn === t0 + BL.bossRest,
+        { gone, hp: st.hp, shield: st.shield, bosses: st.bosses, idx: [i0, st.bossIdx], next: st.nextBossTurn - t0 });
+      let back = null; for (let k = 0; k < 4 && !back; k++) { turn(-0.3); back = st.bricks.find(x => !x.dead && x.type === 'boss'); }
+      ok(`shield stops the ${rank} boss (g${g}): the same boss comes back`, back && back.rank === rank && JSON.stringify(back.sk) === sk && back.hp === back.maxHp && st.bossIdx === i0,
+        back && { rank: back.rank, sk: back.sk, idx: st.bossIdx, turns: st.turn - t0 });
+      if (back) { B.hit(back, back.hp * 10); if (!back.dead) B.hit(back, back.hp * 10); }
+      ok(`shield stops the ${rank} boss (g${g}): beating it clears the level`, back && back.dead && st.bosses === idx + 1 && st.cleared, { bosses: st.bosses, cleared: st.cleared });
+    }
     reset();
     return out;
   });

@@ -23,7 +23,7 @@ const isItem = br => ITEMS[br.type] === 1;
 // Damage multiplier a run starts with: workshop 기본 화력 and 증폭기, the 220-star reward and the specialisation.
 // Permanent damage (workshop, stars); endless scales its bricks by this, so the ranking
 // stays about play, while the specialisation trade-off still counts there.
-const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * Math.pow(1.15, SAVE.meta.amp || 0);
+const progressDmgMult = () => dmgMult(SAVE.meta.power) * (starPerk(5) ? 1.3 : 1) * (starPerk(7) ? 1.25 : 1) * metaV('amp');
 const runDmgMult = () => progressDmgMult() * ({ multi: 0.85, snipe: 1.35 }[SAVE.spec] || 1);
 function newRun() {
   const lv = {}; Object.keys(UPG).forEach(k => lv[k] = 0);
@@ -36,7 +36,7 @@ function newRun() {
     bricks: [], movers: [], toFire: 0, twinLeft: 0, fireTimer: 0, turnTime: 0, timeScale: 1, hitT: 0, fallK: 0, blasts: [],
     dmg: runDmgMult(), unit: runDmgMult(), crit: SAVE.spec === 'snipe' ? 0.05 : 0, critBase: SAVE.spec === 'snipe' ? 0.05 : 0, pierce: 0,
     blastMul: SAVE.spec === 'blast' ? 1.5 : 1, mf: Object.fromEntries(Object.keys(UPG).map(k => [k, cardMul(k)])),
-    xpBase: 1 + 0.1 * m.xp + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
+    xpBase: 1 + metaV('xp') + (starPerk(3) ? 0.15 : 0), lv, rerolls: (m.reroll || 0) + (starPerk(1) ? 1 : 0),
     combo: 0, maxCombo: 0, hits: 0, kills: 0, bosses: 0, doubles: 0, rushes: 0, lastDouble: 0, bossIdx: 0, bossTurns: null, nextBossTurn: null, lastBossTurn: 0, mainDown: false, gold: 0, comboPulse: 0,
     shake: 0, flash: 0, flashCol: '255,255,255', hitstop: 0, dieTimer: 0,
     banner: null, bannerNext: null, deepest: 0, shieldOffered: false, shieldUsed: false, danger: 0,
