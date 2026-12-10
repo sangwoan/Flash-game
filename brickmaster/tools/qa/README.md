@@ -125,6 +125,17 @@ It plays the real game in headless Chromium with sound allowed and checks the mu
 The listening audit (clicks, brightness, build-up between laps, loudness between tracks) and the CPU cost per part are
 offline renders of the engine alone: `brickmaster/tools/music/README.md`.
 
+Long listening in play (about 8 minutes):
+
+```
+node brickmaster/tools/qa/musicsoak.js brickmaster/tools/qa/out/game.html [minutes=6]
+```
+
+A bot plays with the music on and moves to another zone every 75 s. Every 15 s it samples Chrome's live audio node count
+(`AudioHandlers`), the JS heap, skipped steps and how far ahead the queue is. It fails if nodes or heap keep growing, if a
+step is skipped, if the queue gets under 0.1 s, if the bot hardly played, or if no boss came out. The last line reads
+`musicsoak: passed`.
+
 Two measurements in play (not pass/fail):
 - `node brickmaster/tools/qa/mixbal.js brickmaster/tools/qa/out/game.html [22,61,103]`: the music bus against the effects bus
   while the balls fly. At the default 60% the music should stay under the effects' 90th percentile (3-8 dB in v3.32).
