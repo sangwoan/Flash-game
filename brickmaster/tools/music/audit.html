@@ -4,12 +4,14 @@
 window.renderLong = async (id, o = {}) => {
   const T = BGM.TRACKS.find(t => t.id === id), sr = 44100, bars = o.bars || 60, sd0 = 60 / T.bpm / 4;
   const dur = bars * 16 * sd0 / (o.boss ? 1.06 : 1) + 2.5, ctx = new OfflineAudioContext(2, Math.ceil(dur * sr), sr);
-  BGM.init(ctx, ctx.destination); BGM.setBoss(!!o.boss); BGM.setVolume(0.8); BGM.setSolo(o.solo || null);
+  BGM.init(ctx, ctx.destination); BGM.setBoss(!!o.boss); BGM.setVolume(o.vol || 0.8); BGM.setSolo(o.solo || null);
+  const keep = o.set ? Object.fromEntries(Object.keys(o.set).map(k => [k, T[k]])) : null; if (o.set) Object.assign(T, o.set);
   const end = dur - 2.5, CH = 0.25;
-  BGM.play(id, 0); BGM.renderUntil(Math.min(end, CH + 0.15));
-  for (let t = CH; t < end; t += CH) ctx.suspend(t).then(() => { BGM.renderUntil(Math.min(end, t + CH + 0.15)); ctx.resume(); });
+  BGM.setMelody(!o.jam); BGM.play(id, 0); BGM.renderUntil(Math.min(end, CH + 0.15));
+  const tog = (o.toggle || []).map(b => 0.06 + b * 16 * sd0 - 0.5); let ti = 0; // asked half a second before the bar, as a tap would
+  for (let t = CH; t < end; t += CH) ctx.suspend(t).then(() => { while (ti < tog.length && tog[ti] <= t) { BGM.setMelody(!BGM.melody); ti++; } BGM.renderUntil(Math.min(end, t + CH + 0.15)); ctx.resume(); });
   const t0 = performance.now(), buf = await ctx.startRendering(), ms = performance.now() - t0;
-  BGM.setSolo(null);
+  BGM.setSolo(null); if (keep) Object.assign(T, keep);
   const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, i16 = new Int16Array(n * 2);
   for (let i = 0; i < n; i++) { i16[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; i16[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
   const u8 = new Uint8Array(i16.buffer), CHK = 3 << 20;

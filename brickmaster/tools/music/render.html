@@ -8,7 +8,7 @@ window.renderTrack = async (id, opts = {}) => {
   BGM.init(ctx, ctx.destination); BGM.setBoss(!!opts.boss); BGM.setVolume(opts.vol ?? 0.8);
   // schedule in 0.25 s chunks while rendering (suspend/resume), as the live scheduler does: the graph stays small
   const end = dur - (opts.tail ?? 2) - 0.07, CH = 0.25;
-  BGM.play(id, 0); BGM.renderUntil(Math.min(end, CH + 0.15));
+  BGM.setMelody(!opts.jam); BGM.play(id, 0); BGM.renderUntil(Math.min(end, CH + 0.15));
   const bossT = opts.bossAtBar != null ? 0.06 + opts.bossAtBar * 16 * sd0 : Infinity; // boss switch lands exactly on that bar
   for (let t = CH; t < end; t += CH) ctx.suspend(t).then(() => { const lim = Math.min(end, t + CH + 0.15); if (lim >= bossT) BGM.setBoss(true); BGM.renderUntil(lim); ctx.resume(); });
   const t0 = performance.now(), buf = await ctx.startRendering(), ms = performance.now() - t0;

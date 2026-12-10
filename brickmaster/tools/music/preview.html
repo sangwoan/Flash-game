@@ -1,5 +1,5 @@
 <title>Brickmaster Zone Music</title>
-<meta name="claude:search" content="A listening page for a brick-breaker game's background music: eight looping synth tracks, one per five-stage zone, plus a boss mode that speeds each one up. Pick a zone card to play it, toggle the boss switch and watch a neon step sequencer light up the bar that is playing. Also known as a game soundtrack preview, jukebox or BGM demo.">
+<meta name="claude:search" content="A listening page for a brick-breaker game's background music: eight looping synth tracks, one per five-stage zone, plus a boss mode that speeds each one up and a melody switch that turns each into an ever-changing instrumental. Pick a zone card to play it, toggle the boss and melody switches and watch a neon step sequencer light up the bar that is playing. Also known as a game soundtrack preview, jukebox or BGM demo.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,6 +37,9 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Chakra Petch","IBM Plex Sans KR",sans-s
 .now span{font-size:14px;color:var(--dim)}
 .bossbtn{flex:none;height:44px;padding:0 16px;border-radius:12px;cursor:pointer;font:700 15px "IBM Plex Sans KR",sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--hot)}
 .bossbtn[aria-pressed=true]{background:var(--hot);color:#16040a;box-shadow:0 0 22px color-mix(in srgb,var(--hot) 60%,transparent)}
+.melbtn{flex:none;height:44px;padding:0 14px;border-radius:12px;cursor:pointer;font:700 15px "IBM Plex Sans KR",sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--a)}
+.melbtn b{font-family:"Chakra Petch",sans-serif;margin-left:6px;color:var(--a)}
+.melbtn[aria-pressed=false]{border-color:var(--line);color:var(--dim)}.melbtn[aria-pressed=false] b{color:var(--dim)}
 .vol{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim);flex:0 1 220px}
 input[type=range]{flex:1;accent-color:var(--a);height:28px}
 .secs{display:flex;gap:6px;list-style:none;margin:12px 0 0;padding:0;font:600 13px "Chakra Petch","IBM Plex Sans KR",sans-serif;color:var(--dim)}
@@ -58,7 +61,7 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
 .eq s{width:3px;background:var(--za);animation:eq .7s ease-in-out infinite alternate}
 .eq s:nth-child(2){animation-delay:-.25s}.eq s:nth-child(3){animation-delay:-.5s}
 @keyframes eq{from{height:3px}to{height:14px}}
-.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 22px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
+.plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
 .plan b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
 @media (max-width:900px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}.plan{grid-template-columns:1fr}}
 @media (max-width:520px){.screen{height:300px}.zones{grid-template-columns:1fr;gap:8px}.zone{padding:12px}.secs{font-size:12px}.secs li{padding:5px 2px}.facts{display:none}.vol{flex:1 1 100%}}
@@ -69,9 +72,9 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
   <header class="top">
     <div>
       <h1>존 배경음악 미리듣기</h1>
-      <p class="sub">5스테이지마다 바뀌는 8곡입니다. 보스가 나오면 같은 곡이 다음 마디부터 더 빠르고 세게 바뀝니다.</p>
+      <p class="sub">5스테이지마다 바뀌는 8곡입니다. 보스가 나오면 같은 곡이 다음 마디부터 더 빠르고 세게 바뀌고, 멜로디를 끄면 인트로 느낌의 연주가 계속 모습을 바꾸며 이어집니다.</p>
     </div>
-    <div class="facts"><span><b>8곡</b>존마다 1곡</span><span><b>약 2분</b>한 바퀴</span><span><b>0KB</b>음원 파일</span></div>
+    <div class="facts"><span><b>8곡</b>존마다 1곡</span><span><b>약 2분</b>한 바퀴</span><span><b>2버전</b>멜로디 켜고 끄기</span><span><b>0KB</b>음원 파일</span></div>
   </header>
 
   <section aria-label="재생 화면">
@@ -82,10 +85,12 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
     <div class="ctrl">
       <button class="play" id="play" type="button" aria-label="재생"><svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
       <div class="now"><b id="nowName">NEON DAWN</b><span id="nowMeta"></span></div>
+      <button class="melbtn" id="mel" type="button" aria-pressed="true">멜로디<b>ON</b></button>
       <button class="bossbtn" id="boss" type="button" aria-pressed="false">보스 등장</button>
       <label class="vol" for="vol">음량 <input type="range" id="vol" min="0" max="100" value="80"></label>
     </div>
     <ol class="secs" id="secs"><li>인트로</li><li>A</li><li>B</li><li>A'</li><li>브레이크</li><li>변주</li></ol>
+    <ol class="secs" id="scenes" hidden><li>인트로</li><li>잔잔</li><li>펄스</li><li>그루브</li><li>상승</li><li>질주</li></ol>
   </section>
 
   <section class="zones" id="zones" aria-label="존별 곡"></section>
@@ -93,6 +98,7 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
   <section class="plan" aria-label="게임 안에서">
     <div><b>존이 바뀌면 곡도 바뀝니다</b>스테이지 1~5는 네온 새벽, 6~10은 딥 블루처럼 존마다 한 곡이 끊김 없이 반복돼요. 같은 존 안에서는 레벨이 바뀌어도 곡이 이어져요.</div>
     <div><b>보스가 나오면 보스 모드</b>템포 +6%, 16비트 하이햇, 몰아치는 베이스와 경고음이 들어가고, 보스를 잡으면 원래대로 돌아와요.</div>
+    <div><b>멜로디를 끄면 다른 버전</b>같은 인트로로 시작해서 멜로디 없이 아르페지오와 패드가 앞으로 나와요. 8마디마다 잔잔·펄스·그루브·상승·질주 장면과 코드 진행, 아르페지오 모양이 바뀌어 계속 다르게 흘러가요. 게임 설정의 멜로디 ON/OFF와 같아요.</div>
     <div><b>음원 파일 없이 합성</b>모든 소리를 게임 안에서 실시간으로 만들어요. 효과음도 곡의 조에 맞춰 울려요.</div>
   </section>
 </main>
@@ -128,6 +134,8 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
   $('bigPlay').onclick = () => start(sel);
   $('play').onclick = () => playing ? stop() : start(sel);
   zoneBtns.forEach((b, i) => b.onclick = () => (playing && sel === ZT[i]) ? stop() : start(ZT[i]));
+  const paintMel = () => { const on = BGM.melody; $('mel').setAttribute('aria-pressed', on); $('mel').innerHTML = `멜로디<b>${on ? 'ON' : 'OFF'}</b>`; };
+  $('mel').onclick = () => { BGM.setMelody(!BGM.melody); paintMel(); }; // switches at the next bar
   $('boss').onclick = () => { const on = !BGM.boss; BGM.setBoss(on); $('boss').setAttribute('aria-pressed', on); $('boss').textContent = on ? '보스 모드 켜짐' : '보스 등장'; };
   $('vol').oninput = () => BGM.setVolume(+$('vol').value / 100);
   addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); playing ? stop() : start(sel); } });
@@ -143,7 +151,8 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
   function draw() {
     requestAnimationFrame(draw);
     if (!W) return;
-    const v = playing ? BGM.now() : null, T = v ? v.track : sel, E = v ? v.E : BGM.peek(sel.id, 'A', 0), boss = v ? v.boss : false;
+    const v = playing ? BGM.now() : null, T = v ? v.track : sel, boss = v ? v.boss : false;
+    const E = v ? v.E : BGM.melody ? BGM.peek(sel.id, 'A', 0) : BGM.jamEvents(sel.id, { sec: 'A', n: 8, scene: 'groove', av: 0, jam: true }, 0);
     const fs = v ? Math.min(16, (ctx.currentTime - v.t) / v.sd) : -1;
     const A = boss ? '#ff4f7b' : T.pal[0], B = T.pal[1], narrow = W < 520;
     g.clearRect(0, 0, W, H);
@@ -151,8 +160,8 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
     const rollH = (H - top - spec - 14) * 0.46, laneTop = top + rollH + 10, laneH = (H - laneTop - spec - 10) / LANES.length;
     // header: section, bar, chord
     g.font = `600 ${narrow ? 13 : 14}px "Chakra Petch", sans-serif`; g.fillStyle = '#9aa1d6'; g.textBaseline = 'middle';
-    const n = BGM.SONG.find(x => x[0] === E.sec)[1];
-    g.fillText(`${SEC_NAME[E.sec]} · ${E.bar + 1}/${n}마디${boss ? '  ·  BOSS' : ''}`, 16, 26);
+    const n = E.n || BGM.SONG.find(x => x[0] === E.sec)[1];
+    g.fillText(`${E.jam ? '멜로디 없이 · ' + BGM.SCENE[E.scene].ko : SEC_NAME[E.sec]} · ${E.bar + 1}/${n}마디${boss ? '  ·  BOSS' : ''}`, 16, 26);
     g.textAlign = 'right'; g.font = `700 ${narrow ? 22 : 28}px "Chakra Petch", sans-serif`; g.fillStyle = A; g.fillText(E.ch.sym, W - 16, 26); g.textAlign = 'left';
     // beat columns
     for (let s = 0; s < 16; s++) { g.fillStyle = s % 4 === 0 ? '#16193a' : '#0f1230'; g.fillRect(L + s * cw + 1, top, cw - 2, H - top - spec - 8); }
@@ -163,7 +172,7 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
     const note = (e, col, a) => { const x = L + e.s * cw + 2, w = e.l * cw - 4, y = yOf(e.m), on = fs >= e.s && fs < e.s + e.l;
       g.globalAlpha = a * (on ? 1 : 0.62); g.fillStyle = col; g.shadowColor = col; g.shadowBlur = on ? 18 : 6; g.beginPath(); g.roundRect(x, y - 5, w, 10, 5); g.fill(); g.shadowBlur = 0; g.globalAlpha = 1; };
     E.harm.forEach(e => note(e, B, 0.7)); E.lead.forEach(e => note(e, A, 1));
-    if (!E.lead.length) { g.fillStyle = '#5d6499'; g.fillText(E.sec === 'R' ? '브레이크: 멜로디 쉬는 구간' : E.sec === 'G' ? '변주: 아르페지오 차례' : '인트로: 멜로디 전', L + 8, top + rollH / 2); }
+    if (!E.lead.length) { g.fillStyle = '#5d6499'; g.fillText(E.jam ? `멜로디 끔: 아르페지오와 패드가 앞으로 (${BGM.SCENE[E.scene].ko})` : E.sec === 'R' ? '브레이크: 멜로디 쉬는 구간' : E.sec === 'G' ? '변주: 아르페지오 차례' : '인트로: 멜로디 전', L + 8, top + rollH / 2); }
     // lanes
     LANES.forEach(([k, name], i) => {
       const y = laneTop + i * laneH, cy = y + laneH / 2;
@@ -188,7 +197,10 @@ input[type=range]{flex:1;accent-color:var(--a);height:28px}
       g.globalAlpha = 1;
     }
     scr.classList.toggle('boss', boss);
-    const si = SEC_IDX[E.sec]; document.querySelectorAll('#secs li').forEach((li, i) => li.classList.toggle('on', playing && i === si));
+    const jamUi = v ? !!(E.jam || (BGM.form === 'jam')) : !BGM.melody; $('secs').hidden = jamUi; $('scenes').hidden = !jamUi; // the chips of the version playing
+    const si = SEC_IDX[E.sec], ji = E.jam ? 1 + ['float', 'pulse', 'groove', 'lift', 'drive'].indexOf(E.scene) : 0;
+    document.querySelectorAll('#secs li').forEach((li, i) => li.classList.toggle('on', playing && i === si));
+    document.querySelectorAll('#scenes li').forEach((li, i) => li.classList.toggle('on', playing && i === ji));
   }
   paintUi(); fit(); requestAnimationFrame(draw);
 }

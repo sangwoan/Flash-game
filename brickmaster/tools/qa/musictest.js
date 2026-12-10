@@ -2,7 +2,9 @@
 // boss mode while a boss is out, the dips (pause, home, results), sound off and the music slider (silence stops the
 // synthesis), leaving the app (suspend, resume), main-thread stalls (a short one leaves no gap, a long one skips
 // quietly without a burst), sound effects in the key, lite mode on low graphics, the two sliders, and no page errors.
-// Runs in real time with sound (autoplay allowed), about a minute.
+// v3.33: music on/off and melody on/off (the version without the melody: the jam), their buttons and saves, the switch
+// at the next bar both ways, the jam's level, a new zone and a boss while it plays, and its phrases (no lead, varied).
+// Runs in real time with sound (autoplay allowed), about two minutes.
 // Usage: node tools/qa/musictest.js tools/qa/out/game.html
 const { chromium } = require('playwright'), path = require('path');
 const PAGE = process.argv[2];
@@ -144,6 +146,97 @@ const ok = (c, msg) => { n++; if (!c) { fails++; console.log('FAIL', msg); } els
   p = await open({ ...SAVE0, settings: { sound: false, vibe: false, lang: 'ko', vol: 0.5 } });
   await p.mouse.click(195, 700); await wait(500);
   m = await M(); ok(m.id === null && (await p.evaluate(() => window.__bm.save.settings.music)) === 0.6, `old save: music 60% by default; sound off: nothing plays (${m.id})`);
+  await p.close();
+  // ==== v3.33: music on/off, melody on/off ====
+  p = await open(SAVE0);
+  const st3 = () => p.evaluate(() => window.__bm.BGM.stats());
+  const until = async (f, ms = 14000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await wait(150); } return false; };
+  const btns = () => p.evaluate(() => [...document.querySelectorAll('.optMusic, .optMelody')].filter(el => el.offsetParent).map(el => ({ k: el.classList.contains('optMusic') ? 'music' : 'melody', t: el.textContent, on: el.classList.contains('on'), dim: el.classList.contains('dim') })));
+  ok(await p.evaluate(() => { const s = window.__bm.save.settings; return s.musicOn === true && s.melody === true; }), 'a save without them: music on, melody on');
+  await p.mouse.click(195, 700); await wait(500); await p.evaluate(() => window.__bm.start(30)); await wait(400);
+  ok(await until(async () => (await st3()).sec !== 'I'), 'the song gets past its intro');
+  let s3 = await st3(); const Tb = await p.evaluate(() => { const T = window.__bm.BGM.TRACKS.find(t => t.id === 'blue'); return { trim: T.trim, jamTrim: T.jamTrim, mix: T.jamMix }; });
+  ok(s3.form === 'song' && s3.track === 'blue' && Math.abs(s3.mix[0] - Tb.trim) < 0.01 && s3.mix[1] === 1 && s3.mix[2] === 1, `with the melody: the song at its own level (${s3.form} ${s3.sec} ${s3.mix})`);
+  // melody off: the version without the melody from the next bar
+  await p.evaluate(() => window.__bm.toggleOption('melody')); await wait(150);
+  ok(await p.evaluate(() => window.__bm.save.settings.melody === false && window.__bm.BGM.melody === false && JSON.parse(localStorage.getItem('brickmaster.save.v1')).settings.melody === false), 'melody off: set, passed to the music and saved');
+  ok(await until(async () => (await st3()).form === 'jam', 3200), 'it switches within a bar');
+  s3 = await st3(); const sc0 = await p.evaluate(() => Object.keys(window.__bm.BGM.SCENE));
+  ok(s3.starts === (await M()).starts && sc0.includes(s3.scene), `a jam phrase straight away, no restart (${s3.scene} on ${s3.sec}'s chords, bar ${s3.bar})`); // a phrase may take the intro's chords: its scene tells it from the intro
+  await wait(2600); s3 = await st3();
+  const want = [Tb.trim * Tb.jamTrim, Tb.mix.arp, Tb.mix.pad];
+  ok(s3.mix.every((v, i) => Math.abs(v - want[i]) < 0.02 * want[i]), `its level: the track x${Tb.jamTrim}, arp x${Tb.mix.arp}, pad x${Tb.mix.pad} (${s3.mix})`);
+  const heard = []; for (let i = 0; i < 8; i++) { heard.push(await p.evaluate(() => { const v = window.__bm.BGM.now(); return v && { lead: v.E.lead.length, harm: v.E.harm.length, arp: v.E.arp.length, jam: !!v.E.jam }; })); await wait(500); }
+  ok(heard.every(h => h && h.lead === 0 && h.harm === 0 && h.jam && h.arp > 0), 'no lead or harmony is heard, the arp plays ' + JSON.stringify(heard[0]));
+  let bt = await btns(); // the pause menu
+  await p.evaluate(() => { window.__bm.state.phase = 'aim'; document.getElementById('pauseBtn').click(); }); await wait(300); bt = await btns();
+  ok(bt.length === 2 && bt[0].t === '음악ON' && bt[0].on && bt[1].t === '멜로디OFF' && !bt[1].on && !bt[1].dim, 'pause menu: 음악 ON, 멜로디 OFF ' + JSON.stringify(bt));
+  await p.evaluate(() => document.getElementById('resume').click()); await wait(200);
+  // a level of the same zone carries the jam on; a new zone starts its own, without the melody too
+  const sBefore = (await M()).starts; await p.evaluate(() => window.__bm.start(31)); await wait(500);
+  s3 = await st3(); ok(s3.form === 'jam' && s3.starts === sBefore && !!s3.scene, `next level: the jam goes on (${s3.form} ${s3.scene})`);
+  await p.evaluate(() => window.__bm.start(60)); await wait(900);
+  s3 = await st3(); ok(s3.track === 'inferno' && s3.form === 'jam' && s3.sec === 'I' && !s3.scene, `a new zone: its intro, already in the jam form (${s3.track} ${s3.form} ${s3.sec} ${s3.scene})`);
+  ok(await until(async () => !!(await st3()).scene, 12000), 'then the jam\'s phrases');
+  // a boss while the jam plays
+  const boss3 = await p.evaluate(() => {
+    const B = window.__bm, S = () => B.state; B.newRun(null, 60); const st = S();
+    st.pendingLevels = 0; st.phase = 'aim'; st.bossIdx = 0; st.nextBossTurn = st.turn + 1;
+    let t = 0; B.shoot(-2.2); while (S().phase !== 'aim' && S().phase !== 'over' && S().phase !== 'dying' && t++ < 200000) { if (S().phase === 'levelup') B.pick(0); else B.tick(2, 1 / 30); }
+    return !!S().bricks.find(x => !x.dead && x.type === 'boss');
+  });
+  ok(await until(async () => { const v = await p.evaluate(() => { const n = window.__bm.BGM.now(); return n && n.boss && n.E.tick.length === 4 && n.E.bass.length === 16 && n.E.jam; }); return v; }, 4000), `boss mode in the jam: pulsing bass and the warning tick (spawned ${boss3})`);
+  await p.evaluate(() => { const B = window.__bm; for (const x of B.state.bricks) if (!x.dead && x.type === 'boss') B.hit(x, 1e300); });
+  ok(await until(async () => !(await st3()).boss, 4000), 'the boss gone: boss mode ends');
+  // melody on again: back to the song at A
+  await p.evaluate(() => window.__bm.toggleOption('melody'));
+  ok(await until(async () => (await st3()).form === 'song', 3200), 'melody on: back to the song within a bar');
+  s3 = await st3(); ok(s3.sec === 'A' && s3.bar <= 1, `at the top of A (${s3.sec} bar ${s3.bar})`);
+  await wait(2500); s3 = await st3(); const Ti = await p.evaluate(() => window.__bm.BGM.TRACKS.find(t => t.id === 'inferno').trim);
+  ok(Math.abs(s3.mix[0] - Ti) < 0.02 * Ti && Math.abs(s3.mix[1] - 1) < 0.02 && Math.abs(s3.mix[2] - 1) < 0.02, `the song's own level again (${s3.mix})`);
+  // music off: silence, no synthesis; the effects stay; the melody button dims
+  await p.evaluate(() => window.__bm.toggleOption('musicOn')); await wait(400);
+  m = await M(); ok(m.id === null && !(await p.evaluate(() => window.__bm.BGM.playing)) && m.gain === 0, `music off stops it (${m.id}, ${m.gain})`);
+  ok(await p.evaluate(() => { const B = window.__bm; return B.save.settings.sound === true && B.sfxNode().gain.value > 0 && JSON.parse(localStorage.getItem('brickmaster.save.v1')).settings.musicOn === false; }), 'the sound effects stay on; saved');
+  await p.evaluate(() => { window.__bm.state.phase = 'aim'; document.getElementById('pauseBtn').click(); }); await wait(300); bt = await btns();
+  const slOff = await p.evaluate(() => [...document.querySelectorAll('.vol[data-k="music"]')].filter(el => el.offsetParent).every(el => el.classList.contains('off')));
+  ok(bt[0].t === '음악OFF' && !bt[0].on && bt[1].dim && slOff, 'pause menu: 음악 OFF, the melody button and the music bar dimmed ' + JSON.stringify(bt));
+  await p.evaluate(() => document.querySelector('#pause .optMusic').click()); await wait(500);
+  m = await M(); bt = await btns(); ok(m.id === 'inferno' && m.gain > 0 && bt[0].t === '음악ON' && !bt[1].dim, `tapping 음악 brings it back (${m.id})`);
+  await p.evaluate(() => document.getElementById('resume').click()); await wait(200);
+  // music on with its bar at 0: the bar comes back to 60%; moving the bar turns the music on; music on with the sound off
+  await p.evaluate(() => { const B = window.__bm; B.setVolume(0, 'music'); B.toggleOption('musicOn'); B.toggleOption('musicOn'); }); await wait(400);
+  m = await M(); ok(m.id === 'inferno' && (await p.evaluate(() => window.__bm.save.settings.music)) === 0.6, `music on with the bar at 0: back to 60% and playing (${m.id})`);
+  await p.evaluate(() => { const B = window.__bm; B.toggleOption('musicOn'); B.setVolume(0.5, 'music'); }); await wait(400);
+  m = await M(); ok(m.id === 'inferno' && (await p.evaluate(() => window.__bm.save.settings.musicOn)) === true, `moving the music bar turns the music on (${m.id})`);
+  await p.evaluate(() => { const B = window.__bm; B.toggleOption('sound'); B.toggleOption('musicOn'); B.toggleOption('musicOn'); }); await wait(400);
+  m = await M(); ok(m.id === 'inferno' && (await p.evaluate(() => window.__bm.save.settings.sound)) === true, `music on with the sound off turns the sound on (${m.id})`);
+  // English labels; the settings screen has the buttons too
+  await p.evaluate(() => { const B = window.__bm; B.state.phase = 'title'; document.getElementById('titleSettings').click(); }); await wait(400);
+  bt = await btns(); ok(bt.length === 2 && bt[0].t === '음악ON' && bt[1].t === '멜로디ON', 'settings: 음악 ON, 멜로디 ON ' + JSON.stringify(bt));
+  await p.evaluate(() => document.querySelector('#settings .optLang').click()); await wait(200);
+  bt = await btns(); ok(bt[0].t === 'MusicON' && bt[1].t === 'MelodyON', 'English: Music, Melody ' + JSON.stringify(bt));
+  await p.close();
+  // a save with both off: no music after the first tap; music on then plays the version without the melody from the start
+  p = await open({ ...SAVE0, settings: { ...SAVE0.settings, musicOn: false, melody: false } });
+  await p.mouse.click(195, 700); await wait(500);
+  m = await M(); ok(m.id === null && (await p.evaluate(() => { const s = window.__bm.save.settings; return s.musicOn === false && s.melody === false; })), `saved off: stays off (${m.id})`);
+  await p.evaluate(() => window.__bm.toggleOption('musicOn')); await wait(400);
+  s3 = await st3(); ok(s3.track === 'blue' && s3.form === 'jam' && s3.sec === 'I' && !s3.scene, `music on: the intro, in the jam form (${s3.track} ${s3.form} ${s3.sec})`);
+  // the jam's phrases (all tracks): no lead, the arp always, bass, varied (no phrase like the one before, every scene, new paths per start)
+  const plan = await p.evaluate(() => {
+    const B = window.__bm.BGM, out = [];
+    for (const T of B.TRACKS) for (const sd of [1, 7920, 15839]) {
+      const P = B.jamPlan(T.id, 300, sd), sc = new Set(P.map(x => x.scene)); let same = 0, run = 0, maxRun = 0, bad = 0;
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (a.scene === b.scene && a.sec === b.sec && a.av === b.av) same++; run = a.scene === b.scene ? run + 1 : 0; maxRun = Math.max(maxRun, run); }
+      for (const ph of P.slice(0, 40)) for (let bar = 0; bar < 8; bar++) { const E = B.jamEvents(T.id, ph, bar); if (E.lead.length || E.harm.length || !E.arp.length || !E.bass.length) bad++; const k = E.k.length, sn = E.s.length + E.c.length; if (ph.scene === 'float' && (k || (bar < 7 && sn))) bad++; if (ph.scene === 'pulse' && (!k || (bar < 7 && sn))) bad++; }
+      out.push({ id: T.id, sd, scenes: sc.size, same, maxRun, bad, key: P.slice(0, 12).map(x => x.scene[0] + x.sec + x.av).join('') });
+    }
+    return out;
+  });
+  ok(plan.every(x => x.bad === 0), 'jam bars: no lead or harmony, arp and bass always, float without kick or snare, pulse with the kick only ' + JSON.stringify(plan.filter(x => x.bad).slice(0, 2)));
+  ok(plan.every(x => x.scenes === 5 && x.same === 0 && x.maxRun <= 1), 'jam phrases: all five scenes, never the same phrase twice in a row, a scene at most twice running ' + JSON.stringify(plan.filter(x => x.scenes < 5 || x.same || x.maxRun > 1).slice(0, 2)));
+  ok(['dawn', 'city'].every(id => new Set(plan.filter(x => x.id === id).map(x => x.key)).size === 3), 'each start of a track takes another path');
   await p.close();
   ok(errs.length === 0, 'no page errors: ' + errs.slice(0, 3).join(' | '));
   console.log(`musictest: ${n - fails}/${n} passed`); await b.close(); process.exit(fails ? 1 : 0);

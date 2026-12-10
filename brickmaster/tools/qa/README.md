@@ -119,8 +119,18 @@ It plays the real game in headless Chromium with sound allowed and checks the mu
   take a note of the chord sounding.
 - Settings: an effects and a music slider, labelled in both languages, lined up; dragging the music one saves only it.
 - An old save without the setting gets 60%; with sound off nothing plays. No page errors.
+- v3.33, music and melody switches: both on in a save without them. Melody off switches to the version without the melody
+  (the jam) within a bar, with no restart, at its own level (`jamTrim`, `jamMix`; `stats().mix`), and nothing of the lead
+  is heard. The pause menu shows 음악 ON / 멜로디 OFF. The next level carries the jam on; a new zone starts with its intro in
+  the jam form, then phrases. Boss mode works in the jam. Melody on comes back to the song at A, at the song's level.
+  Music off stops the synthesis (effects stay, saved), dims the melody button and the music bar; on again plays. Music on
+  with its bar at 0 brings the bar to 60%; moving the bar turns the music on; music on with the sound off turns the sound
+  on. English labels. A save with both off stays silent, and music on then starts the intro in the jam form.
+- The jam's phrases for every track (`BGM.jamPlan`, `BGM.jamEvents`, 300 phrases from 3 seeds): no lead or harmony, arp and
+  bass in every bar, float without kick or snare, pulse with the kick only, all five scenes, never the same phrase twice in
+  a row, a scene at most twice running, and another path for each start.
 
-`V=1` prints the passes too. The last line reads `musictest: 38/38 passed`.
+`V=1` prints the passes too. The last line reads `musictest: 69/69 passed`.
 
 The listening audit (clicks, brightness, build-up between laps, loudness between tracks) and the CPU cost per part are
 offline renders of the engine alone: `brickmaster/tools/music/README.md`.
@@ -128,13 +138,15 @@ offline renders of the engine alone: `brickmaster/tools/music/README.md`.
 Long listening in play (about 8 minutes):
 
 ```
-node brickmaster/tools/qa/musicsoak.js brickmaster/tools/qa/out/game.html [minutes=6]
+node brickmaster/tools/qa/musicsoak.js brickmaster/tools/qa/out/game.html [minutes=6] [jam|flip]
 ```
 
 A bot plays with the music on and moves to another zone every 75 s. Every 15 s it samples Chrome's live audio node count
 (`AudioHandlers`), the JS heap, skipped steps and how far ahead the queue is. It fails if nodes or heap keep growing, if a
-step is skipped, if the queue gets under 0.1 s, if the bot hardly played, or if no boss came out. The last line reads
-`musicsoak: passed`.
+step is skipped, if the queue gets under 0.1 s, if the bot hardly played, or if no boss came out. Node and heap growth
+compare medians (a sample can land on a burst of effects). `jam` plays with the melody off all along, `flip` turns it on
+and off every 45 s; both fail if the wrong version plays. Run one soak at a time: two side by side slow the bot below the
+volley threshold. The last line reads `musicsoak: passed`.
 
 Two measurements in play (not pass/fail):
 - `node brickmaster/tools/qa/mixbal.js brickmaster/tools/qa/out/game.html [22,61,103]`: the music bus against the effects bus

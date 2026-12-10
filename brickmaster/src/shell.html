@@ -468,6 +468,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .toggle b{font-family:var(--disp);margin-left:calc(var(--s)*6px);font-size:calc(var(--s)*12px)}
 .toggle.on{color:#fff;border-color:var(--cool);box-shadow:0 0 calc(var(--s)*12px) color-mix(in srgb,var(--cool) 35%,transparent)}
 .toggle.on b{color:var(--cool)}
+.toggle.dim{opacity:.45} /* v3.33: the melody button while the music is off */
 .vol{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(var(--s)*14px);width:100%;max-width:calc(var(--s)*340px);padding:calc(var(--s)*10px) calc(var(--s)*16px);box-sizing:border-box;border-radius:calc(var(--s)*12px);
   background:rgba(8,10,20,.85);border:1px solid color-mix(in srgb,var(--cool) 45%,transparent);outline:none}
 .vol:focus-visible{outline:calc(var(--s)*2px) solid var(--gold);outline-offset:calc(var(--s)*2px)}
@@ -578,6 +579,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
     </div>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optGfx" type="button"></button></div>
     <div class="vol" role="slider" tabindex="0" aria-label="효과음" data-en-aria="Sound effects" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Effects">효과음</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
+    <div class="opts"><button class="toggle optMusic" type="button"></button><button class="toggle optMelody" type="button"></button></div>
     <div class="vol" data-k="music" role="slider" tabindex="0" aria-label="음악" data-en-aria="Music" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Music">음악</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
   </div>
 
@@ -585,6 +587,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
     <h2>SETTINGS</h2>
     <div class="opts"><button class="toggle optSound" type="button"></button><button class="toggle optVibe" type="button"></button><button class="toggle optLang" type="button"></button><button class="toggle optGfx" type="button"></button></div>
     <div class="vol" role="slider" tabindex="0" aria-label="효과음" data-en-aria="Sound effects" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Effects">효과음</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
+    <div class="opts"><button class="toggle optMusic" type="button"></button><button class="toggle optMelody" type="button"></button></div>
     <div class="vol" data-k="music" role="slider" tabindex="0" aria-label="음악" data-en-aria="Music" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Music">음악</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
     <p class="shopHead" data-en="Ball skins">공 스킨</p>
     <div id="skinList"></div>

@@ -74,6 +74,8 @@ $('confirmYes').onclick = () => closeConfirm(true);
 $('confirmNo').onclick = () => closeConfirm(false);
 for (const el of document.querySelectorAll('.optSound')) el.onclick = () => toggleOption('sound');
 for (const el of document.querySelectorAll('.optVibe')) el.onclick = () => toggleOption('vibe');
+for (const el of document.querySelectorAll('.optMusic')) el.onclick = () => toggleOption('musicOn'); // v3.33
+for (const el of document.querySelectorAll('.optMelody')) el.onclick = () => toggleOption('melody');
 for (const el of document.querySelectorAll('.optLang')) el.onclick = () => setLang(LANG === 'ko' ? 'en' : 'ko');
 for (const el of document.querySelectorAll('.optGfx')) el.onclick = () => { // auto -> high -> low -> auto (auto measures again from the top)
   const g = SAVE.settings.gfx, next = g === 'auto' ? 'high' : g === 'high' ? 'low' : 'auto';

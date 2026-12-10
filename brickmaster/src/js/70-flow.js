@@ -725,10 +725,13 @@ function renderOptions() {
   for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
   for (const el of document.querySelectorAll('.optGfx')) { const g = SAVE.settings.gfx; el.classList.toggle('on', g !== 'low'); el.innerHTML = `${L('그래픽', 'Graphics')}<b>${g === 'high' ? L('높음', 'HIGH') : g === 'low' ? L('절약', 'LOW') : L('자동', 'AUTO')}</b>`; }
+  // v3.33: music on/off and melody on/off (off: the version without the melody); the melody button dims while the music is off
+  for (const el of document.querySelectorAll('.optMusic')) { el.classList.toggle('on', SAVE.settings.musicOn); el.innerHTML = `${L('음악', 'Music')}<b>${SAVE.settings.musicOn ? 'ON' : 'OFF'}</b>`; }
+  for (const el of document.querySelectorAll('.optMelody')) { el.classList.toggle('on', SAVE.settings.melody); el.classList.toggle('dim', !SAVE.settings.musicOn || !SAVE.settings.sound); el.innerHTML = `${L('멜로디', 'Melody')}<b>${SAVE.settings.melody ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.vol')) { // v3.32: two sliders, effects (vol) and music
     const v = SAVE.settings[el.dataset.k || 'vol'], pct = Math.round(v * 100) + '%';
     el.querySelector('.volF').style.width = pct; el.querySelector('.volK').style.left = pct; el.querySelector('.volV').textContent = pct;
-    el.classList.toggle('off', !SAVE.settings.sound || v === 0); el.setAttribute('aria-valuenow', Math.round(v * 100));
+    el.classList.toggle('off', !SAVE.settings.sound || v === 0 || (el.dataset.k === 'music' && !SAVE.settings.musicOn)); el.setAttribute('aria-valuenow', Math.round(v * 100));
   }
 }
 // Volume sliders (v3.14; v3.32 two: effects 'vol' and 'music'): drag along the bar (or tap it), arrow keys too.
@@ -738,6 +741,7 @@ function setVolume(v, k = 'vol') {
   v = Math.round(clamp(v, 0, 1) * 20) / 20;
   const was = SAVE.settings[k]; SAVE.settings[k] = v;
   if (v > 0 && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; applyMusicVolume(); }
+  if (k === 'music' && v > 0 && !SAVE.settings.musicOn) SAVE.settings.musicOn = true; // moving the music bar turns the music on (v3.33)
   ensureAudio(); if (k === 'vol') applyVolume(); else applyMusicVolume(); renderOptions();
   const t = performance.now(); if (k === 'vol' && v !== was && t - volBlip > 110) { volBlip = t; sfx.pick(); }
 }
@@ -751,7 +755,14 @@ function bindVolume(el) {
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
-  if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); applyMusicVolume(); sfx.pick(); } else buzz(40);
+  if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); applyMusicVolume(); sfx.pick(); }
+  else if (k === 'musicOn') { // v3.33: music on brings the sound on too, and the music bar back from 0
+    if (SAVE.settings.musicOn && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; }
+    if (SAVE.settings.musicOn && !SAVE.settings.music) SAVE.settings.music = MUSIC_DEFAULT;
+    ensureAudio(); applyMusicVolume(); sfx.pick();
+  }
+  else if (k === 'melody') { ensureAudio(); sfx.pick(); } // the music switches version at the next bar (musicUpdate)
+  else buzz(40);
   writeSave(); renderOptions();
 }
 function openSettings() {

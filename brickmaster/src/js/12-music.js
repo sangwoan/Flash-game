@@ -4,10 +4,15 @@
 
 // Zone music: every 5 stages a theme, synthesized live with WebAudio (no audio files).
 // A track is data: chords per bar, a lead melody (A and B), bass and arp patterns, drum lanes.
+// trim sets a track's level. Without the melody (v3.33) the arp and the pad come forward (jamMix) and the track rises a little
+// (jamTrim): in earphones as loud as the song, on a phone speaker 1-4 dB softer (the lead was most of what it plays; making
+// that up would take a far louder pad and arp). Measured with tools/music/jamcheck.py.
 // Song order: intro (4 bars), then two laps that loop: A (8) B (8) A' (8, lead + harmony, busier drums) break (4),
 // G (8: A's chords, only the call phrases of the melody, the arp to the front) B A' break, and A again. About 2 minutes
 // before anything repeats exactly; the G lap rests the ear from the full melody.
 // Boss mode (setBoss) takes effect at the next bar: +6% tempo, 16th hats, a rolling bass, a ticking pulse, a crash.
+// v3.33: a second version without the melody (setMelody(false)): the same intro, then the intro's groove in 8-bar phrases
+// that keep changing (scene, chords, arp pattern), rising and falling in energy. The switch lands on the next bar.
 const BGM = (() => {
   // ---------- notes and chords ----------
   const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -31,7 +36,7 @@ const BGM = (() => {
 
   // ---------- the tracks ----------
   const TRACKS = [
-    { id: 'dawn', trim: 0.465, name: 'NEON DAWN', ko: '네온 새벽', stages: '1~5', bpm: 112, swing: 0, key: 'D major', genre: ['신스팝', '밝은 아침'],
+    { id: 'dawn', trim: 0.465, jamTrim: 1.33, jamMix: { arp: 1.26, pad: 2.0 }, name: 'NEON DAWN', ko: '네온 새벽', stages: '1~5', bpm: 112, swing: 0, key: 'D major', genre: ['신스팝', '밝은 아침'],
       places: '모레인 호수 · 교토 벚꽃 · 프로방스 · 발리 · 뉴질랜드', pal: ['#00e5ff', '#ff2bd6'],
       chords: { I: 'D A Bm G', A: 'D A Bm G D A Bm G', B: 'Em G D A Em G A A', R: 'Bm G D A' },
       lead: {
@@ -47,7 +52,7 @@ const BGM = (() => {
       drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.' },
       drumsB: { o: '......x.......x.', c: '....x.......x...' }, drumsA2: { h: 'g.x.g.x.g.x.g.x.', o: '..............x.' } },
 
-    { id: 'blue', trim: 0.403, name: 'DEEP BLUE', ko: '딥 블루', stages: '6~10', bpm: 100, swing: 0.12, key: 'F major', genre: ['트로피컬 하우스', '바다'],
+    { id: 'blue', trim: 0.403, jamTrim: 1.28, jamMix: { arp: 1.58, pad: 2.24 }, name: 'DEEP BLUE', ko: '딥 블루', stages: '6~10', bpm: 100, swing: 0.12, key: 'F major', genre: ['트로피컬 하우스', '바다'],
       places: '몰디브 · 하롱베이 · 보라카이 · 우유니 · 노르웨이 피오르', pal: ['#00d9ff', '#7c4dff'],
       chords: { I: 'Bbmaj7 Am7 Gm7 Fmaj7', A: 'Bbmaj7 Am7 Gm7 Fmaj7 Bbmaj7 Am7 Gm7 C', B: 'Dm7 Bbmaj7 F C Dm7 Bbmaj7 Gm7 Csus4', R: 'Bbmaj7 Am7 Gm7 Csus4' },
       lead: {
@@ -63,7 +68,7 @@ const BGM = (() => {
       drums: { k: 'x...x...x...x...', c: '....g.......g...', h: 'g.x.g.x.g.x.g.x.', p: '...x..x....x..x.', pt: 'rim' },
       drumsB: { o: '..x...x...x...x.', h: 'gxgxgxgxgxgxgxgx' }, drumsA2: { h: 'gxgxgxgxgxgxgxgx' } },
 
-    { id: 'inferno', trim: 0.506, name: 'INFERNO', ko: '인페르노', stages: '11~15', bpm: 128, swing: 0, key: 'A minor', genre: ['다크신스', '사막의 열기'],
+    { id: 'inferno', trim: 0.506, jamTrim: 1.24, jamMix: { arp: 1.26, pad: 2.0 }, name: 'INFERNO', ko: '인페르노', stages: '11~15', bpm: 128, swing: 0, key: 'A minor', genre: ['다크신스', '사막의 열기'],
       places: '사하라 · 그랜드 캐니언 · 바오밥 길 · 할레아칼라 · 에게해', pal: ['#ff6a3d', '#ffd000'],
       chords: { I: 'Am G F E', A: 'Am G F E Am G F E', B: 'F G Am Am Dm F E E', R: 'Am F E E' },
       lead: {
@@ -79,7 +84,7 @@ const BGM = (() => {
       drums: { k: 'x...x...x...x...', s: '....x.......x...', h: 'xgxgxgxgxgxgxgxg', p: 'x.......x.x.....', pt: 'tom' },
       drumsB: { c: '....x.......x...', o: '..x...x...x...x.' }, drumsA2: { k: 'x...x...x...x.x.' } },
 
-    { id: 'aurora', trim: 0.597, name: 'AURORA', ko: '오로라', stages: '16~20', bpm: 120, swing: 0, key: 'E minor', genre: ['크리스털 벨', '하프타임'],
+    { id: 'aurora', trim: 0.597, jamTrim: 1.08, jamMix: { arp: 1.26, pad: 1.78 }, name: 'AURORA', ko: '오로라', stages: '16~20', bpm: 120, swing: 0, key: 'E minor', genre: ['크리스털 벨', '하프타임'],
       places: '아이슬란드 오로라 · 남극 빙산 · 파타고니아 · 장가계 · 계림', pal: ['#39ff88', '#b14dff'],
       chords: { I: 'Em9 Cmaj7 G D', A: 'Em9 Cmaj7 G D Em9 Cmaj7 G D', B: 'Am7 Em7 Cmaj7 G Am7 Em7 Cmaj7 Dsus4', R: 'Cmaj7 G D Dsus4' },
       lead: {
@@ -95,7 +100,7 @@ const BGM = (() => {
       drums: { k: 'x.........x.....', s: '........x.......', h: 'x.x.x.x.x.x.xgxg', p: '..............x.', pt: 'shaker' },
       drumsB: { o: '......x.........', h: 'x.x.x.x.x.x.x.x.' }, drumsA2: { h: 'xgx.xgx.xgx.xgxg', k: 'x.........x...x.' } },
 
-    { id: 'cosmos', trim: 0.586, name: 'COSMOS', ko: '코스모스', stages: '21~25', bpm: 118, swing: 0, key: 'F minor', genre: ['신스웨이브', '우주 시퀀서'],
+    { id: 'cosmos', trim: 0.586, jamTrim: 1.22, jamMix: { arp: 1.26, pad: 1.78 }, name: 'COSMOS', ko: '코스모스', stages: '21~25', bpm: 118, swing: 0, key: 'F minor', genre: ['신스웨이브', '우주 시퀀서'],
       places: '몽골 은하수 · 아타카마 · 와디럼 · 울루루 · 나미브', pal: ['#b14dff', '#ffd000'],
       chords: { I: 'Fm Fm Db Eb', A: 'Fm Fm Db Eb Fm Fm Db C', B: 'Bbm Fm Bbm Fm Db Eb C C', R: 'Db Eb Fm C' },
       lead: {
@@ -111,7 +116,7 @@ const BGM = (() => {
       drums: { k: 'x.......x.....x.', s: '....x.......x...', h: 'gggxgggxgggxgggx' },
       drumsB: { k: 'x...x...x...x...' }, drumsA2: { h: 'gxgxgxgxgxgxgxgx', o: '..............x.' } },
 
-    { id: 'jungle', trim: 0.379, name: 'VERDANT', ko: '정글', stages: '26~30', bpm: 108, swing: 0.16, key: 'B minor', genre: ['트라이벌 그루브', '마림바'],
+    { id: 'jungle', trim: 0.379, jamTrim: 1.33, jamMix: { arp: 1.58, pad: 1.78 }, name: 'VERDANT', ko: '정글', stages: '26~30', bpm: 108, swing: 0.16, key: 'B minor', genre: ['트라이벌 그루브', '마림바'],
       places: '아마존 · 이구아수 폭포 · 앙코르와트 · 아레날 화산 · 케랄라', pal: ['#39ff88', '#ffd000'],
       chords: { I: 'Bm7 A Gmaj7 A', A: 'Bm7 A Gmaj7 A Bm7 A Gmaj7 F#m7', B: 'Em7 F#m7 Gmaj7 A Em7 F#m7 G A', R: 'Gmaj7 A Bm7 Bm7' },
       lead: {
@@ -127,7 +132,7 @@ const BGM = (() => {
       drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'gxggxgggxgggxggx', p: 'x..x..x...x.x...', pt: 'conga' },
       drumsB: { p: 'x..x..x.x..x.xx.' }, drumsA2: { k: 'x.....x...x...x.', o: '..............x.' } },
 
-    { id: 'city', trim: 0.568, name: 'CITY LIGHTS', ko: '시티 라이트', stages: '31~35', bpm: 116, swing: 0, key: 'Eb major', genre: ['시티팝', '퓨처 펑크'],
+    { id: 'city', trim: 0.568, jamTrim: 1.33, jamMix: { arp: 1.58, pad: 1.78 }, name: 'CITY LIGHTS', ko: '시티 라이트', stages: '31~35', bpm: 116, swing: 0, key: 'Eb major', genre: ['시티팝', '퓨처 펑크'],
       places: '서울 남산 · 도쿄 타워 · 홍콩 · 뉴욕 · 두바이', pal: ['#ff2bd6', '#00e5ff'],
       chords: { I: 'Abmaj7 Bb7 Gm7 Cm7', A: 'Abmaj7 Bb7 Gm7 Cm7 Fm7 Bb7 Ebmaj7 Ebmaj7', B: 'Abmaj7 Bb7 Gm7 C7 Fm7 Gm7 Abmaj7 Bb7', R: 'Abmaj7 Gm7 Fm7 Bb7' },
       lead: {
@@ -143,7 +148,7 @@ const BGM = (() => {
       drums: { k: 'x...x...x...x...', c: '....x.......x...', h: 'gxggg.ggxgggg.gg', o: '..x...x...x...x.' },
       drumsB: { s: '....x.......x...' }, drumsA2: { h: 'gxgxgxgxgxgxgxgx' } },
 
-    { id: 'legends', trim: 0.417, name: 'LEGENDS', ko: '전설의 유산', stages: '36~40', bpm: 132, swing: 0, key: 'D minor', genre: ['에픽 오케스트라', '최종 존'],
+    { id: 'legends', trim: 0.417, jamTrim: 1.28, jamMix: { arp: 1.26, pad: 2.24 }, name: 'LEGENDS', ko: '전설의 유산', stages: '36~40', bpm: 132, swing: 0, key: 'D minor', genre: ['에픽 오케스트라', '최종 존'],
       places: '기자 피라미드 · 페트라 · 마추픽추 · 타지마할 · 만리장성', pal: ['#ffd000', '#ff6a3d'],
       chords: { I: 'Dm Bb C A', A: 'Dm Bb C A Dm Bb Gm A', B: 'Gm Bb C Dm Gm Bb Asus4 A', R: 'Bb C Dm A' },
       lead: {
@@ -170,10 +175,12 @@ const BGM = (() => {
   // ---------- engine ----------
   let ac = null, out = null, duckG = null, an = null, noiseBuf = null, irBuf = null, ses = null, timer = 0;
   let ahead = 0.14, every = 25, skipped = 0, starts = 0, lite = false; // lite: about half the voices (slow phones) // scheduling: how far ahead notes are queued, how often the queue is topped up
-  let T = null, pos = null, boss = false, bossWant = false, vol = 0.8, seed = 1;
+  let T = null, pos = null, boss = false, bossWant = false, vol = 0.8, seed = 1, jseed = 1;
+  let form = 'song', formWant = 'song'; // 'song' (with the melody) or 'jam' (without, v3.33)
   const views = []; // the bars scheduled ahead, for the page's step grid
   let solo = null; const on = k => !solo || solo.has(k); // debug: render only some parts (tests)
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const jrnd = () => ((jseed = (jseed * 48271) % 2147483647) / 2147483647); // the jam's choices (apart from the hats' rnd)
   function init(ctx, dest, opts = {}) {
     ac = ctx; out = ac.createGain(); out.gain.value = vol; duckG = ac.createGain();
     ahead = opts.ahead || 0.14; every = opts.every || 25;
@@ -329,8 +336,10 @@ const BGM = (() => {
     if (sec === 'R' && bar === n - 1) L.s = [[8, 0.35], [10, 0.45], [12, 0.55], [13, 0.65], [14, 0.8], [15, 0.95]]; // build back into A
     return L;
   }
-  function barEvents(sec, bar) {
-    const n = SONG.find(x => x[0] === sec)[1], ch = T.ch[sec][bar], I = T.inst, E = { sec, bar, ch, lead: [], harm: [], arp: [], bass: [], stab: [], tick: [] };
+  // cur: the section playing, { sec, n } (+ si in the song, + scene, av in a jam phrase)
+  function barEvents(cur, bar) {
+    if (cur.jam) return jamEvents(cur, bar);
+    const sec = cur.sec, n = cur.n, ch = T.ch[sec][bar], I = T.inst, E = { sec, n, bar, ch, lead: [], harm: [], arp: [], bass: [], stab: [], tick: [] };
     Object.assign(E, drumsFor(sec, bar, n));
     const mel = sec === 'A' || sec === 'A2' ? T.mel.A[bar] : sec === 'B' ? T.mel.B[bar] : sec === 'G' && bar % 2 === 0 ? T.mel.A[bar] : null;
     if (mel) E.lead = sec === 'G' ? mel.map(e => ({ ...e, v: 0.8 })) : mel;
@@ -351,17 +360,110 @@ const BGM = (() => {
     return E;
   }
 
+  // ---------- the version without the melody (v3.33) ----------
+  // After the intro, 8-bar phrases. A phrase has a scene (which drums, how the bass and arp play: energy 1 to 5), a chord
+  // progression of the track (A or B, or the intro's or the break's four bars twice) and one of five arp patterns. Scenes
+  // follow energy waves (ARCS) picked at random one after another, so the groove keeps rising and falling; a phrase is never
+  // the same as the one before. A crash marks a rise in energy, a riser leads into a jump of two levels or more.
+  const SCENE = {
+    float: { e: 1, ko: '잔잔', pad: 1.3, padCut: 1.2, arpEvery: 2, arpV: 0.8 }, // hats and percussion, long bass notes, arp in 8ths
+    pulse: { e: 2, ko: '펄스', pad: 1.15 },                                     // kick comes in, no snare yet
+    groove: { e: 3, ko: '그루브' },                                             // the A drums
+    lift: { e: 4, ko: '상승' },                                                 // the B drums
+    drive: { e: 5, ko: '질주', pad: 0.9 },                                      // the A' drums
+  };
+  const ARCS = [
+    ['groove', 'lift', 'groove', 'drive', 'float'], ['pulse', 'groove', 'drive', 'lift', 'float'], ['groove', 'drive', 'lift', 'groove', 'pulse'],
+    ['float', 'groove', 'lift', 'drive', 'groove', 'pulse'], ['pulse', 'lift', 'groove', 'drive', 'float'],
+  ];
+  const PROG = { float: ['I', 'R', 'I'], pulse: ['I', 'A', 'I'], groove: ['A', 'I', 'A'], lift: ['B', 'B', 'A'], drive: ['A', 'B', 'I'] }; // picks, weighted by repeats
+  const arpVar = (seq, v) => {
+    if (v === 1) return seq.slice().reverse();
+    if (v === 2) { const h = seq.length >> 1; return seq.slice(h).concat(seq.slice(0, h)); }
+    if (v === 3) return seq.map((k, i) => (i % 2 ? k : 0)); // a pedal on the root between the notes
+    if (v === 4) { const u = [...new Set(seq)].sort((a, b) => a - b), w = u.concat(u.slice(1, -1).reverse()); return seq.map((_, i) => w[i % w.length]); } // up and down
+    return seq;
+  };
+  const jamStart = () => ({ k: -1, arc: [], i: 0, last: null }); // the first wave is drawn too: each start opens another way
+  function jamGen() { // the next phrase of the jam
+    const J = pos.jam;
+    if (J.i >= J.arc.length) { let k; do k = Math.floor(jrnd() * ARCS.length); while (k === J.k); J.k = k; J.arc = ARCS[k]; J.i = 0; }
+    const scene = J.arc[J.i++], pr = PROG[scene], last = J.last;
+    let sec = pr[Math.floor(jrnd() * pr.length)], av = Math.floor(jrnd() * 5);
+    if (last && av === last.av) av = (av + 1) % 5;
+    if (last && sec === last.sec && scene === last.scene) sec = sec === 'A' ? 'I' : 'A';
+    return (J.last = { sec, n: 8, scene, av, jam: true });
+  }
+  function jamDrums(P, bar) {
+    let d = { ...T.drums };
+    if (P.scene === 'float') d = { h: d.h, p: d.p }; else if (P.scene === 'pulse') d = { k: d.k, h: d.h, p: d.p };
+    else if (P.scene === 'lift') d = { ...d, ...T.drumsB }; else if (P.scene === 'drive') d = { ...d, ...T.drumsA2 };
+    if (boss) d = { ...d, h: 'gxgxgxgxgxgxgxgx', k: (d.k || 'x...x...x...x...').slice(0, 14) + 'x.' };
+    const L = {}; for (const k of LANES) L[k] = hitsOf(d[k]);
+    const nx = pos && pos.jam && pos.jam.ahead;
+    if (bar === P.n - 1 && nx && SCENE[nx.scene].e >= 2) { // a snare fill into the next phrase
+      L.h = L.h.filter(([s]) => s < 12); L.o = L.o.filter(([s]) => s < 12); L.s = L.s.filter(([s]) => s < 12).concat([[12, 0.55], [13, 0.65], [14, 0.8], [15, 0.95]]);
+    }
+    return L;
+  }
+  function jamEvents(P, bar) {
+    const sc = SCENE[P.scene], chs = T.ch[P.sec], ch = chs[bar % chs.length];
+    const E = { sec: P.sec, n: P.n, bar, ch, jam: true, scene: P.scene, lead: [], harm: [], arp: [], bass: [], stab: [], tick: [] };
+    Object.assign(E, jamDrums(P, bar));
+    const bRoot = 36 + ch.root;
+    if (boss) E.bass = [...Array(16)].map((_, s) => ({ s, m: bRoot + (s % 4 === 2 ? 12 : 0), l: 1 }));
+    else if (P.scene === 'float') E.bass = [{ s: 0, m: bRoot, l: 8 }, { s: 8, m: bRoot + (bar % 2 ? 7 : 0), l: 8 }];
+    else E.bass = T.bass.map(([s, iv, l]) => ({ s, m: bRoot + iv, l }));
+    const A = T.arp; // the arp plays all through: without the lead it carries the tune
+    if (A) {
+      const base = 12 * (A.oct + 1) + ch.root, tri = ch.iv.slice(0, 3), steps = A.steps || [...Array(16).keys()], seq = arpVar(A.seq, P.av), ev = A.steps ? 1 : sc.arpEvery || 1; // an arp already sparse (steps) keeps its notes
+      steps.forEach((s, i) => { if (i % ev) return; const k = seq[(i / ev) % seq.length], o = Math.floor(k / 3), j = ((k % 3) + 3) % 3; E.arp.push({ s, m: base + tri[j] + 12 * o, l: (A.len || 1) * ev, v: sc.arpV || 1 }); }); // in 8ths it walks the whole pattern at half speed
+    }
+    if (T.stab && sc.e >= 3) E.stab = T.stab.map(s => ({ s }));
+    if (boss) E.tick = [0, 4, 8, 12].map(s => ({ s, m: 84 + ch.root }));
+    return E;
+  }
+  // the next section in the form playing
+  const songSec = si => ({ sec: SONG[si][0], n: SONG[si][1], si });
+  function nextSection() {
+    if (form === 'jam') { const ph = pos.jam.ahead || jamGen(); pos.jam.ahead = jamGen(); return ph; }
+    const si = (pos.cur.si ?? 0) + 1; return songSec(si === SONG.length ? LOOP_FROM : si);
+  }
+  // the level of the form playing: without the lead the arp and the pad come forward (jamMix), the track a little (jamTrim)
+  function formLevel(t) {
+    if (!ses) return; const jam = form === 'jam', m = (jam && T.jamMix) || {};
+    const set = (p, v) => t == null ? (p.gain.value = v) : p.gain.setTargetAtTime(v, t, 0.4);
+    set(ses.trim, T.trim * (jam ? T.jamTrim || 1 : 1)); set(ses.arp, m.arp || 1); set(ses.pad, m.pad || 1);
+  }
+  // melody on or off asked for: at the next bar. The intro is the same in both, so it just carries on; otherwise the song
+  // comes back at A, the jam starts a new wave.
+  function switchForm(t) {
+    form = formWant; formLevel(t);
+    if (pos.cur.sec === 'I' && !pos.cur.jam) return;
+    pos.bar = 0; pos.prevE = 2;
+    if (form === 'jam') { pos.jam = jamStart(); pos.cur = jamGen(); pos.jam.ahead = jamGen(); } else pos.cur = songSec(LOOP_FROM);
+  }
+
   // ---------- scheduler ----------
   const stepDur = () => 60 / (T.bpm * (boss ? 1.06 : 1)) / 4;
   function startBar(t, quiet) {
     if (bossWant !== boss) { boss = bossWant; if (ses && !quiet) crash(t, 1, ses.drum); }
-    const [sec, n] = SONG[pos.si];
-    pos.E = barEvents(sec, pos.bar);
+    if (formWant !== form) switchForm(t);
+    const cur = pos.cur, sec = cur.sec, n = cur.n;
+    pos.E = barEvents(cur, pos.bar);
     const sd = stepDur(), I = T.inst;
     views.push({ t, sd, swing: T.swing, E: pos.E, boss });
     while (views.length > 6) views.shift();
+    if (cur.jam && pos.bar === 0) { const e = SCENE[cur.scene].e; pos.rise = e >= 3 && e > (pos.prevE ?? 2); pos.prevE = e; }
     if (quiet) return;
-    if (on('pad')) vPad(t, pos.E.ch, sd * 16, I.pad, ses.pad);
+    const sc = cur.jam && SCENE[cur.scene];
+    if (on('pad')) vPad(t, pos.E.ch, sd * 16, sc && sc.pad ? { ...I.pad, g: I.pad.g * sc.pad, cut: I.pad.cut * (sc.padCut || 1) } : I.pad, ses.pad);
+    if (cur.jam) {
+      const nx = pos.jam.ahead;
+      if (on('fx') && pos.bar === 0 && pos.rise) crash(t, 0.9, ses.drum);
+      if (on('fx') && pos.bar === n - 1 && nx && SCENE[nx.scene].e - sc.e >= 2) riser(t, sd * 16, ses.fx);
+      return;
+    }
     if (on('fx') && pos.bar === 0 && (sec === 'A' || sec === 'B' || sec === 'A2' || sec === 'G')) crash(t, 0.9, ses.drum);
     if (on('fx') && sec === 'R' && pos.bar === n - 1) riser(t, sd * 16, ses.fx);
   }
@@ -379,7 +481,7 @@ const BGM = (() => {
       for (const [i, v] of E.p) if (i === s) perc(tt, v * hv(), T.drums.pt || 'tom', ses.drum);
     }
     if (on('bass')) for (const e of E.bass) if (e.s === s) vBass(tt, e.m, e.l * sd * 0.85, 1, I.bass, ses.bass);
-    if (on('arp')) for (const e of E.arp) if (e.s === s) play(I.arp, tt, e.m, e.l * sd * 0.9, 0.85 + 0.15 * (s % 4 === 0), ses.arp);
+    if (on('arp')) for (const e of E.arp) if (e.s === s) play(I.arp, tt, e.m, e.l * sd * 0.9, (0.85 + 0.15 * (s % 4 === 0)) * (e.v || 1), ses.arp);
     if (on('lead')) for (const e of E.lead) if (e.s === s) { play(I.lead, tt, e.m, e.l * sd * 0.94, e.v || 1, ses.lead); if (I.lead2) play(I.lead2, tt, e.m, e.l * sd * 0.94, e.v || 1, ses.lead); }
     if (on('harm') && !lite) for (const e of E.harm) if (e.s === s) play(I.lead, tt, e.m, e.l * sd * 0.94, 0.55, ses.harm);
     if (on('stab')) for (const e of E.stab) if (e.s === s) vStab(tt, E.ch, I.stab, ses.stab);
@@ -388,7 +490,7 @@ const BGM = (() => {
   }
   function advance() {
     const sd = stepDur(); pos.step++;
-    if (pos.step === 16) { pos.step = 0; pos.bar++; if (pos.bar === SONG[pos.si][1]) { pos.bar = 0; pos.si++; if (pos.si === SONG.length) pos.si = LOOP_FROM; } }
+    if (pos.step === 16) { pos.step = 0; pos.bar++; if (pos.bar === pos.cur.n) { pos.bar = 0; pos.cur = nextSection(); } }
     return sd;
   }
   // Top up the queue. After a stall longer than the lookahead (a frozen main thread), the steps already late are
@@ -417,20 +519,28 @@ const BGM = (() => {
       if (T === nt && ses && o.at == null && !o.restart) return;
       const fade = o.fade ?? 0.35, now = ac.currentTime, t0 = o.at ?? now + (ses ? fade * 0.5 : 0);
       stopSession(fade); clearInterval(timer); timer = 0; T = nt; seed = 1; boss = bossWant; views.length = 0; starts++;
+      form = formWant; jseed = 1 + ((starts * 7919) % 100000); // each start of a track takes another path through the jam
       ses = session(); ses.gain.gain.setValueAtTime(0, now); ses.gain.gain.setValueAtTime(0, t0); ses.gain.gain.linearRampToValueAtTime(1, t0 + (o.fadeIn ?? 0.05));
-      pos = { si: 0, bar: 0, step: 0, next: t0 + 0.06, E: null };
+      formLevel();
+      pos = { cur: songSec(0), bar: 0, step: 0, next: t0 + 0.06, E: null, prevE: 2, jam: jamStart() };
       if (o.at == null) { pump(); timer = setInterval(pump, every); }
     },
     // one bar's notes without playing (the page draws the chosen track while stopped)
-    peek(id, sec = 'A', bar = 0, asBoss = false) { const t0 = T, b0 = boss; T = TRACKS.find(x => x.id === id); boss = asBoss; try { return barEvents(sec, bar); } finally { T = t0; boss = b0; } },
+    peek(id, sec = 'A', bar = 0, asBoss = false) { const t0 = T, b0 = boss; T = TRACKS.find(x => x.id === id); boss = asBoss; try { return barEvents({ sec, n: SONG.find(x => x[0] === sec)[1] }, bar); } finally { T = t0; boss = b0; } },
+    // the jam's next phrases from a seed, without playing (tests, the page)
+    jamPlan(id, count = 40, sd = 1) { const p0 = pos, j0 = jseed, t0 = T; T = TRACKS.find(x => x.id === id); jseed = sd; pos = { jam: jamStart() }; try { return [...Array(count)].map(() => ({ ...jamGen() })); } finally { pos = p0; jseed = j0; T = t0; } },
+    jamEvents(id, phrase, bar = 0) { const t0 = T, b0 = boss; T = TRACKS.find(x => x.id === id); boss = false; try { return jamEvents(phrase, bar); } finally { T = t0; boss = b0; } },
+    SCENE, ARCS,
     renderUntil(t) { while (pos.next < t) pos.next += scheduleStep(pos.next); }, // offline rendering
     stop(fade) { clearInterval(timer); timer = 0; stopSession(fade); T = null; pos = null; },
     setDuck(v, tc = 0.12) { if (duckG) duckG.gain.setTargetAtTime(v, ac.currentTime, tc); }, // pause menu, results
-    stats() { return { skipped, starts, ahead: pos ? +(pos.next - ac.currentTime).toFixed(3) : 0, track: T && T.id, boss, sec: pos && SONG[pos.si][0], bar: pos && pos.bar }; },
+    stats() { return { skipped, starts, ahead: pos ? +(pos.next - ac.currentTime).toFixed(3) : 0, track: T && T.id, boss, form, sec: pos && pos.cur.sec, scene: pos && pos.cur.scene, bar: pos && pos.bar,
+      mix: ses ? [ses.trim.gain.value, ses.arp.gain.value, ses.pad.gain.value].map(v => +v.toFixed(3)) : null }; }, // mix: the level of the form (trim, arp, pad)
     // the key of the track playing and the chord sounding now (for sound effects in tune with the music)
     key() { return T ? { tonic: T.tonic, minor: T.minor } : null; },
     chord() { if (!ac || !T) return null; const t = ac.currentTime; let c = null; for (const x of views) if (x.t <= t) c = x.E.ch; return c || (views[0] && views[0].E.ch) || null; },
     setBoss(on) { bossWant = !!on; },
+    setMelody(on) { formWant = on ? 'song' : 'jam'; if (!pos) form = formWant; }, get melody() { return formWant === 'song'; }, get form() { return form; },
     setSolo(parts) { solo = parts ? new Set(parts) : null; },
     setLite(v) { lite = !!v; }, get lite() { return lite; },
     setVolume(v) { vol = v; if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.03); },
@@ -449,10 +559,11 @@ const BGM = (() => {
 // in endless the level reached). Levels of one zone carry the music on with no restart; a new zone fades over to its
 // track. Boss mode while a boss is on the field; the pause menu dips the music, home, results and a lost run a little.
 // The music has its own volume (설정 · 음악). Sound off or music at 0 stops it (no synthesis while silent).
+// v3.33: its own on/off (음악 ON/OFF) and the melody's (멜로디 ON/OFF: off plays the version without the melody).
 // Queued 0.35 s ahead (topped up every 50 ms), so a frame that stalls the game for up to ~0.3 s does not reach the music.
 const MUSIC_DEFAULT = 0.6, MUSIC_MAX = 0.4; // at 60% the music sits 3-8 dB under the effects' loud moments (their 90th percentile, measured in play)
 let musicBus = null, musicId = null, musicDuck = 0, musicBossT = 0, musicBoss = false;
-const musicGain = () => muted ? 0 : MUSIC_MAX * Math.pow(SAVE.settings.music, 2);
+const musicGain = () => muted || SAVE.settings.musicOn === false ? 0 : MUSIC_MAX * Math.pow(SAVE.settings.music, 2);
 // the track of the zone on screen (classic: the level's stage; endless: the level reached)
 function musicTrack() {
   const s = !STG ? 0 : STG.endless ? S.world : STG.s;
@@ -471,6 +582,7 @@ function musicUpdate(dt) {
   if (!musicBus) return;
   if (musicGain() === 0) { if (musicId) { BGM.stop(0.25); musicId = null; } return; }
   const lite = gfxLevel >= 2; if (lite !== BGM.lite) BGM.setLite(lite); // slow phones: about half the voices
+  const mel = SAVE.settings.melody !== false; if (mel !== BGM.melody) BGM.setMelody(mel); // at the next bar
   const T = musicTrack();
   if (T.id !== musicId) { BGM.play(T.id, musicId ? { fade: 1.4, fadeIn: 0.5 } : { fadeIn: 1.2 }); musicId = T.id; }
   if ((musicBossT -= dt) <= 0) { // boss mode while a boss is out (looked at 4 times a second)

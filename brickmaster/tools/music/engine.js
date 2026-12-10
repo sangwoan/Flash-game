@@ -8,6 +8,10 @@ function source() {
   if (i < 0) throw new Error('12-music.js: the line "' + MARK + '" that ends the engine is missing');
   return s.slice(0, i);
 }
-function write() { const out = path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true }); const s = source(); fs.writeFileSync(path.join(out, 'bgm.js'), s); return s.length; }
+function write() { // only when changed, and whole (renamed into place): several renders may start side by side
+  const out = path.join(__dirname, 'out'), f = path.join(out, 'bgm.js'), s = source(); fs.mkdirSync(out, { recursive: true });
+  if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) { const tmp = f + '.' + process.pid; fs.writeFileSync(tmp, s); fs.renameSync(tmp, f); }
+  return s.length;
+}
 module.exports = { source, write };
 if (require.main === module) console.log('out/bgm.js', write(), 'bytes');
