@@ -37,6 +37,7 @@ function loadSave() {
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
   SAVE.settings.vol = Number.isFinite(+SAVE.settings.vol) && SAVE.settings.vol !== null ? clamp(+SAVE.settings.vol, 0, 1) : VOL_DEFAULT;
+  SAVE.settings.music = Number.isFinite(+SAVE.settings.music) && SAVE.settings.music !== null ? clamp(+SAVE.settings.music, 0, 1) : MUSIC_DEFAULT; // v3.32
   if (!['auto', 'high', 'low'].includes(SAVE.settings.gfx)) SAVE.settings.gfx = 'auto'; // graphics quality (v3.19)
   SAVE.settings.gfxAuto = clamp(Math.floor(+SAVE.settings.gfxAuto) || 0, 0, 2); // the level 'auto' settled on
   SAVE.settings.perf = SAVE.settings.perf === true; // the hidden performance readout (v3.20)

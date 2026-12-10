@@ -100,6 +100,37 @@ It checks:
 - The clear-screen notes: progress, none for a replayed 3-star level, the unlock, none past stage 40.
 - Each skin draws 90+ balls without errors, with no new sparkles while paused.
 
+## Zone music (v3.32)
+
+```
+node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
+node brickmaster/tools/qa/musictest.js brickmaster/tools/qa/out/game.html
+```
+
+It plays the real game in headless Chromium with sound allowed and checks the music from the outside (`__bm.music()`):
+- Silent before the first tap, 60% by default, and the first tap starts the track of the next level's zone.
+- Levels of one zone (next level, restart) carry the song on with no restart; a new zone starts its own track once.
+- Ducking: home 0.7, pause menu 0.4, back to 1 in play. Boss mode on with a live boss, off once it is dead.
+- The app's pause hook and a hidden tab suspend all sound; a tap or the tab coming back resumes it.
+- Sound off and music at 0% stop the synthesis; turning them back starts it again.
+- A 250 ms main-thread stall leaves no gap and skips nothing; a 900 ms one skips the late steps once, quietly, and refills.
+- Endless follows the level reached. Low graphics switch the music to lite voices, high graphics back.
+- Effects in key: `keyNear` lands on the zone's pentatonic notes, `keyLadder` climbs it, fanfares move into the key, hits
+  take a note of the chord sounding.
+- Settings: an effects and a music slider, labelled in both languages, lined up; dragging the music one saves only it.
+- An old save without the setting gets 60%; with sound off nothing plays. No page errors.
+
+`V=1` prints the passes too. The last line reads `musictest: 38/38 passed`.
+
+The listening audit (clicks, brightness, build-up between laps, loudness between tracks) and the CPU cost per part are
+offline renders of the engine alone: `brickmaster/tools/music/README.md`.
+
+Two measurements in play (not pass/fail):
+- `node brickmaster/tools/qa/mixbal.js brickmaster/tools/qa/out/game.html [22,61,103]`: the music bus against the effects bus
+  while the balls fly. At the default 60% the music should stay under the effects' 90th percentile (3-8 dB in v3.32).
+- `node brickmaster/tools/qa/musiccost.js brickmaster/tools/qa/out/game.html`: main-thread and whole-process CPU with the
+  music on and off (v3.32: +25-30 ms/s on the main thread).
+
 ## Workshop (v3.30)
 
 ```

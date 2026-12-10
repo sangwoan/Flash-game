@@ -725,33 +725,33 @@ function renderOptions() {
   for (const el of document.querySelectorAll('.optVibe')) { el.classList.toggle('on', SAVE.settings.vibe); el.innerHTML = `${L('진동', 'Vibration')}<b>${SAVE.settings.vibe ? 'ON' : 'OFF'}</b>`; }
   for (const el of document.querySelectorAll('.optLang')) { el.classList.add('on'); el.innerHTML = `${L('언어', 'Language')}<b>${L('한국어', 'English')}</b>`; }
   for (const el of document.querySelectorAll('.optGfx')) { const g = SAVE.settings.gfx; el.classList.toggle('on', g !== 'low'); el.innerHTML = `${L('그래픽', 'Graphics')}<b>${g === 'high' ? L('높음', 'HIGH') : g === 'low' ? L('절약', 'LOW') : L('자동', 'AUTO')}</b>`; }
-  const v = SAVE.settings.vol, pct = Math.round(v * 100) + '%';
-  for (const el of document.querySelectorAll('.vol')) {
+  for (const el of document.querySelectorAll('.vol')) { // v3.32: two sliders, effects (vol) and music
+    const v = SAVE.settings[el.dataset.k || 'vol'], pct = Math.round(v * 100) + '%';
     el.querySelector('.volF').style.width = pct; el.querySelector('.volK').style.left = pct; el.querySelector('.volV').textContent = pct;
     el.classList.toggle('off', !SAVE.settings.sound || v === 0); el.setAttribute('aria-valuenow', Math.round(v * 100));
   }
 }
-// Volume slider (v3.14): drag along the bar (or tap it), arrow keys too. Moving it while the sound is off
-// turns the sound on; a soft blip previews the level.
+// Volume sliders (v3.14; v3.32 two: effects 'vol' and 'music'): drag along the bar (or tap it), arrow keys too.
+// Moving one while the sound is off turns the sound on; on the effects slider a soft blip previews the level.
 let volBlip = 0;
-function setVolume(v) {
+function setVolume(v, k = 'vol') {
   v = Math.round(clamp(v, 0, 1) * 20) / 20;
-  const was = SAVE.settings.vol; SAVE.settings.vol = v;
-  if (v > 0 && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; }
-  ensureAudio(); applyVolume(); renderOptions();
-  const t = performance.now(); if (v !== was && t - volBlip > 110) { volBlip = t; sfx.pick(); }
+  const was = SAVE.settings[k]; SAVE.settings[k] = v;
+  if (v > 0 && !SAVE.settings.sound) { SAVE.settings.sound = true; muted = false; applyMusicVolume(); }
+  ensureAudio(); if (k === 'vol') applyVolume(); else applyMusicVolume(); renderOptions();
+  const t = performance.now(); if (k === 'vol' && v !== was && t - volBlip > 110) { volBlip = t; sfx.pick(); }
 }
 function bindVolume(el) {
-  const bar = el.querySelector('.volT'), at = e => { const r = bar.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
-  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; setVolume(at(e)); e.preventDefault(); e.stopPropagation(); });
-  bar.addEventListener('pointermove', e => { if (bar.dataset.drag) setVolume(at(e)); });
+  const k = el.dataset.k || 'vol', bar = el.querySelector('.volT'), at = e => { const r = bar.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; setVolume(at(e), k); e.preventDefault(); e.stopPropagation(); });
+  bar.addEventListener('pointermove', e => { if (bar.dataset.drag) setVolume(at(e), k); });
   const end = () => { if (bar.dataset.drag) { delete bar.dataset.drag; writeSave(); } };
   bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
-  el.addEventListener('keydown', e => { const d = /Right|Up/.test(e.key) ? 0.05 : /Left|Down/.test(e.key) ? -0.05 : 0; if (d) { setVolume(SAVE.settings.vol + d); writeSave(); e.preventDefault(); } });
+  el.addEventListener('keydown', e => { const d = /Right|Up/.test(e.key) ? 0.05 : /Left|Down/.test(e.key) ? -0.05 : 0; if (d) { setVolume(SAVE.settings[k] + d, k); writeSave(); e.preventDefault(); } });
 }
 function toggleOption(k) {
   SAVE.settings[k] = !SAVE.settings[k];
-  if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); sfx.pick(); } else buzz(40);
+  if (k === 'sound') { muted = !SAVE.settings.sound; ensureAudio(); applyMusicVolume(); sfx.pick(); } else buzz(40);
   writeSave(); renderOptions();
 }
 function openSettings() {

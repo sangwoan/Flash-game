@@ -82,7 +82,7 @@ for (const el of document.querySelectorAll('.optGfx')) el.onclick = () => { // a
 };
 for (const el of document.querySelectorAll('.vol')) bindVolume(el);
 // Android back button (from the Expo app): close the top-most thing, pause a run, leave from home.
-window.__bmPause = pauseGame;
+window.__bmPause = () => { pauseGame(); audioSleep(); }; // the app went to the background (v3.32: and the sound stops)
 window.__bmBack = () => {
   if (!$('confirm').hidden) return closeConfirm(false);
   if (!$('starsOv').hidden) { $('starsOv').hidden = true; return; }
@@ -96,8 +96,11 @@ window.__bmBack = () => {
   if (!overEl.hidden && $('claimRow').hidden) return goHome();
   if (!titleEl.hidden && window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ t: 'exit' }));
 };
-// leaving the app (home button, call, tab switch) pauses a run; Escape pauses and resumes
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+// leaving the app (home button, call, tab switch) pauses a run and stops the sound; Escape pauses and resumes
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); audioSleep(); } else audioWake(); });
+// v3.32: the first tap anywhere (a menu button too) starts the sound, and a tap brings it back where the browser
+// would not resume it without one
+addEventListener('pointerdown', () => ensureAudio(), true);
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('confirm').hidden) closeConfirm(false);
@@ -160,7 +163,7 @@ function frame(now) {
     playT += raw; // the first 2 s of play are not counted (loading, first draws)
     if (playT > 2) { slowScore = slowScore * Math.exp(-raw / 4) + Math.max(0, raw - 0.022); if (slowScore > 0.5) { SAVE.settings.gfxAuto = gfxLevel + 1; writeSave(); applyGfx(); slowScore = 0; playT = 0; } }
   } else playT = 0;
-  update(dt); draw(now);
+  update(dt); draw(now); musicUpdate(dt);
   if (perfOn) { perfNote(raw * 1000, performance.now() - w0); drawPerf(); }
   const showPause = canPause(); // the pause button only shows while a run can be paused
   if (pauseBtn.hidden === showPause) pauseBtn.hidden = !showPause;
@@ -211,6 +214,8 @@ window.__bm = {
   UPG,
   SKINS, perfectCount, skinFx: () => skinFxOn(), skinParts: () => skinParts.length, skinPreviewOn: () => skinPrevOn, // v3.31 perfect skins (tests)
   results: cleared => showResults(cleared), // tests: end the run now (stars, clear notes)
+  BGM, music: () => ({ id: musicId, boss: musicBoss, duck: musicDuck, gain: musicGain(), bus: musicBus ? musicBus.gain.value : null, ac: AC && AC.state, ...BGM.stats() }), // v3.32 music (tests)
+  keyNear, keyLadder, chordNear, keyShift, musicTrack, sleep: audioSleep, wake: audioWake, setVolume, toggleOption, musicNode: () => musicBus, sfxNode: () => master, applyGfx,
   start(g) { startLevel(g); }, // the real level start (banners included), for screenshots
   newRun(meta, stage) { if (meta) Object.assign(SAVE.meta, meta); STG = stage === undefined ? STG : stage < 0 ? endlessInfo() : levelInfo(stage); newRun(); if (S.pendingLevels > 0) showLevel(); },
   theme(id) { applyTheme(id); },
