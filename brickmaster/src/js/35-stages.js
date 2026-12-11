@@ -192,9 +192,12 @@ function bossFace(br, f) {
 // 27 and 35 also against v3.27 at the balance bench's own points, and the treasure stages 5, 15 and 37 again with the
 // v3.28 cards, which show most where a level hands out many cards (DESIGN.md v3.28). v3.29: the all-out stages 10, 20,
 // 30 and 40 are set apart instead, 0.6 logit (HP x1.6 bench, first level) below the mean of their four nearest stages
-// in v3.27: a hard stage among its neighbours (DESIGN.md v3.29).
-const STAGE_HP = [1.10, 1.06, 1.12, 1.12, 0.66, 0.95, 1.42, 1.13, 0.97, 0.79, 1.36, 1.18, 1.27, 1.01, 0.80, 0.90, 1.33, 1.20, 0.98, 1.39,
-  1.19, 1.09, 1.24, 1.12, 0.95, 1.49, 1.17, 1.04, 1.05, 1.14, 1.22, 1.58, 1.39, 1.07, 0.79, 1.22, 0.83, 1.40, 1.27, 1.50];
+// in v3.27: a hard stage among its neighbours (DESIGN.md v3.29). v3.34: every stage's first level benched from progress
+// points along today's workshop economy (144 first tries, tools/qa/stagetarget.py) and moved toward one curve: 97/94/91%
+// for stages 1-3, then log-odds falling evenly from 88% (stage 4) to 76% (stage 40), all-out stages 0.6 logit lower.
+// Stages 1, 3 and 4 were left where they were rather than made harder (DESIGN.md v3.34).
+const STAGE_HP = [1.10, 0.61, 1.12, 1.12, 0.66, 1.27, 1.03, 1.00, 1.19, 0.62, 1.36, 0.71, 1.27, 1.53, 1.19, 1.35, 1.92, 1.34, 1.22, 1.61,
+  1.19, 1.71, 1.24, 1.43, 1.20, 1.29, 0.97, 0.91, 1.20, 1.34, 0.64, 1.07, 0.99, 0.88, 0.69, 1.87, 1.03, 1.40, 2.05, 1.78];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
