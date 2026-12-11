@@ -1,7 +1,7 @@
-// Brickmaster app icon. Since v3.21 it is 'blast' from glossy.js: the game in one look, drawn big so it
-// reads at launcher size - a 3 x 3 wall of solid lit bricks, the middle brick of the bottom row
-// shattering as the ball hits it, the dotted aim line back to the next ball on the floor line, and a
-// plain dark backdrop. v3.6 'arcade' was a stream of balls breaking into thin neon bricks in front of
+// Brickmaster app icon. Since v3.34 it is 'volley' from glossy.js: a bigger 3 x 3 wall with one colour a row
+// (magenta, violet, blue), the middle brick of the bottom row bursting gold as the first ball of a stream hits
+// it, the stream running back down to the ball on the floor line, a deep night behind. v3.21 'blast' had a
+// smaller wall in six colours, one ball and a dotted aim line, which blurred into a jumble at 48 px. v3.6 'arcade' was a stream of balls breaking into thin neon bricks in front of
 // the NEON DAWN scene; v3.5 'smash' the same scene as glossy shapes with numbers. The earlier neon-tube
 // signs on a dark brick wall stay below (SIGNS: v3.2 'b', v3.3 'crack', v3.4 'ricochet', and two
 // unused drafts). LOGO=<name> picks any of them; node logo.js --options writes one SVG per concept.
@@ -143,7 +143,7 @@ const svg = (body, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" view
 
 // node logo.js            -> icons for LOGO (below)
 // node logo.js --options  -> options/<concept>.svg, one full icon per concept, to compare
-const LOGO = process.env.LOGO || 'blast'; // v3.21 'blast', v3.6 'arcade', v3.5 'smash', v3.4 'ricochet', v3.3 'crack', v3.2 'b'
+const LOGO = process.env.LOGO || 'volley'; // v3.34 'volley', v3.21 'blast', v3.6 'arcade', v3.5 'smash', v3.4 'ricochet', v3.3 'crack', v3.2 'b'
 if (process.argv.includes('--options')) {
   fs.mkdirSync('options', { recursive: true });
   for (const [k, f] of Object.entries(SIGNS)) fs.writeFileSync(`options/${k}.svg`, svg(wall() + `<g transform="translate(512 512) scale(.86) translate(-512 -512)">${f()}</g>`));
@@ -155,12 +155,14 @@ if (G.CONCEPTS[LOGO]) {
   // is 108dp of which 72dp show, so both layers draw the board with 256 extra on every side (the
   // background really paints there, for launcher motion) and the foreground lands in the 66dp safe
   // circle. The maskable PWA icon needs its foreground in the middle 80%: 64 extra.
-  const c = G.CONCEPTS[LOGO];
-  fs.writeFileSync('icon.svg', G.svg(c.bg(0) + c.fg()));
+  // A concept with `fit` [k, y] draws its foreground k times as big, anchored on the line y (the floor line), so that
+  // its widest parts stay inside the safe circle while the bottom ball still sits on the line in the background.
+  const c = G.CONCEPTS[LOGO], fit = b => c.fit ? `<g transform="translate(512 ${c.fit[1]}) scale(${c.fit[0]}) translate(-512 -${c.fit[1]})">${b}</g>` : b;
+  fs.writeFileSync('icon.svg', G.svg(c.bg(0) + fit(c.fg())));
   fs.writeFileSync('adaptive-bg.svg', G.svg(c.bg(256), 256));
-  fs.writeFileSync('adaptive-fg.svg', G.svg(c.fg(), 256));
-  fs.writeFileSync('mono.svg', G.svg(c.mono(), 256));
-  fs.writeFileSync('maskable.svg', G.svg(c.bg(64) + c.fg(), 64));
+  fs.writeFileSync('adaptive-fg.svg', G.svg(fit(c.fg()), 256));
+  fs.writeFileSync('mono.svg', G.svg(fit(c.mono()), 256));
+  fs.writeFileSync('maskable.svg', G.svg(c.bg(64) + fit(c.fg()), 64));
   console.log('svgs written (' + LOGO + ')'); process.exit(0);
 }
 // How big the sign is drawn in each icon. The ricochet reaches into the corners (walls, brick row),

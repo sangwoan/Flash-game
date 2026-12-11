@@ -2,6 +2,10 @@
 // icon reads at launcher size. Board 1024. The foreground stays inside a circle of radius 460 around
 // the centre, so no launcher mask cuts it; backgrounds take `ext` to paint past the board for the
 // Android adaptive background layer, whose visible part is only the middle two thirds.
+//   volley  (v3.34 icon) a bigger 3 x 3 wall, one colour a row (magenta, violet, blue); the bottom middle brick
+//           bursts gold as the first ball of a stream hits it, the stream runs back to the ball on the floor
+//           line. Fewer colours and one bright moment, so it still reads at 48 px. Drafts beside it: nova (the
+//           same wall, one ball with a comet tail) and core (a close up of one brick bursting).
 //   blast   (v3.21 icon) the game in one look, big and solid: a 3 x 3 wall of lit bricks, the bottom
 //           middle one shattering into four pieces under the ball, the dotted aim line back to the
 //           next ball on the floor line, a plain dark backdrop. Drafts beside it: field (a 4 x 3 wall,
@@ -26,8 +30,9 @@ const HEX = { cyan: '#38f2ff', blue: '#4d7cff', violet: '#a35bff', magenta: '#ff
 const LIT = {
   cyan: ['#d2fcff', '#00e5ff', '#00627f'], blue: ['#d4e3ff', '#3d7bff', '#1a2c94'], violet: ['#e6d4ff', '#9b4dff', '#42138f'],
   magenta: ['#ffd6f7', '#ff2bd6', '#850a70'], orange: ['#ffe0cf', '#ff6a3d', '#962a08'], gold: ['#fff5c8', '#ffd000', '#9c6600'],
+  hot: ['#fffbe6', '#ffc61a', '#ff6a00'], // v3.34: the breaking brick, gold to orange with no dark bottom
 };
-const GLOW = { cyan: '#00e5ff', blue: '#3d7bff', violet: '#9b4dff', magenta: '#ff2bd6', orange: '#ff6a3d', gold: '#ffd000' };
+const GLOW = { cyan: '#00e5ff', blue: '#3d7bff', violet: '#9b4dff', magenta: '#ff2bd6', orange: '#ff6a3d', gold: '#ffd000', hot: '#ffb000' };
 
 let uid = 0, rs = 7;
 const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
@@ -240,7 +245,7 @@ function blastLayout() {
   return { w, h, bricks, target, launch, hit, u, len, floor: 896 };
 }
 // The target brick cut along two jagged cracks into four pieces, each pushed out from where they meet.
-function shatter(x, y, w, h, col) {
+function shatter(x, y, w, h, col, k = 1) { // k scales how far the pieces fly
   const c = [x + w * 0.54, y + h * 0.55], e = 24;
   const vt = [x + w * 0.5, y - e], v1 = [x + w * 0.46, y + h * 0.28], v2 = [x + w * 0.6, y + h * 0.8], vb = [x + w * 0.52, y + h + e];
   const hl = [x - e, y + h * 0.52], h1 = [x + w * 0.24, y + h * 0.4], h2 = [x + w * 0.8, y + h * 0.64], hr = [x + w + e, y + h * 0.48];
@@ -255,7 +260,7 @@ function shatter(x, y, w, h, col) {
   const body = litBrick(x, y, w, h, col, { glow: 0.35 }), r = Math.round(h * 0.24);
   return pieces.map(([pts, edge, dx, dy, rot]) => { const id = 'S' + (++uid), d = 'M' + edge.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L');
     return `<clipPath id="${id}"><polygon points="${pts}"/></clipPath><clipPath id="${id}b"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
-      <g transform="translate(${dx} ${dy}) rotate(${rot} ${c[0]} ${c[1]})"><g clip-path="url(#${id})">${body}
+      <g transform="translate(${dx * k} ${dy * k}) rotate(${rot} ${c[0]} ${c[1]})"><g clip-path="url(#${id})">${body}
       <g clip-path="url(#${id}b)"><path d="${d}" fill="none" stroke="#ffe2a8" stroke-width="16" opacity=".75" filter="url(#b4)"/><path d="${d}" fill="none" stroke="#fffaf0" stroke-width="6" stroke-linejoin="round"/></g></g></g>`; }).join('');
 }
 // field: the game in one look - a wall of bricks, the floor and launcher, the dotted aim line, a stream.
@@ -275,6 +280,34 @@ function brickBLayout() {
   const cols = ['magenta', 'violet', 'blue', 'cyan', 'gold'], bricks = [];
   rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') bricks.push([x0 + i * (w + g), y0 + j * (h + g), cols[j]]); }));
   return { w, h, bricks, x0, y0, g };
+}
+
+// ---------- v3.34 drafts: one big moment, fewer colours, more contrast ----------
+// A deep night: near black at the edges, a violet glow behind the hit at (gx, gy), a few faint stars.
+function deep(ext, gx = 512, gy = 470) {
+  let stars = '';
+  rs = 13;
+  for (let i = 0; i < 16; i++) { const x = -ext + rnd() * (1024 + 2 * ext), y = -ext + rnd() * (1024 + 2 * ext); stars += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.6 + rnd() * 2.2).toFixed(1)}" fill="#ffffff" opacity="${(0.12 + rnd() * 0.3).toFixed(2)}"/>`; }
+  return plate(ext, '#05040f')
+    + `<radialGradient id="deepG" gradientUnits="userSpaceOnUse" cx="${gx}" cy="${gy}" r="720"><stop offset="0" stop-color="#3a1878"/><stop offset=".5" stop-color="#130b38"/><stop offset="1" stop-color="#05040f"/></radialGradient>`
+    + plate(ext, 'url(#deepG)') + stars + plate(ext, 'url(#vig)');
+}
+// The launch line the balls come back to, across the whole layer.
+const floorLine = (ext, y) => `<rect x="${-ext}" y="${y - 4}" width="${1024 + 2 * ext}" height="8" fill="#00e5ff" opacity=".6" filter="url(#b10)"/><rect x="${-ext}" y="${y - 2}" width="${1024 + 2 * ext}" height="4" fill="#8ff6ff" opacity=".85"/>`;
+// A 3 x 3 wall, one colour a row (magenta, violet, blue), the middle of the bottom row breaking.
+function novaLayout() {
+  const w = 240, h = 108, g = 16, x0 = 512 - (3 * w + 2 * g) / 2, y0 = 168, X = i => x0 + i * (w + g), Y = j => y0 + j * (h + g);
+  const rows = ['magenta', 'violet', 'blue'], bricks = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (!(j === 2 && i === 1)) bricks.push([X(i), Y(j), rows[j]]);
+  const target = [X(1), Y(2)], c = [X(1) + w / 2, Y(2) + h / 2];
+  return { w, h, X, Y, bricks, target, c, floor: 892 };
+}
+// The stream: the lead ball just under the broken brick, three more back along the line to the one on the floor line.
+function volleyPath(L) {
+  const lead = [L.c[0] + 6, L.target[1] + L.h + 58], launch = [L.c[0] - 150, L.floor - 44];
+  const len = Math.hypot(lead[0] - launch[0], lead[1] - launch[1]), u = [(lead[0] - launch[0]) / len, (lead[1] - launch[1]) / len];
+  const balls = [0, 1, 2, 3].map(i => [lead[0] - u[0] * len * i / 3, lead[1] - u[1] * len * i / 3, i ? 44 : 58, 1]);
+  return { u, balls };
 }
 
 const CONCEPTS = {
@@ -435,6 +468,62 @@ const CONCEPTS = {
     mono() {
       const L = brickBLayout();
       return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="22"/>`).join('')}</g>`;
+    },
+  },
+  // v3.34 drafts
+  nova: { // the 3 x 3 wall, bigger, a colour a row; one big ball smashing the bottom middle brick
+    bg: (ext = 0) => deep(ext, 512, 520) + floorLine(ext, 892),
+    fg() {
+      const L = novaLayout(), { w, h, target: [tx, ty], c: [cx, cy] } = L, u = [0.34, -0.94], hit = [cx + 10, ty + h + 62];
+      const D = [[-190, -40, 26, 30], [196, -46, 24, -40], [-176, 70, 20, 60], [186, 76, 19, -20]];
+      return L.bricks.map(([x, y, col]) => litBrick(x, y, w, h, col, { glow: 0.5 })).join('')
+        + `<circle cx="${cx}" cy="${cy + 8}" r="200" fill="url(#boom)"/>`
+        + shatter(tx, ty, w, h, 'hot', 1.25)
+        + D.map(([dx, dy, s, rot]) => chunk(cx + dx, cy + dy, s, rot, 'hot', Math.atan2(dy, dx))).join('')
+        + heroBall(hit[0], hit[1], 64, u, 330);
+    },
+    mono() {
+      const L = novaLayout();
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="26"/>`).join('')}
+        <path d="${starPath(L.c[0], L.c[1], 40, 104)}"/><circle cx="${L.c[0] + 10}" cy="${L.target[1] + L.h + 62}" r="60"/></g>`;
+    },
+  },
+  volley: { // the same wall; a stream of balls rises from the floor line, the first one breaking the bottom middle brick
+    fit: [0.94, 892], // drawn 6% smaller about the floor line: the top corners clear a round mask, the last ball stays on the line
+    bg: (ext = 0) => deep(ext, 512, 520) + floorLine(ext, 892),
+    fg() {
+      const L = novaLayout(), { w, h, target: [tx, ty], c: [cx, cy] } = L, V = volleyPath(L), u = V.u;
+      const D = [[-196, -36, 27, 30], [202, -42, 25, -40], [-170, 74, 20, 60], [180, 80, 19, -20]];
+      return L.bricks.map(([x, y, col]) => litBrick(x, y, w, h, col, { glow: 0.5 })).join('')
+        + `<circle cx="${cx}" cy="${cy + 8}" r="196" fill="url(#boom)"/>`
+        + shatter(tx, ty, w, h, 'hot', 1.25)
+        + D.map(([dx, dy, s, rot]) => chunk(cx + dx, cy + dy, s, rot, 'hot', Math.atan2(dy, dx))).join('')
+        + `<ellipse cx="${V.balls[3][0].toFixed(1)}" cy="${L.floor}" rx="92" ry="13" fill="#00e5ff" opacity=".5" filter="url(#b10)"/>`
+        + V.balls.slice(1).reverse().map(([x, y, r, op]) => heroBall(x, y, r, u, 0, op)).join('') + heroBall(V.balls[0][0], V.balls[0][1], V.balls[0][2], u, 150);
+    },
+    mono() {
+      const L = novaLayout(), V = volleyPath(L);
+      return `<g fill="#ffffff">${L.bricks.map(([x, y]) => `<rect x="${x}" y="${y}" width="${L.w}" height="${L.h}" rx="26"/>`).join('')}
+        <path d="${starPath(L.c[0], L.c[1], 40, 104)}"/>${V.balls.map(([x, y, r]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r - 2}"/>`).join('')}</g>`;
+    },
+  },
+  core: { // close up: one big brick bursts as a big ball punches up through it, its neighbours cut by the edge
+    bg: (ext = 0) => deep(ext, 512, 430) + floorLine(ext, 910),
+    fg() {
+      const w = 380, h = 170, g = 22, y1 = 312, y0 = y1 - h - g, cx = 512, cy = y1 + h / 2;
+      const side = [[cx - w * 1.5 - g, y1, 'violet'], [cx + w / 2 + g, y1, 'violet'], [cx - w - g / 2, y0, 'magenta'], [cx + g / 2, y0, 'magenta']];
+      const D = [[-250, -70, 34, 30], [256, -78, 32, -40], [-232, 96, 26, 60], [240, 104, 25, -20], [-110, -150, 22, 10], [120, -156, 21, -50]];
+      return side.map(([x, y, col]) => litBrick(x, y, w, h, col, { glow: 0.5 })).join('')
+        + `<circle cx="${cx}" cy="${cy + 10}" r="270" fill="url(#boom)"/>`
+        + `<g transform="translate(${cx - w / 2} ${y1}) scale(${w / 208} ${h / 96})">${shatter(0, 0, 208, 96, 'hot', 0.9)}</g>`
+        + D.map(([dx, dy, s, rot]) => chunk(cx + dx, cy + dy, s, rot, 'hot', Math.atan2(dy, dx))).join('')
+        + heroBall(cx, y1 + h + 110, 96, [0, -1], 360);
+    },
+    mono() {
+      const w = 380, h = 170, g = 22, y1 = 312, y0 = y1 - h - g, cx = 512, cy = y1 + h / 2;
+      const side = [[cx - w * 1.5 - g, y1], [cx + w / 2 + g, y1], [cx - w - g / 2, y0], [cx + g / 2, y0]];
+      return `<g fill="#ffffff">${side.map(([x, y]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40"/>`).join('')}
+        <path d="${starPath(cx, cy, 52, 140)}"/><circle cx="${cx}" cy="${y1 + h + 110}" r="92"/></g>`;
     },
   },
 };
