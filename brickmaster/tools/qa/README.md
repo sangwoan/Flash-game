@@ -201,6 +201,48 @@ python3 brickmaster/tools/qa/stagefit.py
 `stagefit.py` turns each stage's gap into a factor for `STAGE_HP` (35-stages.js) and prints the new array. Bench the source
 as it is, so the factors apply to the values it has now; stages you did not measure keep theirs.
 
+## Stage curve (v3.34)
+
+The first level of every stage against a target curve, from progress points along today's workshop economy:
+
+```
+cd brickmaster/tools/qa
+python3 mksnaps.py ws        # out/snaps-stages-ws.json: the saved points up to G40, ref/ws-new.json from G70
+SNAPS=out/snaps-stages-ws.json NW=4 N=36 node dmgbench.js out/dmg.html $(seq -s, 0 5 195) out/st-base.json
+python3 stagetarget.py out/st-base.json
+```
+
+- 144 first tries a stage with the aiming bot and random cards.
+- `stagetarget.py` prints each stage's clear rate, its target and a factor for `STAGE_HP` (35-stages.js), then the new
+  array. The target is 97, 94 and 91% for stages 1-3; from stage 4 the log-odds fall evenly from 88% to 76% at stage 40,
+  and the all-out stages (10, 20, 30, 40) sit 0.6 logit lower. The gap is shrunk for noise (`TAU`), divided by the HP
+  slope (3.2 early, 2.5 late, as `stagefit.py`), and stages within `DEAD` logit of the target keep their value.
+- After a change, bench the stages you changed (their `G` only) and run `stagetarget.py` on that file: the factors are
+  against the values the source has now. Several files of the same source are pooled.
+
+## Solo skill bench (v3.34)
+
+Each skill card on its own, under the same settings, early, mid and late:
+
+```
+node custombuild.js out/solo.html patch-solo.js
+NW=4 N=24 T=15 L=3 node solobench.js out/solo.html out/solo-L3.json
+NW=4 N=24 T=15 L=1 node solobench.js out/solo.html out/solo-L1.json
+```
+
+- Points: early is 4-1, 5-1 and 6-1 from the G20 save (`ref/snaps.json`); mid is 20-1 to 22-1 and late 36-1 to 38-1
+  from the workshop economy's G100 and G180 points (`ref/ws-new.json`). 96 runs a card and point.
+- Every run has no specialisation and no starting picks. The bot gets no level-ups either; a chest still counts its
+  level but gives no pick (`patch-solo.js`, `CHEST=1` gives it back). Mastery and enhancement are set to the point's
+  average over the cards, for every card. Every run holds a base build of power 2 and multi 2: without it the late
+  field floods and cards that clear the bottom rows look better than they are. Then the card at level `L`.
+- The first `T` turns with the aiming bot. Bricks that reach the bottom go away instead of ending the run
+  (`BREACH=1` puts the game over back), so a card is not judged by how long it lasts.
+- Every card gets the same seeds, and `patch-solo.js` makes the game's own random numbers follow them: a run differs
+  from the run without the card only through what the card changes.
+- Output: effective damage per turn (capped at the HP the bricks had left, in units of the run's attack), and the
+  change against no card on the same runs: the geometric mean of the per-run ratios and its standard error (about ±2-3%).
+
 ## Difficulty and balance bench
 
 ```

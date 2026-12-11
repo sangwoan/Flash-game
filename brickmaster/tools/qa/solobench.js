@@ -6,6 +6,8 @@
 // average over the cards, for every card) and no specialisation. Output: effective damage per turn (capped at what
 // the bricks had left, in units of the run's attack) and the change against no card on the same runs. Bricks that
 // reach the bottom do not end the run (BREACH=1 puts the game over back), so a card is not judged by how long it lasts.
+// Treasure chests give no card pick either (CHEST=1 gives it back): otherwise a run gains random cards the run it is
+// compared with does not have.
 // Build the page first:  node custombuild.js out/solo.html patch-solo.js
 // Usage: NW=4 N=12 T=15 L=3 node solobench.js out/solo.html out/solo.json [cards] [points]
 //   points: name:snapfile:snapG:level+level...:card2+card1...  (levels are 0-based like dmgbench, 20 = 5-1; the last
@@ -13,7 +15,7 @@
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const POINTS = 'early:ref/snaps.json:20:15+20+25:power2+multi2,mid:ref/ws-new.json:100:95+100+105:power2+multi2,late:ref/ws-new.json:180:175+180+185:power2+multi2';
 const CARDS = 'none,power,multi,crit,fire,chain,pierce,split,rush,iron,encore,bounce,acid,headshot,meteor,frost,twin,void';
-const TRIALS = ([snap, levels, n, seed, card, L, T, balj, breach, base]) => {
+const TRIALS = ([snap, levels, n, seed, card, L, T, balj, breach, base, chest]) => {
   const B = window.__bm, SV = B.save, BL = B.BAL, Gm = B.geo, COLS = 7, CW = 60, ITEM = { orb: 1, lzh: 1, lzv: 1 };
   const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const S0 = JSON.parse(snap);
@@ -53,6 +55,7 @@ const TRIALS = ([snap, levels, n, seed, card, L, T, balj, breach, base]) => {
   const SKILL = Object.keys(B.UPG).filter(k => k !== 'multi' && k !== 'power' && k !== 'xp');
   const per = [], src = {}; let mf = 0;
   window.__noBreach = !breach; // bricks at the bottom just go away (no game over), so every run plays T turns
+  window.__noChestPick = !chest; // a chest counts its level but gives no pick
   for (let i = 0; i < n; i++) {
     for (const k in S0) if (k !== 'settings') SV[k] = JSON.parse(JSON.stringify(S0[k]));
     SV.meta.start = 0; SV.spec = 'balance';
@@ -86,7 +89,7 @@ const TRIALS = ([snap, levels, n, seed, card, L, T, balj, breach, base]) => {
     const snap = JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, P.file), 'utf8'))[P.g]);
     for (const card of cards) {
       const t0 = Date.now();
-      const rs = await Promise.all(W.map(({ w }, i) => w.evaluate(TRIALS, [snap, P.levels, N, 7 + i * 7919 * N, card, L, T, process.env.BALJ || '', process.env.BREACH === '1', P.base])));
+      const rs = await Promise.all(W.map(({ w }, i) => w.evaluate(TRIALS, [snap, P.levels, N, 7 + i * 7919 * N, card, L, T, process.env.BALJ || '', process.env.BREACH === '1', P.base, process.env.CHEST === '1'])));
       const per = rs.flatMap(r => r.per), src = {};
       for (const r of rs) for (const k in r.src) src[k] = (src[k] || 0) + r.src[k] / rs.length;
       const mean = k => per.reduce((a, r) => a + r[k], 0) / per.length;

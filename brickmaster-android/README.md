@@ -111,5 +111,5 @@ still opens offline. It needs a web host. With GitHub Pages:
 | `brickmaster.apk` | the signed build to install |
 | `version.json` | what installed apps compare against to offer `brickmaster.apk` (written by `build.sh`) |
 
-The icons come from `brickmaster/art/logo.js` with `glossy.js` (SVG; the 3.21 icon is `blast`) and
+The icons come from `brickmaster/art/logo.js` with `glossy.js` (SVG; the 3.34 icon is `volley`, 3.21 was `blast`) and
 `brickmaster/art/render.js` (PNG).
