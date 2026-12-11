@@ -1,10 +1,10 @@
 {
- "versionCode": 6,
- "versionName": "3.21",
- "size": 616424,
- "sha256": "003717bc081ae584a097136aa4353d5ee7ab27b366f2f2278bc4b71c060c9c6d",
+ "versionCode": 7,
+ "versionName": "3.34",
+ "size": 632808,
+ "sha256": "3ea24773dc79eba3c9433693d27565a3259a43ac73edc9706660b115b4619989",
  "note": {
-  "ko": "한눈에 알아보는 새 아이콘",
-  "en": "A new icon that reads at a glance"
+  "ko": "새 아이콘 · 스테이지 난이도를 고르게",
+  "en": "New icon · smoother stage difficulty"
  }
 }

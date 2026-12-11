@@ -80,7 +80,7 @@ first (they get it from `version.json` while the repository is still public).
 Needs the Android SDK (build-tools 35.0.0, platform android-35) and a JDK; no Gradle.
 
 ```
-VERSION_CODE=6 VERSION_NAME=3.21 NOTE_KO=... NOTE_EN=... KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... ./build.sh
+VERSION_CODE=7 VERSION_NAME=3.34 NOTE_KO=... NOTE_EN=... KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... ./build.sh
 # -> brickmaster.apk and version.json
 ```
 

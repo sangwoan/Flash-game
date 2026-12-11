@@ -217,8 +217,17 @@ python3 stagetarget.py out/st-base.json
   array. The target is 97, 94 and 91% for stages 1-3; from stage 4 the log-odds fall evenly from 88% to 76% at stage 40,
   and the all-out stages (10, 20, 30, 40) sit 0.6 logit lower. The gap is shrunk for noise (`TAU`), divided by the HP
   slope (3.2 early, 2.5 late, as `stagefit.py`), and stages within `DEAD` logit of the target keep their value.
-- After a change, bench the stages you changed (their `G` only) and run `stagetarget.py` on that file: the factors are
-  against the values the source has now. Several files of the same source are pooled.
+- After a change, bench the stages you changed (their `G` only). The slope near the game's own HP is often steeper than
+  the prior (3-4 in v3.34), so the first pass can overshoot. `stagesecant.py` sets those stages again from both runs:
+
+  ```
+  python3 stagesecant.py out/st-base.json <STAGE_HP it ran with> out/st-p1.json
+  ```
+
+  It fits a line logit(clear) = a − k·ln(HP) through the two runs (the secant pooled with the prior slope) and prints the
+  new array. `stagefit3.py run.json:HP,... run.json:HP,...` fits the same line through three or more runs of a stage and
+  prints the gap it gives at today's HP.
+- `stagetarget.py` on several files of the same source pools them.
 
 ## Solo skill bench (v3.34)
 

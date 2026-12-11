@@ -195,10 +195,11 @@ function bossFace(br, f) {
 // in v3.27: a hard stage among its neighbours (DESIGN.md v3.29). v3.34: every stage's first level benched from progress
 // points along today's workshop economy (144 first tries, tools/qa/stagetarget.py) and moved toward one curve: 97/94/91%
 // for stages 1-3, then log-odds falling evenly from 88% (stage 4) to 76% (stage 40), all-out stages 0.6 logit lower;
-// then benched again and set once more from both measurements (stagesecant.py). Stages 1, 3 and 4 were left where they
-// were rather than made harder (DESIGN.md v3.34).
-const STAGE_HP = [1.10, 0.72, 1.12, 1.12, 0.66, 1.63, 1.15, 1.00, 1.19, 0.67, 1.36, 0.77, 1.27, 1.94, 1.45, 2.16, 1.92, 1.34, 1.09, 1.61,
-  1.19, 1.71, 1.24, 1.65, 1.20, 1.29, 0.97, 0.91, 1.20, 1.34, 0.75, 1.07, 1.10, 0.98, 0.69, 1.64, 0.93, 1.40, 2.05, 1.78];
+// then benched again and set once more from both measurements (stagesecant.py); 14, 16 and 24 a third time from
+// a line through all three (stagefit3.py). Stages 1, 3 and 4 were left where they were rather than made harder
+// (DESIGN.md v3.34).
+const STAGE_HP = [1.10, 0.72, 1.12, 1.12, 0.66, 1.63, 1.15, 1.00, 1.19, 0.67, 1.36, 0.77, 1.27, 1.79, 1.45, 1.89, 1.92, 1.34, 1.09, 1.61,
+  1.19, 1.71, 1.24, 1.46, 1.20, 1.29, 0.97, 0.91, 1.20, 1.34, 0.75, 1.07, 1.10, 0.98, 0.69, 1.64, 0.93, 1.40, 2.05, 1.78];
 const stageHp = s => STAGE_HP[s % MAIN_STAGES];
 // Endless: one long run; every boss raises the level and moves to the next landscape.
 // Brick HP follows the player's strength so upgrades don't trivialise it (and the weekly ranking stays
