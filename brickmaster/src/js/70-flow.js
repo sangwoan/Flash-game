@@ -387,7 +387,7 @@ function showResults(cleared = false) {
     // stars: how close the bricks got to the red line (shield use caps it at 2); a trick level counts shots
     const used = S.trick ? TRICK_SHOTS - S.trick.left : 0;
     stars = S.trick ? (used <= 2 ? 3 : used <= 4 ? 2 : 1) : S.deepest <= ROWS - 5 && !S.shieldUsed ? 3 : S.deepest <= ROWS - 3 ? 2 : 1;
-    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => !sk.fx && sk.open()).length;
+    const prev = SAVE.stars[STG.g] || 0, starsBefore = totalStars(), skinsBefore = SKINS.filter(sk => !sk.fx && sk.open()).length, aurasBefore = AURAS.filter(a => a.open()).length;
     const pb = Math.floor(STG.g / perfectLevels()), perf = SKINS.find(sk => sk.perfect === pb), perfBefore = perf ? perfectCount(pb) : 0;
     first = prev === 0;
     SAVE.stars[STG.g] = Math.max(prev, stars);
@@ -403,10 +403,11 @@ function showResults(cleared = false) {
     for (const r of STAR_REWARDS) if (starsBefore < r.at && totalStars() >= r.at) notes.push(L(`별 ${r.at}개 보상: ${r.text}`, `${r.at}-star reward: ${r.text}`));
     for (const sp of Object.values(SPECS)) if (sp.need && before < sp.need && SAVE.unlocked >= sp.need) notes.push(L(`특화 해금: ${sp.name} (작업실)`, `Specialisation unlocked: ${sp.name} (workshop)`));
     if (before < ENH_NEED && SAVE.unlocked >= ENH_NEED) notes.push(L('카드 강화 해금 (작업실)', 'Card boosts unlocked (workshop)'));
-    if (SKINS.filter(sk => !sk.fx && sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (설정)', 'New ball skin (settings)'));
+    if (SKINS.filter(sk => !sk.fx && sk.open()).length > skinsBefore) notes.push(L('새 공 스킨 (작업실 · 스킨)', 'New ball skin (workshop · Skins)'));
+    if (AURAS.filter(a => a.open()).length > aurasBefore) notes.push(L('새 공 오라 (작업실 · 스킨)', 'New ball aura (workshop · Skins)'));
     if (perf && perfectCount(pb) > perfBefore) { // this level's first 3 stars: count toward its block's perfect skin
       const a = pb * PERFECT_STAGES + 1, z = a + PERFECT_STAGES - 1;
-      notes.push(perfectDone(pb) ? L(`완벽! ${a}~${z}스테이지 별 전부 · 공 스킨 '${perf.name}' (설정)`, `Perfect! Every star of stages ${a}-${z} · '${perf.name}' ball skin (settings)`)
+      notes.push(perfectDone(pb) ? L(`완벽! ${a}~${z}스테이지 별 전부 · 공 스킨 '${perf.name}' (작업실)`, `Perfect! Every star of stages ${a}-${z} · '${perf.name}' ball skin (workshop)`)
         : L(`완벽 스킨 '${perf.name}' ${perfectCount(pb)}/${perfectLevels()}`, `Perfect skin '${perf.name}' ${perfectCount(pb)}/${perfectLevels()}`));
     }
     note = notes.join(' · ');
@@ -459,10 +460,10 @@ function againOrNext() {
 // ---------- workshop ----------
 // v3.27: four tabs instead of one long list (upgrades, new cards, mastery and boosts, playstyle), each with a
 // badge for how many things the gold buys right now; lines that are not open yet sit compactly at the
-// bottom; a purchase flashes its row and the gold.
-let shopReturn = null, shopTab = 'meta', shopJust = null;
+// bottom; a purchase flashes its row and the gold. v3.35: a fifth tab, the ball's look (skins and auras; settings before).
+let shopReturn = null, shopTab = 'meta', shopJust = null, skinFresh = new Set();
 function openShop(from) {
-  shopReturn = from; from.hidden = true;
+  shopReturn = from; from.hidden = true; skinFresh = new Set();
   renderShop(); shopEl.hidden = false; $('metaList').scrollTop = 0;
 }
 function shopHead(text) { const h = document.createElement('p'); h.className = 'shopHead'; h.textContent = text; return h; }
@@ -473,22 +474,23 @@ function shopCanBuy(tab) {
   if (tab === 'meta') return Object.keys(META).filter(k => metaOpen(k) && SAVE.meta[k] < metaMax(k) && SAVE.gold >= metaCost(k, SAVE.meta[k])).length;
   if (tab === 'cards') return Object.keys(UPG).filter(k => UPG[k].need && !cardOpen(k) && SAVE.unlocked >= UPG[k].need && SAVE.gold >= UPG[k].price).length;
   if (tab === 'mastery') return SAVE.unlocked < ENH_NEED ? 0 : Object.keys(UPG).filter(k => cardOpen(k) && enhLv(k) < ENH_MAX && SAVE.gold >= enhCost(k, enhLv(k))).length;
+  if (tab === 'skin') return lookOpen().filter(id => !SAVE.skinSeen.includes(id)).length; // new looks not seen yet
   return 0;
 }
 function renderShop() {
   const gl = $('shopGold');
   gl.textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
   if (shopJust) { gl.classList.remove('spent'); void gl.offsetWidth; gl.classList.add('spent'); }
+  const list = $('metaList'); list.innerHTML = ''; // the list first: opening the skins tab marks its new looks seen
+  ({ meta: renderMetaTab, cards: renderCardsTab, mastery: renderShopExtras, spec: renderSpecTab, skin: renderSkinTab })[shopTab](list);
   const tabs = $('shopTabs'); tabs.innerHTML = '';
-  for (const [k, name] of [['meta', L('영구 강화', 'Upgrades')], ['cards', L('새 카드', 'Cards')], ['mastery', L('숙련·강화', 'Mastery')], ['spec', L('특화', 'Style')]]) {
+  for (const [k, name] of [['meta', L('영구 강화', 'Upgrades')], ['cards', L('새 카드', 'Cards')], ['mastery', L('숙련·강화', 'Mastery')], ['spec', L('특화', 'Style')], ['skin', L('스킨', 'Skins')]]) {
     const n = shopCanBuy(k), b = document.createElement('button');
-    b.type = 'button'; b.className = 'stab' + (shopTab === k ? ' on' : ''); b.setAttribute('aria-pressed', String(shopTab === k));
-    b.innerHTML = name + (n ? (k === 'mastery' ? '<i class="dot"></i>' : `<i>${n}</i>`) : ''); // boosts are nearly always affordable: a dot, not a count
+    b.type = 'button'; b.className = 'stab' + (shopTab === k ? ' on' : ''); b.setAttribute('aria-pressed', String(shopTab === k)); b.dataset.tab = k;
+    b.innerHTML = name + (n ? (k === 'mastery' || k === 'skin' ? '<i class="dot"></i>' : `<i>${n}</i>`) : ''); // boosts are nearly always affordable, looks are free: a dot, not a count
     b.onclick = () => { if (shopTab === k) return; shopTab = k; sfx.pick(); renderShop(); $('metaList').scrollTop = 0; };
     tabs.appendChild(b);
   }
-  const list = $('metaList'); list.innerHTML = '';
-  ({ meta: renderMetaTab, cards: renderCardsTab, mastery: renderShopExtras, spec: renderSpecTab })[shopTab](list);
   shopJust = null;
 }
 // a line that opens later: small, at the bottom of its tab
@@ -766,7 +768,7 @@ function toggleOption(k) {
   writeSave(); renderOptions();
 }
 function openSettings() {
-  renderOptions(); renderSkins();
+  renderOptions();
   $('verLine').textContent = 'v' + GAME_VER + (window.__BM_APPVER ? ' · ' + L('앱', 'app') + ' v' + window.__BM_APPVER : '');
   $('settings').hidden = false;
 }
@@ -780,30 +782,55 @@ function applyLangDom() {
 function setLang(lang) {
   LANG = lang; SAVE.settings.lang = lang; writeSave();
   applyLangDom(); applyTheme(TH.land); // the stage name in the theme
-  renderOptions(); renderSkins(); refreshTitle();
+  renderOptions(); refreshTitle();
   if (!$('shop').hidden) renderShop();
   if (!$('map').hidden) renderMap();
   if (!$('stageList').hidden) openStageList();
   sfx.pick();
 }
-function renderSkins() {
-  const box = $('skinList'), pbox = $('perfList'); box.innerHTML = ''; pbox.innerHTML = '';
+// Workshop skins tab (v3.35): the ball as it looks now, then ball colours, perfect skins and auras. Free: picking one
+// only changes the look. Looks opened since the last visit carry a NEW mark for this visit.
+function renderSkinTab(list) {
+  const unseen = lookOpen().filter(id => !SAVE.skinSeen.includes(id));
+  if (unseen.length) { for (const id of unseen) skinFresh.add(id); SAVE.skinSeen.push(...unseen); writeSave(); }
+  const newTag = id => skinFresh.has(id) && id !== 'a:stage' ? '<em class="new">NEW</em>' : ''; // the default is never new
+  const pick = (key, id) => { if (SAVE[key] === id) return; SAVE[key] = id; writeSave(); sfx.pick(); const y = list.scrollTop; renderShop(); list.scrollTop = y; };
+  const sk = SKINS.find(s => s.id === SAVE.skin && s.open()) || SKINS[0], au = AURAS.find(a => a.id === SAVE.aura && a.open()) || AURAS[0];
+  const pv = document.createElement('div'); pv.className = 'ballPrev';
+  pv.innerHTML = `<canvas data-ball="1"></canvas><div><span>${L('지금 내 공', 'Your ball')}</span><b>${sk.name}</b><span>${L('오라', 'Aura')} · ${au.col ? au.name : L('기본 (스테이지 빛)', 'Default (stage light)')}</span></div>`;
+  list.appendChild(pv);
+  const grid = cls => { const d = document.createElement('div'); d.className = 'skinGrid' + (cls ? ' ' + cls : ''); return d; };
+  const box = grid(), pbox = grid(), abox = grid('auras');
   for (const sk of SKINS) {
     const open = sk.open(), b = document.createElement('button');
-    b.type = 'button'; b.disabled = !open;
-    b.onclick = () => { SAVE.skin = sk.id; writeSave(); sfx.pick(); renderSkins(); };
+    b.type = 'button'; b.disabled = !open; b.dataset.skin = sk.id; b.setAttribute('aria-pressed', String(SAVE.skin === sk.id));
+    b.onclick = () => pick('skin', sk.id);
     if (sk.fx) { // perfect skin: a moving preview, its 10 stages, and while locked how many of their levels have 3 stars
       const n = perfectCount(sk.perfect), all = perfectLevels(), a = sk.perfect * PERFECT_STAGES + 1, z = a + PERFECT_STAGES - 1;
       b.className = 'pskin' + (SAVE.skin === sk.id ? ' on' : ''); b.style.setProperty('--pc', sk.col); b.title = sk.req;
       b.innerHTML = `<canvas data-fx="${sk.fx}"></canvas><b>${sk.name}</b><span>${L(`${a}~${z}스테이지`, `Stages ${a}-${z}`)}</span>`
-        + (open ? '' : `<i class="pbar"><i style="width:${(n / all * 100).toFixed(1)}%"></i></i><span>${n}/${all}</span>`);
+        + (open ? '' : `<i class="pbar"><i style="width:${(n / all * 100).toFixed(1)}%"></i></i><span>${n}/${all}</span>`) + newTag('s:' + sk.id);
       pbox.appendChild(b); continue;
     }
     b.className = 'skin' + (SAVE.skin === sk.id ? ' on' : '');
     b.style.setProperty('--sc', sk.col === 'rainbow' ? 'conic-gradient(#ff3b3b,#ffd400,#7dff4d,#3ee6ff,#b44dff,#ff3b3b)' : sk.col || '#ffffff');
-    b.innerHTML = `<i></i><b>${sk.name}</b>${open ? '' : `<span>${sk.req}</span>`}`;
+    b.innerHTML = `<i></i><b>${sk.name}</b>${open ? '' : `<span>${sk.req}</span>`}${newTag('s:' + sk.id)}`;
     box.appendChild(b);
   }
+  for (const a of AURAS) {
+    const open = a.open(), b = document.createElement('button');
+    b.type = 'button'; b.disabled = !open; b.dataset.aura = a.id; b.setAttribute('aria-pressed', String(SAVE.aura === a.id));
+    b.className = 'skin aura' + (SAVE.aura === a.id ? ' on' : '') + (a.col ? '' : ' def');
+    b.onclick = () => pick('aura', a.id);
+    b.innerHTML = `<canvas data-aura="${a.id}"></canvas><b>${a.name}</b>${!a.col ? `<span>${a.req}</span>` : open ? '' : `<span>${a.req}</span>`}${newTag('a:' + a.id)}`;
+    abox.appendChild(b);
+  }
+  list.append(shopHead(L('공 색', 'Ball colour')), box, shopHead(L('완벽 스킨 · 모든 레벨 별 3개', 'Perfect skins · all 3 stars')), pbox,
+    shopHead(L('오라 · 공 주변의 빛', 'Aura · the light around the ball')), abox);
+  const note = document.createElement('p'); note.className = 'note skinNote';
+  note.textContent = L('기본은 스테이지마다 바뀌는 빛(완벽 스킨은 그 스킨의 빛)이에요. 피버·거울 공·쇠공·돌진 같은 스킬 빛은 오라보다 먼저 보여요.',
+    'Default follows each stage\'s light (a perfect skin keeps its own). Skill lights such as fever, mirror, iron and rush still show over the aura.');
+  list.appendChild(note);
   skinPreviews();
 }
 function askReset() {

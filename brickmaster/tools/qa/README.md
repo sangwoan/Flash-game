@@ -86,7 +86,7 @@ SNAPS=ref/snaps-x5.json BALJ='{"classicHp":3.52,"bossSkill":"off","themeHp":{...
 
 (`themeHp` replaces the whole table: give every theme, as in `00-config.js`, with steel at its v3.29 value.)
 
-## Perfect skins (v3.31)
+## Skins and auras (v3.31, v3.35)
 
 ```
 node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
@@ -96,9 +96,14 @@ node brickmaster/tools/qa/skintest.js brickmaster/tools/qa/out/game.html
 It checks:
 - The unlock rule: 49/50 levels at 3 stars stays locked, 50/50 opens, the blocks are separate, stars past stage 40 count for none.
 - A locked choice draws the plain ball; a saved choice survives a reload.
-- The settings section: progress, choosing, previews that draw and stop when settings closes, scrolling on a 360x640 phone.
-- The clear-screen notes: progress, none for a replayed 3-star level, the unlock, none past stage 40.
-- Each skin draws 90+ balls without errors, with no new sparkles while paused.
+- The workshop's Skins tab (v3.35; settings has no skins now): 5 tabs fit at 360 px, the tab dot and NEW marks (a pre-v3.35
+  save counts its open skins as seen, not the auras), progress, choosing a skin and an aura, previews that draw and stop
+  off the tab or when the workshop closes, scrolling on a 360x640 phone.
+- Auras: the unlock edges, solid and flowing colours (flame hot by the ball and red down the trail), damaged values, a
+  reload, Crimson relighting the balls (red most) and Default drawing pixel-identical to before.
+- The clear-screen notes: progress, none for a replayed 3-star level, the unlock, none past stage 40, a new aura; they point
+  to the workshop.
+- Each perfect skin draws 90+ balls under a flowing aura without errors, with no new sparkles while paused.
 
 ## Zone music (v3.32)
 

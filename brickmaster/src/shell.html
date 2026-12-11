@@ -380,8 +380,8 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .buy.ghost{background:transparent;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);font-family:var(--ko);font-size:calc(var(--s)*12px);font-weight:700}
 .buy.ghost:disabled{background:transparent;color:var(--dim);border-color:rgba(255,255,255,.12)}
 /* v3.27 workshop tabs, lines opening later, purchase flash */
-#shopTabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*4px);width:100%;padding:calc(var(--s)*4px);box-sizing:border-box;border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.88);border:1px solid rgba(255,255,255,.1)}
-.stab{position:relative;padding:calc(var(--s)*9px) calc(var(--s)*2px);border:0;border-radius:calc(var(--s)*9px);background:transparent;color:var(--dim);font-family:var(--ko);font-size:calc(var(--s)*13.5px);font-weight:700;cursor:pointer;white-space:nowrap}
+#shopTabs{flex:none;display:grid;grid-template-columns:repeat(5,auto);gap:calc(var(--s)*4px);width:100%;padding:calc(var(--s)*4px);box-sizing:border-box;border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.88);border:1px solid rgba(255,255,255,.1)}
+.stab{position:relative;padding:calc(var(--s)*9px) calc(var(--s)*2px);border:0;border-radius:calc(var(--s)*9px);background:transparent;color:var(--dim);font-family:var(--ko);font-size:calc(var(--s)*12.5px);font-weight:700;cursor:pointer;white-space:nowrap}
 .stab.on{color:#fff;background:color-mix(in srgb,var(--gold) 14%,rgba(22,24,40,.95));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
 .stab i.dot{min-width:0;width:calc(var(--s)*9px);height:calc(var(--s)*9px);padding:0;top:calc(var(--s)*-2px);right:calc(var(--s)*2px)}
 .stab i{position:absolute;top:calc(var(--s)*-5px);right:calc(var(--s)*-2px);min-width:calc(var(--s)*16px);height:calc(var(--s)*16px);padding:0 calc(var(--s)*4px);box-sizing:border-box;border-radius:999px;
@@ -399,8 +399,9 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 @keyframes justBought{0%{box-shadow:0 0 0 calc(var(--s)*2px) var(--gold),0 0 calc(var(--s)*26px) color-mix(in srgb,var(--gold) 60%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 #shopGold.spent{animation:goldTick .45s ease-out}
 @keyframes goldTick{0%{transform:scale(1.14);color:#fff}100%{transform:none}}
-#skinList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
-.skin{display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
+/* v3.35 the workshop skins tab (settings before): ball colours, perfect skins, auras, and the ball as it looks now */
+.skinGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
+.skin{position:relative;display:grid;justify-items:center;gap:calc(var(--s)*4px);padding:calc(var(--s)*8px) calc(var(--s)*4px);border-radius:calc(var(--s)*12px);background:rgba(8,10,20,.9);color:#fff;font-family:var(--ko);border:1px solid rgba(255,255,255,.16);cursor:pointer}
 .skin i{width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--sc);box-shadow:0 0 calc(var(--s)*10px) var(--sc)}
 .skin b{font-size:calc(var(--s)*13px)}
 .skin span{font-size:calc(var(--s)*10px);color:var(--dim)}
@@ -408,8 +409,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .skin:disabled{opacity:.4;cursor:default}
 #settings{justify-content:flex-start;padding-top:calc(var(--s)*40px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
 /* v3.31 perfect skins: a moving preview, the stages they ask for, and progress while locked */
-#perfList{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
-.pskin{display:grid;justify-items:center;align-content:start;gap:calc(var(--s)*3px);padding:calc(var(--s)*5px) calc(var(--s)*4px) calc(var(--s)*7px);border-radius:calc(var(--s)*12px);
+.pskin{position:relative;display:grid;justify-items:center;align-content:start;gap:calc(var(--s)*3px);padding:calc(var(--s)*5px) calc(var(--s)*4px) calc(var(--s)*7px);border-radius:calc(var(--s)*12px);
   background:linear-gradient(rgba(28,22,56,.94),rgba(8,10,20,.94));color:#fff;font-family:var(--ko);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);
   box-shadow:inset 0 0 calc(var(--s)*14px) color-mix(in srgb,var(--pc) 16%,transparent);cursor:pointer}
 .pskin canvas{display:block;width:100%;height:calc(var(--s)*46px);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)} /* tails fade out at the edge, not cut */
@@ -421,6 +421,20 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .pskin:disabled{cursor:default}
 .pskin:disabled canvas{opacity:.42;filter:saturate(.35)}
 .pskin:disabled b{opacity:.6}
+.skin.aura{align-content:start;padding:calc(var(--s)*4px) calc(var(--s)*4px) calc(var(--s)*7px);gap:calc(var(--s)*2px)}
+.skin.aura canvas{display:block;width:100%;height:calc(var(--s)*40px);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+.skin.aura.def{background:linear-gradient(rgba(22,26,44,.94),rgba(8,10,20,.94));border-style:dashed}
+.skin.aura.def.on{border-style:solid}
+.skin:disabled canvas{opacity:.42;filter:saturate(.35)}
+.skin em.new,.pskin em.new{position:absolute;top:calc(var(--s)*-5px);right:calc(var(--s)*-3px);padding:0 calc(var(--s)*4px);border-radius:999px;background:var(--gold);color:var(--btnInk);
+  font:700 calc(var(--s)*9px)/calc(var(--s)*14px) var(--disp);font-style:normal;letter-spacing:.06em;box-shadow:0 0 calc(var(--s)*8px) color-mix(in srgb,var(--gold) 60%,transparent)}
+.ballPrev{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:calc(var(--s)*8px);padding:calc(var(--s)*4px) calc(var(--s)*12px) calc(var(--s)*4px) calc(var(--s)*4px);border-radius:calc(var(--s)*14px);
+  background:radial-gradient(120% 140% at 30% 50%,rgba(30,34,64,.95),rgba(8,10,20,.95));border:1px solid rgba(255,255,255,.14);text-align:left}
+.ballPrev canvas{display:block;width:100%;height:calc(var(--s)*84px);-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent);mask-image:radial-gradient(closest-side,#000 70%,transparent)}
+.ballPrev div{display:grid;gap:calc(var(--s)*2px);min-width:0}
+.ballPrev b{font-size:calc(var(--s)*17px);color:#fff}
+.ballPrev span{font-size:calc(var(--s)*11px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skinNote{margin:calc(var(--s)*2px) 0 calc(var(--s)*4px);font-size:calc(var(--s)*11px);text-align:left;opacity:.8}
 #verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
@@ -589,10 +603,6 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
     <div class="vol" role="slider" tabindex="0" aria-label="효과음" data-en-aria="Sound effects" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Effects">효과음</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
     <div class="opts"><button class="toggle optMusic" type="button"></button><button class="toggle optMelody" type="button"></button></div>
     <div class="vol" data-k="music" role="slider" tabindex="0" aria-label="음악" data-en-aria="Music" aria-valuemin="0" aria-valuemax="100"><span class="volL" data-en="Music">음악</span><span class="volT"><i class="volF"></i><i class="volK"></i></span><b class="volV"></b></div>
-    <p class="shopHead" data-en="Ball skins">공 스킨</p>
-    <div id="skinList"></div>
-    <p class="shopHead" data-en="Perfect skins · all 3 stars">완벽 스킨 · 모든 레벨 별 3개</p>
-    <div id="perfList"></div>
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
     <p id="verLine" class="note"></p>

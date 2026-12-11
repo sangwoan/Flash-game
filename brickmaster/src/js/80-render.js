@@ -69,6 +69,16 @@ const SKIN_FX = {
 };
 const skinSprites = {}, skinParts = [];
 const skinFxOn = () => { const sk = SKINS.find(s => s.id === SAVE.skin); return sk && sk.fx && sk.open() ? sk.fx : null; };
+// v3.35 auras (20-data.js AURAS): the chosen aura when it is a custom one and open, else null (the stage's light)
+const auraOn = () => { const a = AURAS.find(x => x.id === SAVE.aura); return a && a.col && a.open() ? a : null; };
+// a flowing aura's colours, 16 steps between each of its colours (kept, so the glow sprites stay few)
+const auraPal = a => a.pal || (a.pal = a.col.flatMap((c, i) => Array.from({ length: 16 }, (_, k) => hexOf(lerpHex(c, a.col[(i + 1) % a.col.length], k / 16)))));
+// The aura's colour now for ball j, d of the way down its trail (0 = the ball, 1 = the trail's far end).
+function auraCol(a, now, j = 0, d = 0) {
+  const C = a.col; if (typeof C === 'string') return C;
+  if (a.flame) { const h = ((Math.floor(now / 70) * 7 + j * 3 + Math.round(d * 5) * 5) % 11) / 11; return C[Math.min(C.length - 1, Math.floor((0.12 + d * 0.72 + h * 0.3) * C.length))]; }
+  const P = auraPal(a); return P[Math.floor((now / a.period + j * 0.13 + d * 0.4) * P.length) % P.length];
+}
 const skinSprite = (key, w, h, paint) => skinSprites[key] || (skinSprites[key] = (c => { c.width = w; c.height = h; paint(c.getContext('2d')); return c; })(document.createElement('canvas')));
 // the ball: shaded sphere and a highlight; galaxy adds a two-armed swirl and specks, turned by frame (8 frames a turn)
 const skinBody = (fx, frame = 0) => skinSprite('b' + fx + frame, 64, 64, g => {
@@ -140,33 +150,69 @@ function skinUnder(g, fx, balls, now, busy, live = true, parts = skinParts) {
     g.globalAlpha = 1;
   }
 }
-// Settings: each perfect skin's preview, a ball looping a figure eight with its trail and effects; runs while settings is open.
+// Workshop skins tab (v3.35; settings before): each perfect skin's preview, a ball looping a figure eight with its trail
+// and effects; the aura chips, a ball in each aura's light; and the big preview of the ball as it is now (skin and aura).
+// Runs while that tab is open.
 const skinPrev = new Map(); let skinPrevOn = false;
 function skinPreviews() {
   skinPrev.clear(); if (skinPrevOn) return; skinPrevOn = true;
   const step = now => {
-    const set = $('settings');
-    if (!set || set.hidden) { skinPrevOn = false; skinPrev.clear(); return; }
-    for (const c of set.querySelectorAll('canvas[data-fx]')) drawSkinPreview(c, c.dataset.fx, now);
-    requestAnimationFrame(step);
+    const box = $('metaList');
+    if (shopEl.hidden || shopTab !== 'skin' || !box) { skinPrevOn = false; skinPrev.clear(); return; }
+    requestAnimationFrame(step); // first: one bad draw must not leave the loop marked as running
+    for (const c of box.querySelectorAll('canvas[data-fx]')) drawSkinPreview(c, c.dataset.fx, now);
+    for (const c of box.querySelectorAll('canvas[data-aura]')) drawAuraChip(c, AURAS.find(a => a.id === c.dataset.aura), now);
+    for (const c of box.querySelectorAll('canvas[data-ball]')) drawSkinPreview(c, null, now, true);
   };
   requestAnimationFrame(step);
 }
-function drawSkinPreview(c, fx, now) {
-  const cw = c.clientWidth, chh = c.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!cw || !chh || !SKIN_FX[fx]) return;
+// a preview canvas sized to its box, drawn in game units; returns [context, width, height] or null while it has no size
+function prevCanvas(c) {
+  const cw = c.clientWidth, chh = c.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!cw || !chh) return null;
   if (c.width !== Math.round(cw * d) || c.height !== Math.round(chh * d)) { c.width = Math.round(cw * d); c.height = Math.round(chh * d); }
-  let st = skinPrev.get(c); if (!st) skinPrev.set(c, st = { list: [{ x: 0, y: 0, vx: 0, vy: 0, r: 6 }], parts: [], ph: Object.keys(SKIN_FX).indexOf(fx) * 1.3 });
-  const F = SKIN_FX[fx], g = c.getContext('2d'), sc = scale || 1, w = cw / sc, h = chh / sc, b = st.list[0];
-  const at = T => [w / 2 + w * 0.3 * Math.sin(T), h / 2 + h * 0.24 * Math.sin(2 * T)], T = now / 1000 * 2.4 + st.ph; // inside the canvas's faded rim
+  const g = c.getContext('2d'), sc = scale || 1; g.setTransform(d * sc, 0, 0, d * sc, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  return [g, cw / sc, chh / sc];
+}
+// the chosen ball's flat colour (no fire/chain tint here: that is a run's), and the skin the preview draws
+function lookNow(now) {
+  const sk = SKINS.find(s => s.id === SAVE.skin && s.open());
+  return { fx: sk && sk.fx ? sk.fx : null, col: !sk || !sk.col ? TH.ball.core : sk.col === 'rainbow' ? RAINBOW[Math.floor(now / 110) % RAINBOW.length] : sk.col };
+}
+// fx: a perfect skin's own look (its card); mine: the ball as chosen now (skin and aura; the big preview)
+function drawSkinPreview(c, fx, now, mine = false) {
+  if (!mine && !SKIN_FX[fx]) return;
+  const pc = prevCanvas(c); if (!pc) return;
+  const [g, w, h] = pc, look = mine ? lookNow(now) : null; if (mine) fx = look.fx;
+  let st = skinPrev.get(c); if (!st) skinPrev.set(c, st = { list: [{ x: 0, y: 0, vx: 0, vy: 0, r: mine ? 9 : 6 }], parts: [], ph: mine ? 0 : Object.keys(SKIN_FX).indexOf(fx) * 1.3 });
+  const F = fx ? SKIN_FX[fx] : null, au = mine ? auraOn() : null, b = st.list[0];
+  const at = T => [w / 2 + w * 0.3 * Math.sin(T), h / 2 + h * 0.24 * Math.sin(2 * T)], T = now / 1000 * (mine ? 1.8 : 2.4) + st.ph; // inside the canvas's faded rim
   [b.x, b.y] = at(T); b.vx = w * 0.3 * Math.cos(T); b.vy = h * 0.48 * Math.cos(2 * T);
-  g.setTransform(d * sc, 0, 0, d * sc, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 5; i++) { // the trail, oldest first, as in the game
-    const [x, y] = at(T - (5 - i) * 0.16), fi = i * 2, s = b.r * (1.4 + fi * 0.12);
-    g.globalAlpha = 0.07 + 0.05 * fi; g.drawImage(glow(F.trail[Math.min(2, Math.floor((8 - fi) * 0.3))]), x - s, y - s, s * 2, s * 2);
+  g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+  const n = mine ? 7 : 5;
+  for (let i = 0; i < n; i++) { // the trail, oldest first, as in the game
+    const [x, y] = at(T - (n - i) * (mine ? 0.12 : 0.16)), fi = i * 2 * 5 / n, s = b.r * (1.4 + fi * 0.12), dd = (n - i) / n;
+    g.globalAlpha = 0.07 + 0.05 * fi;
+    g.drawImage(glow(au ? auraCol(au, now, 0, dd) : F ? F.trail[clamp(Math.floor((8 - fi) * 0.3), 0, 2)] : TH.ball.glow), x - s, y - s, s * 2, s * 2);
   }
-  g.globalAlpha = 0.9; g.drawImage(glow(F.glow), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
-  g.globalAlpha = 1; skinUnder(g, fx, st.list, now, false, true, st.parts);
-  g.globalCompositeOperation = 'source-over'; skinBodies(g, fx, st.list, now);
+  g.globalAlpha = 0.9; g.drawImage(glow(au ? auraCol(au, now) : F ? F.glow : TH.ball.glow), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
+  g.globalAlpha = 1;
+  if (fx) { skinUnder(g, fx, st.list, now, false, true, st.parts); g.globalCompositeOperation = 'source-over'; skinBodies(g, fx, st.list, now); }
+  else { g.globalCompositeOperation = 'source-over'; g.fillStyle = look.col; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill(); }
+}
+// an aura chip: the chosen ball sitting in that aura's light, breathing; 'stage' shows today's stage light
+function drawAuraChip(c, a, now) {
+  if (!a) return; const pc = prevCanvas(c); if (!pc) return;
+  const [g, w, h] = pc, look = lookNow(now), r = Math.min(w, h) * 0.15, x = w / 2, y = h / 2;
+  const k = 1 + 0.08 * Math.sin(now / 420 + AURAS.indexOf(a)), col = a.col ? auraCol(a, now) : look.fx ? SKIN_FX[look.fx].glow : TH.ball.glow;
+  g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+  if (a.col && typeof a.col !== 'string') for (let i = 1; i <= 3; i++) { // a flowing aura shows its trail colours too, drifting left
+    const s = r * (1.3 + i * 0.08); g.globalAlpha = 0.28 - i * 0.06;
+    g.drawImage(glow(auraCol(a, now, 0, i / 3)), x - r * 1.5 * i - s, y - s, s * 2, s * 2);
+  }
+  g.globalAlpha = 1; g.drawImage(glow(col), x - r * 3.2 * k, y - r * 3.2 * k, r * 6.4 * k, r * 6.4 * k);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  if (look.fx) g.drawImage(skinBody(look.fx, look.fx === 'galaxy' ? Math.floor(now / 90) & 7 : 0), x - r, y - r, r * 2, r * 2);
+  else { g.fillStyle = look.col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
 }
 // the balls' bodies (normal blending)
 function skinBodies(g, fx, balls, now) {
@@ -1562,8 +1608,9 @@ const skinList = [], launchFx = { x: 0, y: 0, vx: 0, vy: 0, r: 6 };
 const launcherShown = () => S.phase !== 'fire' || S.toFire > 0;
 function drawBalls(now) {
   const fx = skinFxOn(), F = fx ? SKIN_FX[fx] : null; // perfect skin: its own glow, trail colours and body
-  const r = ballR(), bc = ballColor(), gl = glow(F ? F.glow : TH.ball.glow), glT = glow(TH.ball.temp);
-  const fever = S.fever, busy = S.movers.length > 36, trG = F && F.trail.map(glow);
+  const au = auraOn(), auG = au && typeof au.col === 'string' ? glow(au.col) : null; // a custom aura: its light instead (v3.35)
+  const r = ballR(), bc = ballColor(), gl = auG || glow(F ? F.glow : TH.ball.glow), glT = glow(TH.ball.temp);
+  const fever = S.fever, busy = S.movers.length > 36, trG = !au && F && F.trail.map(glow);
   ctx.globalCompositeOperation = TH.light ? 'source-over' : 'lighter';
   for (let j = 0; j < S.movers.length; j++) { const b = S.movers[j]; if (b.spent) continue;
     // split-off balls (분열) are see-through copies of the ball: half the glow, fading in as they peel off
@@ -1572,10 +1619,10 @@ function drawBalls(now) {
     if (!kid) for (let i = 0; i < t.length; i += step) {
       ctx.globalAlpha = ((TH.light ? 0.05 : 0.07) + 0.05 * i) * ka; const s = b.r * (1.4 + i * 0.12);
       const g = fever ? glow(RAINBOW[Math.floor(now / 60 + i + b.x / 40) % RAINBOW.length]) : own ? glT : b.iron ? glow('#b8c2d9') : b.rush >= 4 ? glow('#ff6a3d')
-        : trG ? trG[Math.min(2, Math.floor((t.length - 2 - i) * 0.3))] : gl; // skin trail: near, mid, far colours
+        : trG ? trG[Math.min(2, Math.floor((t.length - 2 - i) * 0.3))] : au && !auG ? glow(auraCol(au, now, j, (t.length - 2 - i) / Math.max(2, t.length - 2))) : gl; // skin trail: near, mid, far colours
       ctx.drawImage(g, t[i] - s, t[i + 1] - s, s * 2, s * 2);
     }
-    ctx.globalAlpha = (TH.light ? 0.55 : 0.9) * ka; ctx.drawImage(own ? glT : b.rush >= 4 ? glow('#ff6a3d') : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
+    ctx.globalAlpha = (TH.light ? 0.55 : 0.9) * ka; ctx.drawImage(own ? glT : b.rush >= 4 ? glow('#ff6a3d') : au && !auG ? glow(auraCol(au, now, j)) : gl, b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2);
   }
   if (F) { // the skin's effects, under the bodies: the normal balls, and the ball waiting on the launcher
     skinList.length = 0;
@@ -1778,8 +1825,8 @@ function draw(now) {
   ctx.moveTo(Math.min(W, S.launchX + gap), LY + r + 1); ctx.lineTo(W, LY + r + 1); ctx.stroke();
   drawLaunchPad(now);
   if (launcherShown()) {
-    const kick = 1 + S.kick * 0.5, fx = skinFxOn();
-    ctx.drawImage(glow(fx ? SKIN_FX[fx].glow : TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
+    const kick = 1 + S.kick * 0.5, fx = skinFxOn(), au = auraOn();
+    ctx.drawImage(glow(au ? auraCol(au, now) : fx ? SKIN_FX[fx].glow : TH.ball.glow), S.launchX - r * 3 * kick, LY - r * 3 * kick, r * 6 * kick, r * 6 * kick);
     ctx.beginPath(); ctx.arc(S.launchX, LY, r * kick, 0, Math.PI * 2);
     if (fx) ctx.drawImage(skinBody(fx, fx === 'galaxy' ? Math.floor(now / 90) & 7 : 0), S.launchX - r * kick, LY - r * kick, r * 2 * kick, r * 2 * kick);
     else { ctx.fillStyle = bc; ctx.fill(); }

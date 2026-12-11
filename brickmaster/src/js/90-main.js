@@ -215,6 +215,7 @@ window.__bm = {
   hit: (br, d) => dealDamage(br, d, false), // tests: damage a brick as a skill would
   UPG,
   SKINS, perfectCount, skinFx: () => skinFxOn(), skinParts: () => skinParts.length, skinPreviewOn: () => skinPrevOn, // v3.31 perfect skins (tests)
+  AURAS, aura: () => (auraOn() || AURAS[0]).id, auraCol, lookOpen, // v3.35 auras
   results: cleared => showResults(cleared), // tests: end the run now (stars, clear notes)
   BGM, music: () => ({ id: musicId, boss: musicBoss, duck: musicDuck, gain: musicGain(), bus: musicBus ? musicBus.gain.value : null, ac: AC && AC.state, ...BGM.stats() }), // v3.32 music (tests)
   keyNear, keyLadder, chordNear, keyShift, musicTrack, sleep: audioSleep, wake: audioWake, setVolume, toggleOption, musicNode: () => musicBus, sfxNode: () => master, applyGfx,

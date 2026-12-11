@@ -1,7 +1,7 @@
 // Progress lives in this browser only (localStorage). Every access is guarded:
 // private windows and blocked storage must still give a playable game.
 const SAVE_KEY = 'brickmaster.save.v1';
-const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, tips: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
+const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', aura: 'stage', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, tips: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
 function loadSave() {
   try {
@@ -36,6 +36,9 @@ function loadSave() {
   if (+SAVE.prestigeP > SAVE.meta.power) SAVE.meta.power = Math.floor(+SAVE.prestigeP);
   for (const k of ['crystals', 'prestiges', 'prestigeP', 'cMeta']) delete SAVE[k];
   if (!SKINS.some(s => s.id === SAVE.skin)) SAVE.skin = 'neon';
+  if (!AURAS.some(a => a.id === SAVE.aura)) SAVE.aura = 'stage'; // v3.35
+  // v3.35: skins moved to the workshop; what was open before counts as seen, except the auras (new to everyone)
+  SAVE.skinSeen = Array.isArray(SAVE.skinSeen) ? SAVE.skinSeen.filter(x => typeof x === 'string').slice(0, 64) : SKINS.filter(s => s.open()).map(s => 's:' + s.id).concat('a:stage');
   SAVE.settings.vol = Number.isFinite(+SAVE.settings.vol) && SAVE.settings.vol !== null ? clamp(+SAVE.settings.vol, 0, 1) : VOL_DEFAULT;
   SAVE.settings.music = Number.isFinite(+SAVE.settings.music) && SAVE.settings.music !== null ? clamp(+SAVE.settings.music, 0, 1) : MUSIC_DEFAULT; // v3.32
   SAVE.settings.musicOn = SAVE.settings.musicOn !== false; SAVE.settings.melody = SAVE.settings.melody !== false; // v3.33: both on unless turned off
@@ -48,7 +51,7 @@ function loadSave() {
 // Settings: wipe all progress (gold, upgrades, stars, stages). Sound/vibration and past ranking
 // payouts are kept, so last week's prize is not paid twice.
 function resetProgress() {
-  SAVE = Object.assign(freshSave(), { settings: SAVE.settings, champSeasons: SAVE.champSeasons, skin: SAVE.skin });
+  SAVE = Object.assign(freshSave(), { settings: SAVE.settings, champSeasons: SAVE.champSeasons, skin: SAVE.skin, aura: SAVE.aura, skinSeen: SAVE.skinSeen });
   for (const k of Object.keys(META)) SAVE.meta[k] = 0;
   writeSave();
 }

@@ -197,6 +197,25 @@ const perfectLevels = () => PERFECT_STAGES * LEVELS_PER_STAGE;
 function perfectCount(b) { let n = 0; for (let g = b * perfectLevels(); g < (b + 1) * perfectLevels(); g++) if ((SAVE.stars[g] || 0) >= 3) n++; return n; }
 const perfectDone = b => perfectCount(b) >= perfectLevels();
 const perfectReq = b => L(`${b * PERFECT_STAGES + 1}~${(b + 1) * PERFECT_STAGES}스테이지 모든 레벨 별 3개`, `3 stars on every level of stages ${b * PERFECT_STAGES + 1}-${(b + 1) * PERFECT_STAGES}`);
+// v3.35 auras: the light around the ball (its glow, trail and the launcher's halo), picked in the workshop next to the
+// skins. 'stage' is the old look: the stage's light, or a perfect skin's own. col is one colour, or colours the aura
+// flows through (period: ms a round; flame flickers, hot near the ball and red down the trail). Unlocked by progress,
+// between the ball skins' milestones; no gold, so the economy is untouched.
+const AURAS = [
+  { id: 'stage',   get name() { return L('기본', 'Default'); }, col: null, open: () => true, get req() { return L('스테이지 빛', 'Stage light'); } },
+  { id: 'snow',    get name() { return L('순백', 'Snow'); },    col: '#ffffff', open: () => true, req: '' },
+  { id: 'ice',     get name() { return L('얼음', 'Ice'); },     col: '#3ee6ff', open: () => SAVE.unlocked >= 15,  get req() { return L('3-5 클리어', 'Clear 3-5'); } },
+  { id: 'blossom', get name() { return L('벚꽃', 'Blossom'); }, col: '#ff6ad5', open: () => SAVE.unlocked >= 40,  get req() { return L('8-5 클리어', 'Clear 8-5'); } },
+  { id: 'flame',   get name() { return L('불꽃', 'Flame'); },   col: ['#fff0a0', '#ffb02a', '#ff6a1a', '#ff3b1a'], flame: true, open: () => SAVE.unlocked >= 65, get req() { return L('13-5 클리어', 'Clear 13-5'); } },
+  { id: 'forest',  get name() { return L('숲', 'Forest'); },    col: '#39ff88', open: () => SAVE.unlocked >= 90,  get req() { return L('18-5 클리어', 'Clear 18-5'); } },
+  { id: 'violet',  get name() { return L('보라', 'Violet'); },  col: '#a070ff', open: () => SAVE.unlocked >= 115, get req() { return L('23-5 클리어', 'Clear 23-5'); } },
+  { id: 'aurora',  get name() { return L('오로라', 'Aurora'); }, col: ['#39ff88', '#3ee6ff', '#4d7cff', '#a070ff'], period: 2600, open: () => SAVE.unlocked >= 140, get req() { return L('28-5 클리어', 'Clear 28-5'); } },
+  { id: 'crimson', get name() { return L('진홍', 'Crimson'); }, col: '#ff3355', open: () => SAVE.unlocked >= 165, get req() { return L('33-5 클리어', 'Clear 33-5'); } },
+  { id: 'gold',    get name() { return L('황금', 'Gold'); },    col: '#ffc83d', open: () => totalStars() >= 200, get req() { return L('별 200개', '200 stars'); } },
+  { id: 'rainbow', get name() { return L('무지개', 'Rainbow'); }, col: ['#ff3b3b', '#ff8c1a', '#ffd400', '#7dff4d', '#3ee6ff', '#4d7cff', '#b44dff', '#ff4fa3'], period: 1500, open: () => totalStars() >= 400, get req() { return L('별 400개', '400 stars'); } },
+];
+// Workshop 'new' marks: ball skins are 's:id', auras 'a:id' (SAVE.skinSeen)
+const lookOpen = () => SKINS.filter(s => s.open()).map(s => 's:' + s.id).concat(AURAS.filter(a => a.open()).map(a => 'a:' + a.id));
 // Prices keep 3 significant digits (5G steps under 1,000), so the price shown is the price paid.
 const niceCost = c => c < 1000 ? Math.max(5, Math.round(c / 5) * 5) : (p => Math.round(c / p) * p)(Math.pow(10, Math.floor(Math.log10(c)) - 2));
 function metaCost(k, l) { const m = META[k]; if (m.omax !== undefined && l >= m.omax) return niceCost(m.x0 * Math.pow(m.xr, l - m.omax)); let c = m.base; for (let i = 0; i < l; i++) c *= i >= m.p1 ? m.r1 : m.r0 + m.dr * i; return niceCost(c); }
