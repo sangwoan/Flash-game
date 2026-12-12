@@ -14,6 +14,28 @@ This builds two instrumented test pages from `brickmaster/src`:
 
 Rebuild them after every source change. `out/` is not committed.
 
+Since v3.36 the shipped game is minified and has no test hooks (`release.js`). Run `npm ci` in `brickmaster/` once (terser). To test the same minified code the players get, build the pages with `BM_MIN=1` (hooks are kept, names are shortened):
+
+```
+BM_MIN=1 node brickmaster/tools/qa/custombuild.js brickmaster/tools/qa/out/game.html brickmaster/tools/qa/patch-none.js
+```
+
+## Release build and app page (v3.36)
+
+```
+node brickmaster/tools/qa/releasetest.js
+```
+
+Checks the real `index.html` and the signed `brickmaster-android/game.html`:
+- no hooks in the release page;
+- a real pointer-driven run to the results screen, with one Collect button;
+- the app page's signature is verified against `app-cert.pem`, and a one-byte change breaks it;
+- the app page uses only bundled fonts and makes no outside requests;
+- the guard messages (modified app, restored save, tampered save);
+- save loading drops broken stars, unknown cards and negative gold.
+
+`app-cert.pem` is the app's public certificate (no secret). The JVM side of the same signature check is `brickmaster-android/tools/SignedTest.java`.
+
 ## Skill checks (every card does what its text says)
 
 ```

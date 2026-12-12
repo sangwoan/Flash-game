@@ -1,0 +1,8 @@
+{
+  "name": "brickmaster-build",
+  "private": true,
+  "description": "Build tools for brickmaster/build.js (release minification).",
+  "devDependencies": {
+    "terser": "5.36.0"
+  }
+}

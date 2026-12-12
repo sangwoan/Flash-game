@@ -3,11 +3,17 @@
 const SAVE_KEY = 'brickmaster.save.v1';
 const freshSave = () => ({ cards: {}, mastery: {}, spec: 'balance', enh: {}, skin: 'neon', aura: 'stage', gold: 0, bestTurn: 0, bestChapter: 0, bestScore: 0, runs: 0, meta: {}, stars: {}, unlocked: 0, layout: 2, champion: false, champSeasons: {}, tips: {}, settings: { sound: true, vibe: true, vol: VOL_DEFAULT } });
 let SAVE = Object.assign(freshSave(), { layout: 0 });
+let saveFrom = 'none'; // where the save came from: app (native copy), local (this browser), suspect (v3.36)
 function loadSave() {
   try {
-    // inside the Expo app the native copy (window.__BM_SAVE) wins; it survives WebView storage resets
+    // inside the app the native copy (window.__BM_SAVE) wins; it survives WebView storage resets
     let raw = typeof window.__BM_SAVE === 'string' && window.__BM_SAVE ? window.__BM_SAVE : null;
-    if (!raw) { try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {} }
+    if (raw) saveFrom = 'app';
+    if (!raw) { try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {} if (raw) saveFrom = 'local'; }
+    // v3.36: the Android app found its copy edited outside the app (none of its sealed copies match) and
+    // sent none: this page's own copy above comes next; only without one, the suspect copy, because
+    // losing an honest player's progress to a false alarm would be worse than keeping an edit
+    if (!raw && typeof window.__BM_SAVE_SUSPECT === 'string' && window.__BM_SAVE_SUSPECT) { raw = window.__BM_SAVE_SUSPECT; saveFrom = 'suspect'; }
     const s = JSON.parse(raw || 'null');
     if (s && typeof s === 'object') SAVE = Object.assign(SAVE, s, { meta: Object.assign({}, s.meta) });
     if (!SAVE.bestTurn) SAVE.bestTurn = +localStorage.getItem('brickrogue.best') || 0; // prototype record
@@ -18,6 +24,8 @@ function loadSave() {
   { const fresh = freshSave(); for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number' && k !== 'layout') SAVE[k] = SAVE[k] !== null && Number.isFinite(+SAVE[k]) ? +SAVE[k] : fresh[k]; }
   SAVE.gold = Math.max(0, SAVE.gold);
   if (!SAVE.stars || typeof SAVE.stars !== 'object') SAVE.stars = {};
+  // v3.36: stars are 1-3 per level, cards are owned or not (an edited save cannot hand out more)
+  for (const k of Object.keys(SAVE.stars)) { const v = Math.floor(+SAVE.stars[k]) || 0; if (v > 0 && /^\d+$/.test(k)) SAVE.stars[k] = Math.min(3, v); else delete SAVE.stars[k]; }
   // v0.7 removed the armour upgrade (one life only): refund what was spent on it
   // v0.9: stages became 5-level stages; earlier progress maps onto the new levels by count
   if (SAVE.layout !== 2) { SAVE.layout = 2; SAVE.unlocked = Math.min(SAVE.unlocked, 4); SAVE.stars = {}; }
@@ -29,6 +37,7 @@ function loadSave() {
   for (const k of Object.keys(META)) SAVE.meta[k] = clamp(+SAVE.meta[k] || 0, 0, META[k].max);
   if (!SAVE.settings || typeof SAVE.settings !== 'object') SAVE.settings = { sound: true, vibe: true };
   if (!SAVE.cards || typeof SAVE.cards !== 'object') SAVE.cards = {};
+  for (const k of Object.keys(SAVE.cards)) if (SAVE.cards[k] && UPG[k]) SAVE.cards[k] = true; else delete SAVE.cards[k];
   for (const [k, d] of [['mastery', {}], ['enh', {}], ['tips', {}]]) if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = d;
   if (!SPECS[SAVE.spec]) SAVE.spec = 'balance';
   for (const k of Object.keys(SAVE.enh)) SAVE.enh[k] = clamp(Math.floor(+SAVE.enh[k]) || 0, 0, ENH_MAX);

@@ -126,15 +126,23 @@ $('rankClose').onclick = closeRank;
 $('titleShop').onclick = () => openShop(titleEl);
 $('overShop').onclick = () => openShop(overEl);
 $('shopClose').onclick = closeShop;
-$('shieldTake').onclick = takeShield; // ad placeholder: a rewarded ad would play here
+$('metaList').addEventListener('pointerdown', holdStart); // hold a buy button to keep buying (v3.36)
+for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, holdStop);
+$('metaList').addEventListener('scroll', holdStop, { passive: true });
+$('shieldTake').onclick = takeShield;
 $('shieldSkip').onclick = hideShieldOffer;
-$('claim').onclick = () => claim(1);
-$('claim2x').onclick = () => claim(2); // ad placeholder
+$('claim').onclick = () => claim();
 
 // ---------- boot ----------
 loadSave();
 applyGfx(); // the saved graphics setting
 applyLangDom();
+// v3.36: what the Android app found when it checked the save and itself (SaveGuard in brickmaster-android)
+{ const g = window.__BM_GUARD;
+  if (g && g.save === 'tampered') writeSave(); // seal what was loaded, so the app's copy is whole again
+  if (g && g.app === 'modified') showTitleNote(L('공식 Brickmaster가 아니에요. 공식 버전을 설치해 주세요.', 'This is not the official Brickmaster. Please install the official version.'));
+  else if (g && (g.save === 'restored' || (g.save === 'tampered' && saveFrom === 'local'))) showTitleNote(L('앱 밖에서 바뀐 저장 데이터를 찾아 마지막 정상 기록으로 되돌렸어요.', 'Save data changed outside the app was found, so the last good save was restored.'));
+  else if (g && g.save === 'tampered') showTitleNote(L('저장 데이터가 앱 밖에서 바뀌었어요.', 'The save data was changed outside the app.')); }
 STG = levelInfo(nextLevelIndex());
 applyTheme(STG.land);
 newRun(); S.phase = 'title'; S.bricks = []; rebuildGrid();
@@ -194,7 +202,13 @@ $('verLine').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 
-// Debug and balance-simulation hook (used by the headless balance bot).
+// The app reads the phase ("title" = home screen) to time its updates. Release builds keep only this.
+window.__bmPhase = () => S ? S.phase : '';
+
+// Debug and balance-simulation hook (used by the headless balance bot). build.js strips everything
+// between the two test markers from release builds (index.html, the app) and leaves window.__bm with
+// only the phase there, which apps before 3.36 read.
+/*@test*/
 window.__bm = {
   get state() { return S; },
   get stg() { return STG; }, // the level being played (benches read its rules)
@@ -216,6 +230,7 @@ window.__bm = {
   UPG,
   SKINS, perfectCount, skinFx: () => skinFxOn(), skinParts: () => skinParts.length, skinPreviewOn: () => skinPrevOn, // v3.31 perfect skins (tests)
   AURAS, aura: () => (auraOn() || AURAS[0]).id, auraCol, lookOpen, // v3.35 auras
+  fmtGold, // v3.36 (tests)
   results: cleared => showResults(cleared), // tests: end the run now (stars, clear notes)
   BGM, music: () => ({ id: musicId, boss: musicBoss, duck: musicDuck, gain: musicGain(), bus: musicBus ? musicBus.gain.value : null, ac: AC && AC.state, ...BGM.stats() }), // v3.32 music (tests)
   keyNear, keyLadder, chordNear, keyShift, musicTrack, sleep: audioSleep, wake: audioWake, setVolume, toggleOption, musicNode: () => musicBus, sfxNode: () => master, applyGfx,
@@ -245,3 +260,4 @@ window.__bm = {
     else if (kind === 'acid') { acidSplashFx(x, y); acidPlumeFx(x, y - 6, br ? br.Wd : 60); } else if (kind === 'pierce') pierceFx(x, y, 120, -300);
   },
 };
+/*@/test*/

@@ -18,14 +18,17 @@ import android.os.Vibrator;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.DisplayCutout;
+import android.view.ViewGroup;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -34,25 +37,36 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.security.PublicKey;
 import java.util.Locale;
 
 /**
  * Brickmaster for Android: one full-screen WebView running the game.
  *
- * Game updates: every launch fetches the latest build of the game (brickmaster/index.html) from the
- * repository. If it arrives within WAIT_MS it is played at once; otherwise the last downloaded copy
- * (or the copy inside the APK) starts, and a download that lands within LATE_MS replaces it the
- * moment the game shows its home screen. Later than that it is kept for the next launch.
+ * Two builds from this source (build.sh FLAVOR): "play" for Google Play plays the game inside the app
+ * bundle and has no network at all; "direct" (the APK installed from the repository) also updates.
+ *
+ * Game updates (direct): every launch asks for the latest signed game (brickmaster-android/game.html,
+ * see Signed), sending the cached copy's ETag. Unchanged: the cached copy starts at once. A new one
+ * that arrives within WAIT_MS is played at once; otherwise the last downloaded copy (or the copy
+ * inside the APK) starts, and a download that lands within LATE_MS replaces it the moment the game
+ * shows its home screen. Later than that it is kept for the next launch. Unsigned: never played.
+ *
+ * Security (v3.36): the WebView loads nothing from outside the app (fonts come from the APK's assets,
+ * every other request is refused), opens only http(s) links, and only in the browser; no file or
+ * content access, no inspector. Saves are sealed against editing and the app checks its own signature
+ * (Guard). A crashed WebView renderer restarts the screen instead of closing the app.
  *
  * App updates (APK: launcher icon, this code), see AppUpdate: a newer APK is downloaded and checked
  * in the background. Where Android allows it (12+, installs from this app allowed) it is installed
@@ -70,7 +84,8 @@ public class MainActivity extends Activity {
     static final long WAIT_MS = 3500, LATE_MS = 30000;
     static final long ASK_AGAIN_MS = 7L * 24 * 3600 * 1000;
     static final int NIGHT = Color.rgb(4, 5, 10);
-    static final String PHASE_JS = "(function(){try{return window.__bm.state.phase}catch(e){return ''}})()";
+    // the game's phase ("title" = home screen): window.__bmPhase since 3.36, window.__bm.state.phase before
+    static final String PHASE_JS = "(function(){try{return window.__bmPhase?window.__bmPhase():window.__bm.state.phase}catch(e){return ''}})()";
     static volatile boolean foreground = false; // read by AppUpdate.Done
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -85,12 +100,18 @@ public class MainActivity extends Activity {
     private boolean resumed = false, appUpdateChecked = false, dialogShown = false, installing = false, sentToSettings = false;
     private String phase = "";                 // the game's phase, read every 2 s while in front ("title" = home screen)
     private AppUpdate.Release ready = null;    // a verified newer APK waiting for its moment
+    private PublicKey gameKey;                 // the key game.html must be signed with (BuildConfig.GAME_CERT)
+    private Guard.Opened opened;               // the save to start with, and what the check found (Guard)
+    private String appState = "ok";            // Guard.appState: "modified" for a re-signed or debuggable app
+    private String bundledHtml = null;         // the game inside the APK
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("brickmaster", MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WebView.setWebContentsDebuggingEnabled(false); // also for a copy someone made debuggable
+        gameKey = Signed.key(BuildConfig.GAME_CERT);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(NIGHT);
@@ -104,6 +125,13 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
+        // the page needs none of these: files, content providers, location, new windows, mixed content
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setGeolocationEnabled(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false); // a target=_blank link comes to shouldOverrideUrlLoading
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -119,6 +147,47 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openOutside(request.getUrl());
+            }
+
+            // Everything the page loads: the bundled fonts from the APK, nothing from anywhere else.
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                String scheme = u.getScheme();
+                if (!"http".equals(scheme) && !"https".equals(scheme)) return null; // data:, blob: stay in the page
+                String path = u.getPath();
+                if ("brickmaster.local".equals(u.getHost()) && path != null && path.matches("/fonts/[a-z0-9-]+\\.woff2")) {
+                    try {
+                        WebResourceResponse r = new WebResourceResponse("font/woff2", null, getAssets().open(path.substring(1)));
+                        java.util.Map<String, String> h = new java.util.HashMap<>();
+                        h.put("Cache-Control", "max-age=31536000");
+                        r.setResponseHeaders(h);
+                        return r;
+                    } catch (Exception ignored) {
+                    }
+                }
+                WebResourceResponse no = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                no.setStatusCodeAndReasonPhrase(403, "Blocked");
+                return no;
+            }
+
+            // The WebView's renderer died (low memory, a WebView bug): start the screen again rather
+            // than let Android close the app. The save is already on disk.
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web) {
+                    ViewGroup parent = (ViewGroup) view.getParent();
+                    if (parent != null) parent.removeView(view);
+                    view.destroy();
+                    web = null;
+                }
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) recreate();
+                    }
+                });
+                return true;
             }
 
             @SuppressWarnings("deprecation")
@@ -140,7 +209,15 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                if (Build.VERSION.SDK_INT >= 28) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    // edge to edge (Android 15+ always): keep the HUD clear of the cutout and of any bars
+                    // that stay visible (split screen, windows); hidden or swiped-in bars count as 0
+                    android.graphics.Insets in = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    float d = getResources().getDisplayMetrics().density;
+                    safeTop = in.top / d;
+                    safeBottom = in.bottom / d;
+                    pushSafeArea();
+                } else if (Build.VERSION.SDK_INT >= 28) {
                     DisplayCutout cut = insets.getDisplayCutout();
                     float d = getResources().getDisplayMetrics().density;
                     safeTop = cut == null ? 0 : cut.getSafeInsetTop() / d;
@@ -151,66 +228,63 @@ public class MainActivity extends Activity {
             }
         });
         immersive();
+        if (Build.VERSION.SDK_INT >= 33) registerBack();
         load();
     }
 
     // ---------- loading and updating the game ----------
 
+    // Files, the Keystore and the network stay off the main thread; the screen starts when the save
+    // check is done (normally a few milliseconds), with what is there by WAIT_MS at the latest.
     private void load() {
         startedAt = SystemClock.uptimeMillis();
-        status.setText(korean() ? "최신 버전 확인 중…" : "Checking for updates…");
+        status.setText(AppUpdate.ENABLED ? (korean() ? "최신 버전 확인 중…" : "Checking for updates…") : (korean() ? "불러오는 중…" : "Loading…"));
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final String fresh = fetch();
-                if (fresh != null) writeCache(fresh);
+                final Guard.Opened o = Guard.open(prefs);
+                final String app = Guard.appState(MainActivity.this);
+                final String bundled = readBundled(), cached = AppUpdate.ENABLED ? readCache() : null;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (fresh == null) return;
-                        if (!shown) show(fresh);
-                        // started with an older copy: swap the new one in on the home screen (see onPhase)
-                        else if (!fresh.equals(shownHtml) && SystemClock.uptimeMillis() - startedAt < LATE_MS) pendingHtml = fresh;
+                        opened = o;
+                        appState = app;
+                        bundledHtml = bundled;
+                        if (!AppUpdate.ENABLED) {
+                            show(bundled); // Google Play build: the game inside the bundle, nothing else
+                            return;
+                        }
+                        // slow or no network: start with what we have
+                        ui.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!shown) show(cached != null ? cached : bundledHtml);
+                            }
+                        }, Math.max(0, WAIT_MS - (SystemClock.uptimeMillis() - startedAt)));
+                    }
+                });
+                if (!AppUpdate.ENABLED) return;
+                AppUpdate.Game g = AppUpdate.fetchGame(MainActivity.this, gameKey, cached != null ? prefs.getString("gameEtag", "") : "");
+                if (g.signed != null) writeCache(g.signed);
+                final String fresh = g.signed != null ? Signed.body(g.signed, gameKey) : null;
+                final boolean unchanged = g.unchanged && cached != null;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (opened == null) {
+                            ui.post(this); // the save check posted first, so this is only a safety net
+                            return;
+                        }
+                        if (fresh != null) {
+                            if (!shown) show(fresh);
+                            // started with an older copy: swap the new one in on the home screen (see onPhase)
+                            else if (!fresh.equals(shownHtml) && SystemClock.uptimeMillis() - startedAt < LATE_MS) pendingHtml = fresh;
+                        } else if (unchanged && !shown) show(cached);
                     }
                 });
             }
         }).start();
-        // slow or no network: start with what we have
-        ui.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (!shown) show(cachedOrBundled());
-            }
-        }, WAIT_MS);
-    }
-
-    // The stored place first; if it does not answer, the built-in one (see AppUpdate.follow).
-    private String fetch() {
-        String url = AppUpdate.gameUrl(this), html = fetchFrom(url);
-        if (html == null && !url.equals(AppUpdate.DEFAULT_GAME)) html = fetchFrom(AppUpdate.DEFAULT_GAME);
-        return html;
-    }
-
-    private static String fetchFrom(String url) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url + "?t=" + System.currentTimeMillis()).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(15000);
-            c.setUseCaches(false);
-            c.setRequestProperty("Cache-Control", "no-cache");
-            if (c.getResponseCode() != 200) return null;
-            String html = readAll(c.getInputStream());
-            return looksLikeGame(html) ? html : null;
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (c != null) c.disconnect();
-        }
-    }
-
-    static boolean looksLikeGame(String html) {
-        return html != null && html.length() > 50000 && html.contains("window.__bm") && html.contains("</script>");
     }
 
     private File cacheFile() {
@@ -228,17 +302,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String cachedOrBundled() {
+    // The last downloaded game, only if its signature still checks out (an edited file is not played).
+    private String readCache() {
         try {
             File f = cacheFile();
-            if (f.exists()) {
-                String html = readAll(new FileInputStream(f));
-                if (looksLikeGame(html)) return html;
-            }
-        } catch (Exception ignored) {
+            return f.exists() ? Signed.body(readAll(new FileInputStream(f)), gameKey) : null;
+        } catch (Exception e) {
+            return null;
         }
+    }
+
+    // The game inside the APK (covered by the APK's own signature), without its signature line.
+    private String readBundled() {
         try {
-            return readAll(getAssets().open("game.html"));
+            String html = readAll(getAssets().open("game.html"));
+            int at = html.lastIndexOf(Signed.MARK);
+            return at > 0 ? html.substring(0, at) : html;
         } catch (Exception e) {
             return "<body style='background:#04050a;color:#fff;font-family:sans-serif'>Brickmaster could not start.</body>";
         }
@@ -249,10 +328,13 @@ public class MainActivity extends Activity {
         shown = true;
         shownHtml = html;
         status.setText(korean() ? "불러오는 중…" : "Loading…");
-        String save = prefs.getString("save", "");
+        // JSONObject.quote also writes "</" as "<\/", so no save can end this script early
         String head = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no\">"
                 + "<script>window.ReactNativeWebView={postMessage:function(m){BMNative.post(String(m))}};"
-                + "window.__BM_SAVE=" + JSONObject.quote(save) + ";window.__BM_APP=1;window.__BM_APPVER=" + JSONObject.quote(appVersion()) + ";"
+                + "window.__BM_SAVE=" + JSONObject.quote(opened.save) + ";"
+                + (opened.suspect.length() > 0 ? "window.__BM_SAVE_SUSPECT=" + JSONObject.quote(opened.suspect) + ";" : "")
+                + "window.__BM_GUARD={save:" + JSONObject.quote(opened.state) + ",app:" + JSONObject.quote(appState) + "};"
+                + "window.__BM_APP=1;window.__BM_APPVER=" + JSONObject.quote(appVersion()) + ";"
                 + "window.__BM_SAFE={top:" + safeTop + ",bottom:" + safeBottom + "};</script>";
         web.loadDataWithBaseURL(BASE_URL, head + html, "text/html", "utf-8", null);
     }
@@ -260,6 +342,11 @@ public class MainActivity extends Activity {
     // A newer game arrived after an older copy started: reload with it, behind the splash.
     private void reloadWith(String html) {
         pendingHtml = null;
+        // the page has been saving all along: its latest save is the one to carry over, already sealed
+        Guard.Opened o = new Guard.Opened();
+        o.save = prefs.getString("save", "");
+        o.state = opened.state;
+        opened = o;
         shown = false;
         splash.animate().cancel();
         splash.setAlpha(1f);
@@ -310,7 +397,7 @@ public class MainActivity extends Activity {
             reloadWith(pendingHtml);
             return;
         }
-        if (dialogShown) return; // at most one question per launch
+        if (!AppUpdate.ENABLED || dialogShown) return; // at most one question per launch
         if (shouldAskForAutoUpdate()) askForAutoUpdate();
         else if (ready != null && !AppUpdate.canInstallSilently(this, ready.code)) offerAppUpdate(ready);
     }
@@ -318,7 +405,7 @@ public class MainActivity extends Activity {
     // ---------- updating the app itself (see AppUpdate) ----------
 
     private void checkAppUpdate() {
-        if (appUpdateChecked) return;
+        if (!AppUpdate.ENABLED || appUpdateChecked) return;
         appUpdateChecked = true;
         final boolean ko = gameKorean();
         ui.postDelayed(new Runnable() {
@@ -344,7 +431,7 @@ public class MainActivity extends Activity {
     // is lost when the new version replaces this one, and the user is looking at something else.
     private void installInBackground() {
         final AppUpdate.Release r = ready;
-        if (r == null || installing || !"title".equals(phase) || !AppUpdate.canInstallSilently(this, r.code)) return;
+        if (!AppUpdate.ENABLED || r == null || installing || !"title".equals(phase) || !AppUpdate.canInstallSilently(this, r.code)) return;
         installing = true;
         final android.content.Context app = getApplicationContext();
         new Thread(new Runnable() {
@@ -362,7 +449,7 @@ public class MainActivity extends Activity {
     // Android 12+ installs the app's own updates without asking once installs from it are allowed.
     // Ask for that once (again after a week if declined); on older Android the update prompt remains.
     private boolean shouldAskForAutoUpdate() {
-        if (Build.VERSION.SDK_INT < 31) return false;
+        if (!AppUpdate.ENABLED || Build.VERSION.SDK_INT < 31) return false;
         if (getPackageManager().canRequestPackageInstalls()) return false;
         return System.currentTimeMillis() - prefs.getLong("askedAuto", 0) > ASK_AGAIN_MS;
     }
@@ -467,7 +554,8 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject(msg);
                 String t = o.optString("t");
                 if ("save".equals(t)) {
-                    prefs.edit().putString("save", o.optString("data")).apply();
+                    String data = o.optString("data");
+                    if (data.length() > 0 && data.length() < 4_000_000) Guard.store(prefs, data);
                 } else if ("haptic".equals(t)) {
                     String k = o.optString("s");
                     vibrate("heavy".equals(k) ? 40 : "medium".equals(k) ? 22 : 12);
@@ -496,12 +584,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Links (the privacy policy) open in the browser; only http(s), nothing else leaves the page
+    // (no intent:, file:, content: or market: tricks), and the page itself never navigates away.
     private boolean openOutside(Uri uri) {
-        if (uri == null) return false;
+        if (uri == null) return true;
         String scheme = uri.getScheme(), host = uri.getHost();
         if ("about".equals(scheme) || "data".equals(scheme) || "brickmaster.local".equals(host)) return false;
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        if ("https".equals(scheme) || "http".equals(scheme)) try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
         } catch (Exception ignored) {
         }
         return true;
@@ -587,12 +677,28 @@ public class MainActivity extends Activity {
         if (hasFocus) immersive();
     }
 
+    // Back (button or gesture): the game decides: close a menu, pause, or (from the home screen) ask
+    // to exit, which comes back as the "exit" message. Android 13+ (and always when targeting 16):
+    // OnBackInvokedCallback; before, onBackPressed.
+    private void onBack() {
+        if (web != null && shown) web.evaluateJavascript("window.__bmBack && window.__bmBack(); true;", null);
+        else finish();
+    }
+
+    @android.annotation.TargetApi(33)
+    private void registerBack() {
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
+            @Override
+            public void onBackInvoked() {
+                onBack();
+            }
+        });
+    }
+
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        // the game decides: close a menu, pause, or (from the home screen) ask to exit
-        if (web != null && shown) web.evaluateJavascript("window.__bmBack && window.__bmBack(); true;", null);
-        else super.onBackPressed();
+        onBack();
     }
 
     @Override

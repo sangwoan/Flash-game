@@ -3,3 +3,5 @@ brickmaster-android/build/
 *.p12
 *.jks
 *.keystore
+node_modules/
+brickmaster-android/tools/bundletool/

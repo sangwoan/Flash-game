@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: Google's backup and phone-to-phone transfer carry the save only (the native copy,
+     which the game prefers on start), not the downloaded game or the WebView's caches. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="brickmaster.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="brickmaster.xml" />
+    </device-transfer>
+</data-extraction-rules>

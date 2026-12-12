@@ -77,6 +77,40 @@ const { chromium } = require('playwright'), path = require('path');
       ok('shop: a card boost at 5 buys level 6', SV.enh.multi === 6 && close(g0 - SV.gold, price) && bars.length === 10 && bars[5] === 'on x' && bars[6] === ' x', { lvl: SV.enh.multi, paid: g0 - SV.gold, price, bars: bars.slice(4, 7) }); }
     SV.enh.multi = 10; tab(0); await wait(30); tab(2); await wait(50);
     { const btn = tile('multi').querySelector('button'); ok('shop: a card boost at 10 shows MAX', btn.disabled && /MAX/.test(btn.textContent), btn.textContent); }
+    // ---- v3.36: header pill, now -> next, buttons filling toward their price, hold to keep buying, owned cards as chips ----
+    tab(0); await wait(40);
+    { const top = document.querySelector('#shop .shopTop'), g = document.getElementById('shopGold');
+      ok('v3.36: title and gold share one line', top && top.contains(document.querySelector('#shop h2')) && top.contains(g) && g.textContent === B.fmtGold(SV.gold), g.textContent); }
+    { SV.meta.balls = 11; tab(1); await wait(20); tab(0); await wait(30); const nx = row('balls').querySelector('.nx');
+      const want = [M.balls.desc(11), M.balls.desc(12)].map(t => t.match(/\((?:지금|now) ([^)]*)\)/)[1]);
+      ok('v3.36: a line shows its value now and after the next level', nx && nx.querySelectorAll('b')[0].textContent === want[0] && nx.querySelector('b.up').textContent === want[1]
+        && !row('balls').querySelector('.md').textContent.includes('(지금'), { shown: nx && nx.textContent, want }); }
+    { SV.meta.xp = 15; tab(1); await wait(20); tab(0); await wait(30); const nx = row('xp').querySelector('.nx');
+      ok('v3.36: a maxed line shows only its value', nx && !nx.querySelector('b.up') && nx.querySelectorAll('b').length === 1, nx && nx.textContent); }
+    const power = () => row('power').querySelector('button.buy'), cost = l => B.metaCost('power', l);
+    const down = el => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })), up = () => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    { SV.meta.power = 10; SV.gold = Math.round(cost(10) * 0.5); tab(1); await wait(20); tab(0); await wait(30);
+      const b = power(), f = parseFloat(b.style.getPropertyValue('--fill'));
+      ok('v3.36: a button short of gold fills with the share there (50%)', b.disabled && b.classList.contains('short') && Math.abs(f - 50) < 1 && /부족|short/.test(b.title), { f, title: b.title }); }
+    { SV.meta.power = 10; SV.gold = cost(10) + cost(11) + cost(12) + cost(13); tab(1); await wait(20); tab(0); await wait(30);
+      const b = power(); down(b); await wait(60); up(); b.click(); await wait(500);
+      ok('v3.36: a tap buys exactly one level', SV.meta.power === 11, SV.meta.power); }
+    { SV.meta.power = 20; let g = 0; for (let l = 20; l < 25; l++) g += cost(l); SV.gold = g + Math.floor(cost(25) / 2); tab(1); await wait(20); tab(0); await wait(30);
+      down(power()); await wait(2200); const lv = SV.meta.power; up(); await wait(300);
+      ok('v3.36: holding keeps buying until the gold runs out (5 levels)', lv === 25 && SV.meta.power === 25 && SV.gold < cost(25), { lv, gold: SV.gold, next: cost(25) }); }
+    { SV.meta.power = 30; SV.gold = 1e30; tab(1); await wait(20); tab(0); await wait(30);
+      down(power()); await wait(900); up(); const lv = SV.meta.power; await wait(600);
+      ok('v3.36: letting go stops it at once', lv > 31 && SV.meta.power === lv, { lv, after: SV.meta.power }); }
+    { SV.meta.power = 40; SV.gold = 1e30; tab(1); await wait(20); tab(0); await wait(30);
+      down(power()); await wait(700); document.getElementById('metaList').dispatchEvent(new Event('scroll')); const lv = SV.meta.power; await wait(500); up();
+      ok('v3.36: scrolling the list stops it too', SV.meta.power === lv && lv > 40, { lv, after: SV.meta.power }); }
+    { tab(2); await wait(40); SV.enh.split = 0; SV.cards.split = true; SV.gold = 1e30; tab(0); await wait(20); tab(2); await wait(40);
+      down(tile('split').querySelector('button')); await wait(2300); up(); await wait(200);
+      ok('v3.36: holding a card boost buys up to its top (10)', SV.enh.split === 10, SV.enh.split); }
+    { Object.assign(SV, { unlocked: 400, gold: 1e30 }); const need = Object.keys(B.UPG).filter(k => B.UPG[k].need);
+      SV.cards = Object.fromEntries(need.slice(0, 2).map(k => [k, true])); tab(0); await wait(20); tab(1); await wait(40);
+      const rows = [...document.querySelectorAll('#metaList .cardRow .mn')].map(e => e.textContent), chips = [...document.querySelectorAll('.ownedCards span')].map(e => e.textContent);
+      ok('v3.36: cards to buy are rows, owned ones are chips below', rows.length === need.length - 2 && chips.length === 2 && chips.every(c => !rows.includes(c)) && !document.querySelector('.cardRow.owned'), { rows: rows.length, chips }); }
     return out;
   });
   let fails = 0; for (const [good, name, info] of R) { if (!good) fails++; console.log(`${good ? 'ok  ' : 'FAIL'} ${name} ${info}`); }

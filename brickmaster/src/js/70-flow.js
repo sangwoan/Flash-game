@@ -348,7 +348,7 @@ function choose(k, win) {
 }
 
 // ---------- shield offer: once per run, sometimes, when bricks get close ----------
-// Accepting stands in for a rewarded ad. The shield blocks one brick at the red line.
+// A free offer (v3.36: no 'AD' label, there are no ads). The shield blocks one brick at the red line.
 let offerTimer = null;
 function maybeOfferShield() {
   if (S.shieldOffered || S.shield > 0 || STG.chaos || S.trick) return;
@@ -372,6 +372,10 @@ function takeShield() {
 function hideShieldOffer() { $('shieldOffer').hidden = true; clearTimeout(offerTimer); }
 
 // ---------- results ----------
+// v3.36: one 'collect' button instead of 'take' and 'take ×2 (AD)'. There are no ads, and everyone took ×2,
+// so the ×2 is part of the gold itself now (what the screen shows is what you get). Ads later: set it to 1
+// and bring the second button back as the rewarded ad.
+const CLAIM_MULT = 2;
 let runGold = 0, runCleared = false;
 function showResults(cleared = false) {
   hideShieldOffer();
@@ -421,7 +425,7 @@ function showResults(cleared = false) {
   }
   if (mNotes.length) note = (note ? note + ' · ' : '') + L('숙련도 상승: ', 'Mastery up: ') + mNotes.slice(0, 3).join(', ') + (mNotes.length > 3 ? L(` 외 ${mNotes.length - 3}개`, ` +${mNotes.length - 3} more`) : '');
   SAVE.runs++; writeSave();
-  runGold = Math.floor((S.gold * (1 + metaV('gold') + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + metaV('goldAmp')));
+  runGold = Math.floor((S.gold * (1 + metaV('gold') + (starPerk(4) ? 0.2 : 0) + (starPerk(8) ? 0.25 : 0)) + bonus) * STG.gold * (1 + metaV('goldAmp')) * CLAIM_MULT);
   $('overTitle').textContent = cleared ? 'LEVEL CLEAR' : STG.endless ? `SCORE ${S.score.toLocaleString()}` : 'GAME OVER';
   overEl.classList.toggle('win', cleared);
   $('stars').hidden = !cleared;
@@ -437,7 +441,7 @@ function showResults(cleared = false) {
   if (S.gambles.won + S.gambles.lost) rows.push([L('도박', 'Gambles'), L(`${S.gambles.won}승 ${S.gambles.lost}패`, `${S.gambles.won} won · ${S.gambles.lost} lost`)]);
   $('stats').innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   $('build').innerHTML = Object.keys(UPG).filter(k => S.lv[k]).map(k => `<span style="--c:${UPG[k].col}">${k === S.starCard ? '★ ' : ''}${UPG[k].tag} ${S.lv[k]}</span>`).join('');
-  $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
+  $('earned').textContent = `${L('골드', 'Gold')} +${fmtN(runGold)}` + (bonus ? ` (${L('클리어 보너스', 'clear bonus')} ${fmtN(bonus * STG.gold * CLAIM_MULT)}${first ? L(' · 첫 클리어 2배', ' · first clear ×2') : ''})` : '');
   $('overNote').textContent = note; $('overNote').hidden = !note;
   $('again').textContent = cleared && !STG.endless ? `NEXT ${levelInfo(STG.g + 1).id}` : 'RETRY';
   $('overRank').hidden = !STG.endless;
@@ -445,9 +449,9 @@ function showResults(cleared = false) {
   overEl.hidden = false;
   if (cleared) { sfx.clear(); buzz(80); }
 }
-function claim(mult) {
+function claim() {
   if ($('claimRow').hidden) return; // already claimed (double tap)
-  const got = runGold * mult;
+  const got = runGold;
   SAVE.gold += got; writeSave(); sfx.coin();
   $('earned').textContent = L(`골드 +${fmtN(got)} 받음 · 보유 ${fmtGold(SAVE.gold)}`, `Gold +${fmtN(got)} collected · ${fmtGold(SAVE.gold)} total`);
   $('claimRow').hidden = true; $('afterRow').hidden = false;
@@ -479,7 +483,7 @@ function shopCanBuy(tab) {
 }
 function renderShop() {
   const gl = $('shopGold');
-  gl.textContent = `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`;
+  gl.textContent = fmtGold(SAVE.gold); gl.setAttribute('aria-label', `${L('보유 골드', 'Gold')} ${fmtGold(SAVE.gold)}`); // v3.36: a gold pill beside the title
   if (shopJust) { gl.classList.remove('spent'); void gl.offsetWidth; gl.classList.add('spent'); }
   const list = $('metaList'); list.innerHTML = ''; // the list first: opening the skins tab marks its new looks seen
   ({ meta: renderMetaTab, cards: renderCardsTab, mastery: renderShopExtras, spec: renderSpecTab, skin: renderSkinTab })[shopTab](list);
@@ -516,6 +520,24 @@ function renderSpecTab(list) {
   note.textContent = L('한 번에 하나만 고를 수 있고, 판과 판 사이에 언제든 무료로 바꿀 수 있어요.', 'One at a time, switched for free between runs.');
   list.appendChild(note);
 }
+// v3.36: a line's text without its '(지금 …)' / '(now …)' value, and that value
+const NOW_RE = /\s*\((?:지금|now) ([^)]*)\)\s*$/;
+const splitNow = t => { const m = t.match(NOW_RE); return m ? [t.slice(0, m.index), m[1]] : [t, null]; };
+// the value now and after the next purchase: 지금 14개 → 15개
+function nextLine(now, next) {
+  if (now === null) return '';
+  return `<span class="nx" title="${L('지금 → 다음 레벨', 'Now → next level')}"><b>${now}</b>${next !== null && next !== now ? `<i>→</i><b class="up">${next}</b>` : ''}</span>`;
+}
+// a buy button: its price; while the gold falls short it fills up with the share already there (v3.36), and holding
+// it keeps buying (holdBuy, 90-main.js); key is 'meta:k' or 'enh:k'
+function buyBtn(text, cost, maxed, key, ghost) {
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy' + (ghost ? ' ghost' : '');
+  btn.textContent = text; btn.disabled = maxed || SAVE.gold < cost;
+  if (!maxed && SAVE.gold < cost) { btn.classList.add('short'); btn.style.setProperty('--fill', (Math.max(0, SAVE.gold) / cost * 100).toFixed(1) + '%');
+    btn.title = L(`${fmtGold(cost - SAVE.gold)} 부족`, `${fmtGold(cost - SAVE.gold)} short`); }
+  if (key) btn.dataset.buy = key;
+  return btn;
+}
 function renderMetaTab(list) {
   const soon = [];
   for (const k of Object.keys(META)) {
@@ -529,12 +551,10 @@ function renderMetaTab(list) {
     const capNote = k === 'power' && maxed ? (n => `<div class="md capnote">${l > cap
       ? (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 후 다시 구매`, `Max Lv ${cap} · buy again after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))
       : (n >= 0 ? L(`최대 Lv ${cap} · ${levelInfo(n).id} 클리어 시 +1`, `Max Lv ${cap} · +1 after ${levelInfo(n).id}`) : L(`최대 Lv ${cap}`, `Max Lv ${cap}`))}</div>`)(powerCapNext(l + 1)) : '';
-    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 15 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${m.desc(l)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = maxed ? 'MAX' : fmtGold(cost);
-    btn.disabled = maxed || SAVE.gold < cost;
-    btn.onclick = () => buyMeta(k);
+    const [base, now] = splitNow(m.desc(l)), next = maxed || now === null ? null : splitNow(m.desc(l + 1))[1];
+    row.innerHTML = `<div><div class="mn">${m.name}${m.max > 15 ? ` <span class="lvtag">Lv ${l}${k === 'power' ? ' / ' + cap : ''}</span>` : ''}</div><div class="md">${base}${nextLine(now, next)}</div>${capNote}${pips ? `<div class="pips">${pips}</div>` : ''}</div>`;
+    const btn = buyBtn(maxed ? 'MAX' : fmtGold(cost), cost, maxed, 'meta:' + k);
+    btn.onclick = () => { if (!holdJustBought()) buyMeta(k); };
     row.appendChild(btn); list.appendChild(row);
   }
   if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(META[k].name, META[k].desc(0), META[k].need)); }
@@ -544,18 +564,24 @@ function renderCardsTab(list) {
   const how = document.createElement('p'); how.className = 'mhow';
   how.textContent = L('산 카드는 다음 판부터 레벨업 카드에 섞여 나와요.', 'A card you buy joins the level-up cards from the next run.');
   list.appendChild(how);
-  const soon = [];
+  const soon = [], owned = [];
   for (const k of Object.keys(UPG)) {
     const u = UPG[k]; if (!u.need) continue;
     if (SAVE.unlocked < u.need) { soon.push(k); continue; }
-    const owned = cardOpen(k);
-    const row = document.createElement('div'); row.className = 'meta cardRow' + (owned ? ' owned' : '') + (shopJust === k ? ' just' : ''); row.style.setProperty('--c', u.col);
+    if (cardOpen(k) && shopJust !== k) { owned.push(k); continue; } // v3.36: owned cards move to the chips below (the one just bought stays a moment)
+    const have = cardOpen(k);
+    const row = document.createElement('div'); row.className = 'meta cardRow' + (have ? ' owned' : '') + (shopJust === k ? ' just' : ''); row.style.setProperty('--c', u.col);
     row.innerHTML = `<div class="cardMeta"><span class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span><div><div class="mn">${u.name}</div><div class="md">${u.desc(1)}</div></div></div>`;
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy';
-    btn.textContent = owned ? L('보유', 'Owned') : fmtGold(u.price);
-    btn.disabled = owned || SAVE.gold < u.price;
+    const btn = buyBtn(have ? L('보유', 'Owned') : fmtGold(u.price), u.price, have);
     btn.onclick = () => buyCard(k);
     row.appendChild(btn); list.appendChild(row);
+  }
+  if (!list.querySelector('.cardRow')) { const none = document.createElement('p'); none.className = 'mhow allOwned'; none.textContent = L('지금 살 수 있는 카드를 모두 샀어요.', 'You own every card on sale now.'); list.appendChild(none); }
+  if (owned.length) {
+    list.appendChild(shopHead(L(`보유 카드 · ${owned.length}`, `Owned · ${owned.length}`)));
+    const box = document.createElement('div'); box.className = 'ownedCards';
+    box.innerHTML = owned.map(k => `<span style="--c:${UPG[k].col}"><i class="ic"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></i>${UPG[k].name}</span>`).join('');
+    list.appendChild(box);
   }
   if (soon.length) { list.appendChild(shopHead(L('곧 열림', 'Coming up'))); for (const k of soon) list.appendChild(soonRow(UPG[k].name, UPG[k].desc(1), UPG[k].need, k)); }
 }
@@ -579,9 +605,8 @@ function renderShopExtras(list) {
       + `<small>${L('숙련', 'Mastery')} Lv${ml}${next ? ` · ${Math.floor(p)}/${next}` : ' · MAX'}</small>`
       + `<span class="ep" title="${L('강화', 'Boost')} ${l}/${ENH_MAX}">${Array.from({ length: ENH_MAX }, (_, i) => `<u class="${i < l ? 'on' : ''}${i >= ENH_OLD ? ' x' : ''}"></u>`).join('')}</span>`;
     if (open) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy ghost';
-      btn.textContent = l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`; btn.disabled = l >= ENH_MAX || SAVE.gold < cost;
-      btn.onclick = () => buyEnh(k); el.appendChild(btn);
+      const btn = buyBtn(l >= ENH_MAX ? L('강화 MAX', 'Boost MAX') : `${L('강화', 'Boost')} ${fmtGold(cost)}`, cost, l >= ENH_MAX, 'enh:' + k, true);
+      btn.onclick = () => { if (!holdJustBought()) buyEnh(k); }; el.appendChild(btn);
     }
     ms.appendChild(el);
   }
@@ -590,7 +615,7 @@ function renderShopExtras(list) {
 function buyEnh(k) {
   const l = enhLv(k), cost = enhCost(k, l);
   if (SAVE.unlocked < ENH_NEED || !cardOpen(k) || l >= ENH_MAX || SAVE.gold < cost) return;
-  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); sfx.coin(); shopJust = k; renderShop();
+  SAVE.gold -= cost; SAVE.enh[k] = l + 1; writeSave(); coinTick(); shopJust = k; renderShop();
 }
 function buyCard(k) {
   const u = UPG[k];
@@ -600,9 +625,29 @@ function buyCard(k) {
 function buyMeta(k) {
   const l = SAVE.meta[k], cost = metaCost(k, l);
   if (l >= metaMax(k) || SAVE.gold < cost || (META[k].need && SAVE.unlocked < META[k].need)) return;
-  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); sfx.coin(); shopJust = k; renderShop();
+  SAVE.gold -= cost; SAVE.meta[k]++; writeSave(); coinTick(); shopJust = k; renderShop();
+}
+// v3.36: hold a buy button to keep buying: the first repeat after HOLD_WAIT ms, then faster and faster, until the gold
+// runs out, the line is maxed, or the finger lifts or scrolls. The tap that started it does not buy a second time.
+const HOLD_WAIT = 420;
+let coinAt = 0; const coinTick = () => { const t = performance.now(); if (t - coinAt > 75) { coinAt = t; sfx.coin(); } }; // held buying: not a coin sound per purchase
+let holdT = 0, holdN = 0, holdKey = null, holdLast = 0;
+const holdJustBought = () => performance.now() - holdLast < 450;
+function holdStop() { clearTimeout(holdT); holdT = 0; holdKey = null; }
+function holdStep() {
+  if (!holdKey || shopEl.hidden) return holdStop();
+  const [kind, k] = holdKey.split(':'), lvOf = () => kind === 'enh' ? enhLv(k) : SAVE.meta[k], l0 = lvOf();
+  (kind === 'enh' ? buyEnh : buyMeta)(k);
+  if (lvOf() <= l0) return holdStop(); // nothing bought: out of gold or maxed (the level, not the gold: 1e30 - 1e5 is 1e30)
+  holdLast = performance.now(); holdN++;
+  holdT = setTimeout(holdStep, Math.max(45, 190 - holdN * 14));
+}
+function holdStart(e) {
+  const b = e.target.closest && e.target.closest('button[data-buy]'); if (!b || b.disabled) return;
+  holdStop(); holdKey = b.dataset.buy; holdN = 0; holdT = setTimeout(holdStep, HOLD_WAIT);
 }
 function closeShop() {
+  holdStop();
   shopEl.hidden = true;
   if (shopReturn) shopReturn.hidden = false;
   refreshTitle();

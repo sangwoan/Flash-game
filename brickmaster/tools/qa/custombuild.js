@@ -12,8 +12,13 @@ for (const [f, from, to] of patches) {
   const n = s.split(from).length - 1; if (n !== 1) throw new Error(`patch for ${f} matched ${n} times: ${from.slice(0, 80)}`);
   files[f] = s.replace(from, () => to);
 }
-const js = Object.keys(files).sort().map(f => `// ---- ${f} ----\n` + files[f]).join('\n');
+const raw = Object.keys(files).sort().map(f => `// ---- ${f} ----\n` + files[f]).join('\n');
+// BM_MIN=1: minified like a release build (see ../../release.js) but with the test hooks kept, so every
+// suite can run against the minified code too (v3.36)
+(async () => {
+const js = process.env.BM_MIN === '1' ? await require('../../release').minify(raw) : raw;
 const out = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8').replace('/*__JS__*/', () => js);
 const head = '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}[hidden]{display:none!important}</style></head><body>';
 fs.writeFileSync(OUT, head + out + '</body></html>');
 console.log('built', OUT, patches.length, 'patches');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,7 +1,12 @@
 # Brickmaster for Android
 
 A small native app: one full-screen WebView that runs the game. There is no game code here; the
-game is `brickmaster/index.html`, built from `brickmaster/src` by `brickmaster/build.js`.
+game is built from `brickmaster/src` by `brickmaster/build.js`, which writes the app's copy as
+`game.html` here (bundled fonts, signed with the app's key; see `brickmaster/release.js`).
+
+Two builds come from this folder (v3.36): **direct**, the APK below that installs from the repository
+and updates itself, and **play**, the bundle for Google Play (no network, no self-update). Google Play:
+see [play/README.md](play/README.md).
 
 ## Install on a phone
 
@@ -13,16 +18,19 @@ game is `brickmaster/index.html`, built from `brickmaster/src` by `brickmaster/b
 
 ## How updates reach the app
 
-Every launch, the app downloads the game from its stored place (`AppUpdate.gameUrl`), which is
-`https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster/index.html`
-unless `version.json` has moved it (see "Moving the files" below).
+Every launch, the app (3.36+) asks for `game.html` in its stored place (`AppUpdate.base`, this folder on
+the branch unless `version.json` has moved it, see "Moving the files" below), sending the ETag of the
+copy it has. The game is played only if its signature checks out against the certificate built into
+the app (`Signed`), so a changed file, from the host or on the way, is never run.
 
-- If it arrives within 3.5 seconds, that build is played at once.
+- Unchanged since last time (HTTP 304): the stored copy starts at once.
+- If a new one arrives within 3.5 seconds, that build is played at once.
 - Otherwise the last downloaded copy starts (or the copy inside the APK, on a first launch with
   no network), and the download, when it finishes, is kept for the next launch.
 
-So pushing a new `brickmaster/index.html` to that branch updates every installed app the next
-time it opens. GitHub's raw server caches for up to about 5 minutes; the app adds a query string to
+So pushing a new signed `game.html` to that branch updates every installed app the next time it
+opens. Apps before 3.36 still read the unsigned `brickmaster/index.html` (now a minified build without
+test hooks that keeps `window.__bm.state.phase` for them), so push both together. GitHub's raw server caches for up to about 5 minutes; the app adds a query string to
 skip that cache. The built-in places are `DEFAULT_GAME` and `DEFAULT_BASE` in `AppUpdate.java`;
 to change where installed apps look, use a move (below) rather than a new APK.
 
@@ -39,7 +47,7 @@ package name and version code (`AppUpdate.java`). Then:
   installed without asking when the user leaves the app from the game's home screen (never in the
   middle of a run). Android allows this for an app updating itself that declares
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and targets a recent SDK (34+ on Android 16, 35+ on 17;
-  this app targets 35). Next time the app opens, it is the new version.
+  this app targets 36). Next time the app opens, it is the new version.
 - The app asks once, on the home screen, to turn that permission on (again after a week if declined).
 - Otherwise (older Android, permission off, or Android asked for a confirmation last time) the home
   screen offers the update and Android shows its confirmation.
@@ -77,12 +85,21 @@ first (they get it from `version.json` while the repository is still public).
 
 ## Build
 
-Needs the Android SDK (build-tools 35.0.0, platform android-35) and a JDK; no Gradle.
+Needs the Android SDK (platform android-36, build-tools 36.1.0; `tools/get-tools.sh` fetches them and
+bundletool, each checked against a fixed hash), a JDK 17+ and node; no Gradle.
 
 ```
-VERSION_CODE=8 VERSION_NAME=3.35 NOTE_KO=... NOTE_EN=... KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... ./build.sh
+KEYSTORE=/path/to/brickmaster.p12 KS_PASS=... node ../brickmaster/build.js   # signs game.html
+VERSION_CODE=9 VERSION_NAME=3.36 NOTE_KO=... NOTE_EN=... KEYSTORE=... KS_PASS=... ./build.sh
 # -> brickmaster.apk and version.json
+VERSION_CODE=9 VERSION_NAME=3.36 KEYSTORE=... KS_PASS=... FLAVOR=play ./build.sh
+# -> brickmaster-play.aab (Google Play)
 ```
+
+`build.sh` refuses a `game.html` that is unsigned or older than `brickmaster/index.html`.
+`tools/SignedTest.java` checks the app's signature check against the real `game.html` on a desktop JVM.
+`tools/fonts.py` makes the bundled font subsets in `fonts/` (Chakra Petch, IBM Plex Sans KR renamed
+BM Sans KR, both SIL OFL 1.1, see `fonts/LICENSE.txt`); run it again when the game's text gains new characters.
 
 The keystore is not in the repository. Every later APK must be signed with the same key, or phones
 refuse to install it over the old one (the only way out is uninstalling, which deletes the save).
@@ -103,13 +120,20 @@ still opens offline. It needs a web host. With GitHub Pages:
 
 | Path | What |
 |---|---|
-| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait, internet, vibration, installing its own updates (target SDK 35, set in `build.sh`) |
-| `src/com/brickmaster/game/MainActivity.java` | WebView, update download, save bridge, back button, immersive mode, camera cutout insets (`__BM_SAFE`), app update prompt |
-| `src/com/brickmaster/game/AppUpdate.java` | app (APK) update: read `version.json`, download and verify, install through PackageInstaller; where the game and the APK come from (built-in places, a stored move) |
-| `res/` | launcher icons (adaptive, round, themed monochrome), splash logo, theme |
-| `build.sh` | aapt2 -> javac -> d8 -> zipalign -> apksigner |
+| `AndroidManifest.xml` | app id `com.brickmaster.game`, portrait on phones, vibration; the `<!--direct-->` blocks (internet, installing its own updates) only in the direct build (target SDK 36, set in `build.sh`) |
+| `src/com/brickmaster/game/MainActivity.java` | WebView (locked down: no files, no outside requests, fonts from the APK), save bridge, back (gesture callback on Android 13+), immersive mode, safe-area insets (`__BM_SAFE`), renderer crash recovery, app update prompt (direct) |
+| `src/com/brickmaster/game/Guard.java` | tamper checks: the app's own signature, sealed saves (HMAC, key wrapped by the Android Keystore), `__BM_GUARD` |
+| `src/com/brickmaster/game/Signed.java` | the game signature check (plain Java) |
+| `src-direct/com/brickmaster/game/AppUpdate.java` | direct build only: signed game download (ETag), APK update (read `version.json`, download, verify hash and signer, install through PackageInstaller), moves |
+| `src-play/com/brickmaster/game/AppUpdate.java` | Play build: a stub, no network or installing |
+| `res/` | launcher icons (adaptive, round, themed monochrome), splash logo, theme; `xml/`: backup rules (the save only), network rules (https, system certificates) |
+| `game.html`, `fonts/` | the game as the app plays it (signed) and its fonts; both go into the APK/AAB |
+| `build.sh` | aapt2 -> javac -> d8 -> zipalign -> apksigner (APK), or bundletool -> jarsigner (AAB) |
 | `brickmaster.apk` | the signed build to install |
+| `brickmaster-play.aab` | the bundle for Google Play |
 | `version.json` | what installed apps compare against to offer `brickmaster.apk` (written by `build.sh`) |
+| `play/` | Google Play: console guide, store text, graphics |
+| `tools/` | `get-tools.sh`, `fonts.py`, `store-shots.js`, `SignedTest.java` |
 
 The icons come from `brickmaster/art/logo.js` with `glossy.js` (SVG; the 3.34 icon is `volley`, 3.21 was `blast`) and
 `brickmaster/art/render.js` (PNG).

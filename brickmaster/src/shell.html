@@ -25,8 +25,6 @@ body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-selec
 .btn:focus-visible,.card:focus-visible,.buy:focus-visible{outline:calc(var(--s)*2px) solid var(--gold);outline-offset:calc(var(--s)*2px)}
 .btn.big{font-size:calc(var(--s)*14px*var(--dsz));padding:calc(var(--s)*16px) calc(var(--s)*30px);background:var(--gold);color:var(--btnInk);border-color:var(--gold);box-shadow:calc(var(--s)*4px) calc(var(--s)*4px) 0 var(--hot);animation:pulse 1.4s ease-in-out infinite}
 .btn.big:active{transform:translate(calc(var(--s)*2px),calc(var(--s)*2px));box-shadow:calc(var(--s)*2px) calc(var(--s)*2px) 0 var(--hot)}
-.btn.ad{border-color:var(--cool);color:var(--cool)}
-.btn.ad::after{content:"AD";font-family:var(--disp);font-size:calc(var(--s)*7px*var(--dsz));margin-left:calc(var(--s)*8px);padding:calc(var(--s)*3px);background:var(--cool);color:var(--bg);vertical-align:middle}
 #recall{position:absolute;right:calc(var(--s)*14px);bottom:calc(var(--fieldB,0px) + var(--s)*12px);font-family:var(--ko);font-size:calc(var(--s)*15px);padding:calc(var(--s)*7px) calc(var(--s)*12px)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*13px);
   background:var(--ov);padding:calc(var(--s)*24px);text-align:center;box-sizing:border-box;
@@ -398,6 +396,25 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .meta.just,.mrow.just{animation:justBought .9s ease-out}
 @keyframes justBought{0%{box-shadow:0 0 0 calc(var(--s)*2px) var(--gold),0 0 calc(var(--s)*26px) color-mix(in srgb,var(--gold) 60%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 #shopGold.spent{animation:goldTick .45s ease-out}
+/* v3.36 workshop: title and gold on one line, the value now and next, buttons that fill toward their price, owned cards as chips */
+.shopTop{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--s)*10px);width:100%;padding:0 calc(var(--s)*2px);box-sizing:border-box}
+.shopTop h2{font-size:calc(var(--s)*17px*var(--dsz));white-space:nowrap}
+#shopGold{display:inline-flex;align-items:center;gap:calc(var(--s)*6px);padding:calc(var(--s)*6px) calc(var(--s)*11px);border-radius:999px;background:rgba(8,10,20,.88);
+  border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);box-shadow:0 0 calc(var(--s)*10px) color-mix(in srgb,var(--gold) 22%,transparent);font-size:calc(var(--s)*10.5px*var(--dsz));white-space:nowrap}
+#shopGold::before{content:"";width:calc(var(--s)*11px);height:calc(var(--s)*11px);border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c2,var(--gold) 45%,#b07a00);box-shadow:0 0 calc(var(--s)*6px) var(--gold)}
+.meta .nx{display:inline-flex;align-items:baseline;gap:calc(var(--s)*4px);margin-left:calc(var(--s)*8px);padding:0 calc(var(--s)*7px);border-radius:999px;background:rgba(255,255,255,.06);font-size:calc(var(--s)*12.5px);white-space:nowrap}
+.meta .nx b{color:var(--ink);font-weight:700}
+.meta .nx b.up{color:var(--gold)}
+.meta .nx i{font-style:normal;color:var(--dim)}
+.buy{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.buy.short:disabled{background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 30%,var(--line)) var(--fill),var(--line) var(--fill))}
+.buy.ghost.short:disabled{background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 16%,transparent) var(--fill),transparent var(--fill))}
+.ownedCards{display:flex;flex-wrap:wrap;gap:calc(var(--s)*6px)}
+.ownedCards span{display:inline-flex;align-items:center;gap:calc(var(--s)*6px);padding:calc(var(--s)*4px) calc(var(--s)*10px) calc(var(--s)*4px) calc(var(--s)*4px);border-radius:999px;
+  background:color-mix(in srgb,var(--c) 10%,rgba(8,10,20,.9));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);font-size:calc(var(--s)*12px);color:var(--ink)}
+.ownedCards .ic{display:grid;place-items:center;width:calc(var(--s)*20px);height:calc(var(--s)*20px);border-radius:50%;background:var(--c);color:#04050a}
+.ownedCards .ic svg{width:64%;height:64%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.allOwned{color:var(--gold)}
 @keyframes goldTick{0%{transform:scale(1.14);color:#fff}100%{transform:none}}
 /* v3.35 the workshop skins tab (settings before): ball colours, perfect skins, auras, and the ball as it looks now */
 .skinGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--s)*7px);width:100%}
@@ -436,6 +453,8 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
 .ballPrev span{font-size:calc(var(--s)*11px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .skinNote{margin:calc(var(--s)*2px) 0 calc(var(--s)*4px);font-size:calc(var(--s)*11px);text-align:left;opacity:.8}
 #verLine{font-size:calc(var(--s)*12px);opacity:.75;letter-spacing:.04em}
+.legal{margin:0;font-size:calc(var(--s)*12px)}.legal a{color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+.btn.take{border-color:var(--cool);color:var(--cool)}
 /* ---- Pause, settings, confirm ---- */
 #pause,#settings{gap:calc(var(--s)*16px);z-index:8}
 /* v3.27 pause: the run's abilities. Content centres while it fits and scrolls from the top once it doesn't. */
@@ -543,7 +562,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
   <div id="shieldOffer" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/></svg>
     <div><b data-en="Danger! One shield">위기! 방어막 1회</b><span data-en="Stops one brick at the red line · once per run">빨간 선에 닿는 벽돌 하나를 막아 줍니다 · 한 판에 한 번</span></div>
-    <button id="shieldTake" class="btn ko ad" type="button" data-en="Take">받기</button>
+    <button id="shieldTake" class="btn ko take" type="button" data-en="Take">받기</button>
     <button id="shieldSkip" class="btn" type="button" aria-label="닫기" data-en-aria="Close">✕</button>
     <i class="bar"></i>
   </div>
@@ -556,8 +575,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
     <p class="gold" id="earned"></p>
     <p class="newNote" id="overNote" hidden></p>
     <div class="row" id="claimRow">
-      <button id="claim2x" class="btn ko ad" type="button" data-en="Take ×2">2배로 받기</button>
-      <button id="claim" class="btn ko" type="button" data-en="Take">받기</button>
+      <button id="claim" class="btn ko take" type="button" data-en="Collect">받기</button>
     </div>
     <div class="row" id="afterRow" hidden>
       <button id="again" class="btn big" type="button">RETRY</button>
@@ -606,6 +624,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
     <button id="resetSave" class="btn ko danger" type="button" data-en="Reset progress">진행 초기화</button>
     <button id="settingsClose" class="btn ko" type="button" data-en="Close">닫기</button>
     <p id="verLine" class="note"></p>
+    <p class="legal"><a id="privacyLink" href="https://sangwoan.github.io/Flash-game/brickmaster/play/privacy.html" target="_blank" rel="noopener" data-en="Privacy policy">개인정보처리방침</a></p>
   </div>
 
   <div id="confirm" class="ov" hidden>
@@ -643,8 +662,7 @@ details.mhow p{margin:calc(var(--s)*6px) 0 0}
   </div>
 
   <div id="shop" class="ov" hidden>
-    <h2>WORKSHOP</h2>
-    <p class="gold" id="shopGold"></p>
+    <div class="shopTop"><h2>WORKSHOP</h2><p class="gold" id="shopGold"></p></div>
     <div id="shopTabs"></div>
     <div id="metaList"></div>
     <button id="shopClose" class="btn ko" type="button" data-en="Close">닫기</button>

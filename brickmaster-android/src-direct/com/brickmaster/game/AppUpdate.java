@@ -22,8 +22,13 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 /**
- * Updates of the app itself: the APK, which holds the launcher icon and the native code. The game
- * (brickmaster/index.html) updates separately on every launch, see MainActivity.
+ * Updates from the repository, in the directly installed app only (FLAVOR=direct in build.sh; the
+ * Google Play build gets a stub without any of this, see src-play, since Play apps update through Play).
+ *
+ * The game: game.html next to version.json, signed (see Signed); fetchGame. Since 3.36 (before, the
+ * unsigned brickmaster/index.html, which older apps still read).
+ *
+ * The app itself: the APK, which holds the launcher icon and the native code.
  *
  * build.sh writes version.json next to brickmaster.apk: versionCode, versionName, size, sha256 and
  * an optional note. On launch the app reads it; when it names a newer versionCode, the APK is
@@ -32,7 +37,7 @@ import java.util.Locale;
  *
  * Android 12+ installs an app's update of itself without asking when the app is allowed to install
  * apps ("Allow from this source"), declares UPDATE_PACKAGES_WITHOUT_USER_ACTION and the new APK
- * targets a recent enough SDK (34+ on Android 16, 35+ on Android 17). MainActivity does that when
+ * targets a recent enough SDK (34+ on Android 16, 35+ on Android 17; this app targets 36). MainActivity does that when
  * the user leaves the app from the game's home screen. Otherwise Android shows its confirmation:
  * in front, Done opens it; after a background attempt, Done drops the session and remembers the
  * version, so the home screen asks next time. The new version replaces the app, so the app closes;
@@ -40,12 +45,13 @@ import java.util.Locale;
  *
  * Moving house (since 3.21): where the game and the APK come from is stored, not fixed. version.json
  * may carry "move": {"game": "https://.../index.html", "app": "https://.../"}. The app checks that
- * the new place really serves version.json and the game, then uses it from the next launch on (see
+ * the new place really serves version.json and (3.36+) the signed game.html, then uses it from the next launch on (see
  * follow). So the files can move to another host, for example before the repository goes private,
  * without a new APK; apps that open once while both places work follow along. If the stored place
  * stops answering, the built-in one is tried as well.
  */
 public final class AppUpdate {
+    static final boolean ENABLED = true;
     static final String DEFAULT_BASE = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster-android/";
     static final String DEFAULT_GAME = "https://raw.githubusercontent.com/sangwoan/Flash-game/ccr-7eb1737f-i1lcyc/brickmaster/index.html";
 
@@ -58,9 +64,68 @@ public final class AppUpdate {
         return prefs(c).getString("appBase", DEFAULT_BASE);
     }
 
-    /** Where the game (index.html) lives. */
+    /** Where the unsigned game for apps before 3.36 lives (kept for moves, see follow). */
     static String gameUrl(Context c) {
         return prefs(c).getString("gameUrl", DEFAULT_GAME);
+    }
+
+    static final class Game {
+        String signed;          // the downloaded page, signature checked (null: none)
+        boolean unchanged;      // the server says the cached copy is still the newest (HTTP 304)
+    }
+
+    /**
+     * Background thread only. The newest signed game: from the stored place, else the built-in one.
+     * Sends the ETag of the cached copy, so an unchanged game costs one small request.
+     */
+    static Game fetchGame(Context c, java.security.PublicKey key, String etag) {
+        String base = base(c);
+        Game g = fetchGameFrom(c, base + "game.html", key, etag);
+        if (g.signed == null && !g.unchanged && !base.equals(DEFAULT_BASE)) g = fetchGameFrom(c, DEFAULT_BASE + "game.html", key, etag);
+        return g;
+    }
+
+    private static Game fetchGameFrom(Context c, String url, java.security.PublicKey key, String etag) {
+        Game g = new Game();
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(15000);
+            h.setUseCaches(false);
+            if (etag != null && etag.length() > 0) h.setRequestProperty("If-None-Match", etag);
+            int code = h.getResponseCode();
+            if (code == 304) {
+                g.unchanged = true;
+                return g;
+            }
+            if (code != 200) return g;
+            byte[] body = readAll(h.getInputStream(), 16 << 20);
+            String html = new String(body, "UTF-8");
+            if (Signed.body(html, key) == null) return g; // not signed by us: never played
+            g.signed = html;
+            String tag = h.getHeaderField("ETag");
+            prefs(c).edit().putString("gameEtag", tag == null ? "" : tag).apply();
+        } catch (Exception ignored) {
+        } finally {
+            if (h != null) h.disconnect();
+        }
+        return g;
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws java.io.IOException {
+        try {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > max) throw new java.io.IOException("too big");
+            }
+            return out.toByteArray();
+        } finally {
+            in.close();
+        }
     }
 
     static final class Release {
@@ -99,7 +164,7 @@ public final class AppUpdate {
                 }
             }
             PackageInfo p = c.getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
-            if (p == null || !c.getPackageName().equals(p.packageName) || codeOf(p) != code) {
+            if (p == null || !c.getPackageName().equals(p.packageName) || codeOf(p) != code || !sameSigner(c, f)) {
                 f.delete();
                 return null;
             }
@@ -212,14 +277,34 @@ public final class AppUpdate {
         if (game.equals(gameUrl(c)) && app.equals(base(c))) return;
         try {
             if (readVersion(app) == null) return;
-            String html = new String(get(game + "?t=" + System.currentTimeMillis(), 16 << 20), "UTF-8");
-            if (!MainActivity.looksLikeGame(html)) return;
+            String html = new String(get(app + "game.html?t=" + System.currentTimeMillis(), 16 << 20), "UTF-8");
+            if (Signed.body(html, Signed.key(BuildConfig.GAME_CERT)) == null) return; // a place must serve our signed game
             prefs(c).edit().putString("gameUrl", game).putString("appBase", app).apply();
         } catch (Exception ignored) {
         }
     }
 
     // ---------- helpers ----------
+
+    /**
+     * The downloaded APK is signed with this app's key (Android refuses anything else as an update anyway;
+     * checking first means a wrong file is never offered). Where the archive's signers cannot be read
+     * (before Android 9), Android's own check at install time is what remains.
+     */
+    @SuppressWarnings("deprecation")
+    private static boolean sameSigner(Context c, File apk) {
+        if (Build.VERSION.SDK_INT < 28) return true;
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            PackageInfo a = pm.getPackageArchiveInfo(apk.getPath(), android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo me = pm.getPackageInfo(c.getPackageName(), android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            if (a == null || a.signingInfo == null || me.signingInfo == null) return false;
+            android.content.pm.Signature[] x = a.signingInfo.getApkContentsSigners(), y = me.signingInfo.getApkContentsSigners();
+            return x != null && y != null && x.length == y.length && java.util.Arrays.asList(y).containsAll(java.util.Arrays.asList(x));
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     @SuppressWarnings("deprecation")
     private static long codeOf(PackageInfo p) {
