@@ -1,10 +1,10 @@
 {
- "versionCode": 8,
- "versionName": "3.35",
- "size": 636904,
- "sha256": "554fb66d4e22d9dcca264cfe1e3509bc7c90c26c4726418669f6d0399f3db2e3",
+ "versionCode": 9,
+ "versionName": "3.36",
+ "size": 739904,
+ "sha256": "06b0effe24e7f573582888bbde294c2dcab9f2e20b97fe6519cc81d0892bb49d",
  "note": {
-  "ko": "공 스킨을 작업실로 · 공 오라(빛) 고르기",
-  "en": "Skins in the workshop · pick your ball's aura"
+  "ko": "보안 강화 · 작업실 개선 · 더 빠른 시작",
+  "en": "Security hardening, workshop polish, faster start"
  }
 }
